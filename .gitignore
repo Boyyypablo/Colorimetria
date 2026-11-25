@@ -64,12 +64,6 @@ yarn-error.log*
 scripts/seed-palettes.sql
 scripts/seed-palettes-one-line.txt
 
-# consultant-desk
-consultant-desk/**/node_modules
-consultant-desk/**/dist
-consultant-desk/frontend/dist
-consultant-desk/backend/dist
-
 # typescript
 *.tsbuildinfo
 next-env.d.ts
