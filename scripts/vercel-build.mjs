@@ -28,12 +28,16 @@ if (!db) {
 }
 
 process.env.DATABASE_URL = db;
+const migrateEnv = {
+  ...process.env,
+  DATABASE_URL: process.env.DIRECT_URL || db,
+};
 
-function run(cmd, args) {
-  const r = spawnSync(cmd, args, { stdio: "inherit", env: process.env, shell: true });
+function run(cmd, args, env = process.env) {
+  const r = spawnSync(cmd, args, { stdio: "inherit", env, shell: true });
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
 run("npx", ["prisma", "generate"]);
-run("npx", ["prisma", "migrate", "deploy"]);
+run("npx", ["prisma", "migrate", "deploy"], migrateEnv);
 run("npx", ["next", "build"]);

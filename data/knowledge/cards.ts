@@ -233,7 +233,7 @@ export const KNOWLEDGE_CARDS: KnowledgeCard[] = [
     axes: ["visagismo"],
     seasonIds: [],
     goals: ["maquiagem"],
-    body: "Feições e formato dizem onde sombrear, iluminar e colocar blush. Isso não muda temperatura nem estação. Primeiro a cor certa; depois o desenho no rosto. Visagismo não troca a cartela.",
+    body: "Feições e formato dizem onde sombrear, iluminar e colocar blush. Isso não muda temperatura nem estação. Primeiro os tons da sua cartela; depois o desenho no rosto. Visagismo não troca a cartela.",
     do: ["Separar no laudo: paleta (colorimetria) × mapa de realce (visagismo)."],
     dont: ["Não reclassificar a estação porque o rosto é redondo ou alongado."],
     sources: [

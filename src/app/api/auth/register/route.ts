@@ -2,17 +2,24 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
+import {
+  normalizeEmail,
+  verifyEmailVerificationCode,
+} from "@/lib/auth/email-verification";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { saveUserImage } from "@/lib/storage/local";
-import {
-  BR_UFS,
-  parseBirthDateInput,
-} from "@/lib/user-profile";
+import { BR_UFS, parseBirthDateInput } from "@/lib/user-profile";
+
+export const runtime = "nodejs";
 
 const schema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(8).max(128),
-  name: z.string().min(2).max(80),
+  name: z.string().trim().min(2).max(80),
+  verificationCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Informe o código de 6 dígitos."),
   city: z.string().trim().min(2).max(80).optional().or(z.literal("")),
   state: z
     .string()
@@ -42,9 +49,15 @@ function parseDataUrl(dataUrl: string): { buffer: Buffer; ext: string } | null {
   }
 }
 
+class CodeAlreadyConsumedError extends Error {
+  constructor() {
+    super("CODE_ALREADY_CONSUMED");
+  }
+}
+
 export async function POST(request: Request) {
   try {
-    const rl = rateLimit(`register:${clientIp(request)}`, 5, 15 * 60 * 1000);
+    const rl = rateLimit(`register:${clientIp(request)}`, 10, 15 * 60 * 1000);
     if (!rl.ok) {
       return NextResponse.json(
         { error: "Muitas tentativas. Aguarde alguns minutos." },
@@ -58,13 +71,13 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Dados inválidos. Preencha nome, e-mail, senha (8+) e aceite o termo.",
+            "Dados inválidos. Preencha nome, e-mail, senha (8+), código de 6 dígitos e aceite o termo.",
         },
         { status: 400 },
       );
     }
 
-    const email = parsed.data.email.toLowerCase();
+    const email = normalizeEmail(parsed.data.email);
     const birthDate = parsed.data.birthDate
       ? parseBirthDateInput(parsed.data.birthDate)
       : null;
@@ -83,20 +96,60 @@ export async function POST(request: Request) {
       );
     }
 
-    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
-    const user = await prisma.user.create({
-      data: {
-        email,
-        name: parsed.data.name,
-        passwordHash,
-        lgpdConsentAt: new Date(),
-        role: "USER",
-        city: parsed.data.city?.trim() || null,
-        state: parsed.data.state?.trim() || null,
-        about: parsed.data.about?.trim() || null,
-        birthDate,
-      },
+    const verification = await verifyEmailVerificationCode({
+      email,
+      code: parsed.data.verificationCode,
     });
+    if (!verification.ok) {
+      return NextResponse.json(
+        { error: verification.error },
+        { status: verification.status },
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(parsed.data.password, 12);
+    const now = new Date();
+
+    let user: { id: string };
+    try {
+      user = await prisma.$transaction(async (tx) => {
+        const consumed = await tx.emailVerificationCode.updateMany({
+          where: {
+            id: verification.codeId,
+            consumedAt: null,
+            expiresAt: { gt: now },
+          },
+          data: { consumedAt: now },
+        });
+        if (consumed.count !== 1) {
+          throw new CodeAlreadyConsumedError();
+        }
+
+        return tx.user.create({
+          data: {
+            email,
+            name: parsed.data.name,
+            passwordHash,
+            emailVerifiedAt: now,
+            lgpdConsentAt: now,
+            role: "USER",
+            city: parsed.data.city?.trim() || null,
+            state: parsed.data.state?.trim() || null,
+            about: parsed.data.about?.trim() || null,
+            birthDate,
+          },
+          select: { id: true },
+        });
+      });
+    } catch (err) {
+      if (err instanceof CodeAlreadyConsumedError) {
+        return NextResponse.json(
+          { error: "Código expirado ou já utilizado. Solicite um novo código." },
+          { status: 400 },
+        );
+      }
+      throw err;
+    }
 
     if (parsed.data.avatarDataUrl) {
       const parsedImg = parseDataUrl(parsed.data.avatarDataUrl);

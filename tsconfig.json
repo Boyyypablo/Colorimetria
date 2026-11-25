@@ -40,6 +40,7 @@
   "exclude": [
     "node_modules",
     "aprendizado",
+    "glowing-desk",
     "Design logo for Glowing"
   ]
 }

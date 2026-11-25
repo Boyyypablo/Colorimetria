@@ -1,33 +1,35 @@
 import { PrismaClient } from "@prisma/client";
+import {
+  normalizeRuntimeDatabaseUrl,
+  resolveRawDatabaseUrl,
+} from "@/lib/db/database-url";
 
 /**
- * Normaliza DATABASE_URL antes do Prisma Client.
- * Produção: Supabase Postgres (só no servidor — ver docs/architecture/supabase.md).
- * Aliases extras cobrem Neon/Vercel Marketplace se ainda existirem.
+ * Normaliza DATABASE_URL antes do Prisma Client e mantém singleton global em
+ * todos os ambientes (incluindo produção serverless) para evitar exaustão de
+ * conexões no pooler do Supabase.
  */
-function ensureDatabaseUrl() {
-  if (process.env.DATABASE_URL) return;
-  const fallback =
-    process.env.POSTGRES_PRISMA_URL ||
-    process.env.DATABASE_URL_UNPOOLED ||
-    process.env.POSTGRES_URL ||
-    process.env.POSTGRES_URL_NON_POOLING ||
-    process.env.DIRECT_URL;
-  if (fallback) {
-    process.env.DATABASE_URL = fallback;
+function ensureDatabaseUrl(): string | undefined {
+  const raw = resolveRawDatabaseUrl();
+  if (!raw) return undefined;
+  if (!process.env.DATABASE_URL) {
+    process.env.DATABASE_URL = raw;
   }
+  return normalizeRuntimeDatabaseUrl(raw);
 }
 
-ensureDatabaseUrl();
+const runtimeDatabaseUrl = ensureDatabaseUrl();
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
+    ...(runtimeDatabaseUrl
+      ? { datasources: { db: { url: runtimeDatabaseUrl } } }
+      : {}),
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+// Reutiliza o mesmo client em containers serverless quentes (dev e production)
+globalForPrisma.prisma = prisma;

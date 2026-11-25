@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormEvent, useState } from "react";
 
 import { cn } from "@/lib/utils";
+import { sanitizeCallbackUrl } from "@/lib/auth/callback-url";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -22,6 +24,7 @@ export function LoginForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
+  const searchParams = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -41,7 +44,8 @@ export function LoginForm({
         setError("E-mail ou senha inválidos.");
         return;
       }
-      window.location.assign("/dashboard");
+      const nextUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"));
+      window.location.assign(nextUrl);
     } catch {
       setError("Falha de conexão. Tente novamente.");
     } finally {

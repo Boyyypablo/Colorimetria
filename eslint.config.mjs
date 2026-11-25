@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "aprendizado/**",
+    "glowing-desk/**",
     "Design logo for Glowing/**",
   ]),
 ]);

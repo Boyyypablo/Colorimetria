@@ -20,14 +20,13 @@ function Heading() {
   return (
     <div className="content-stretch flex flex-col h-[242px] items-start pb-[32px] relative shrink-0 w-[503.127px]" data-name="Heading 1">
       <div className="[word-break:break-word] font-['Fraunces:Light',sans-serif] font-light leading-[0] relative shrink-0 text-[#1a1208] text-[0px] tracking-[-0.6471px] whitespace-nowrap" style={{ fontVariationSettings: '"SOFT" 0, "WONK" 1' }}>
-        <p className="leading-[69.89px] mb-0 text-[64.713px]">A cor certa</p>
+        <p className="leading-[69.89px] mb-0 text-[64.713px]">O que te veste,</p>
         <p className="mb-0 text-[64.713px]">
           <span className="[word-break:break-word] font-['Fraunces:Light_Italic',sans-serif] font-light italic leading-[69.89px] text-[#b8603a] tracking-[-0.6471px]" style={{ fontVariationSettings: '"SOFT" 0, "WONK" 1' }}>
-            revela
+            te revela
           </span>
-          <span className="leading-[69.89px]">{` quem`}</span>
+          <span className="leading-[69.89px]">.</span>
         </p>
-        <p className="leading-[69.89px] text-[64.713px]">você já é.</p>
       </div>
     </div>
   );

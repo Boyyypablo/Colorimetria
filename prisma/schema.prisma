@@ -56,6 +56,12 @@ enum DeskMessageRole {
   SYSTEM
 }
 
+enum DeskSessionStage {
+  PENDING_2FA_SETUP
+  PENDING_2FA_VERIFY
+  VERIFIED
+}
+
 /// Produto cobrado via Asaas (lançamento).
 enum PaymentSku {
   ANALYSIS
@@ -90,9 +96,15 @@ model User {
   asaasCustomerId String?
   /// Customer id na Stripe (opcional para reuso entre cobranças).
   stripeCustomerId String?
-  lgpdConsentAt DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  /// Segredo TOTP criptografado (AES-256-GCM) para 2FA obrigatório da equipe.
+  totpSecretEnc   String?
+  totpEnabledAt   DateTime?
+  /// Último step de 30s aceito no TOTP (proteção anti-replay).
+  totpLastStep    Int?
+  emailVerifiedAt DateTime?
+  lgpdConsentAt   DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   analyses       Analysis[]
   reviews        ConsultantReview[] @relation("Reviewer")
@@ -108,6 +120,9 @@ model User {
   deskMessages        DeskMessage[] @relation("DeskMessageAuthor")
   deskTransfersFrom   DeskThreadTransfer[] @relation("DeskTransferFrom")
   deskTransfersTo     DeskThreadTransfer[] @relation("DeskTransferTo")
+  staffTotpBackupCodes StaffTotpBackupCode[]
+  deskSessions         DeskSession[]
+  staffAuditLogs       StaffAuditLog[] @relation("StaffAuditActor")
 }
 
 model Account {
@@ -142,6 +157,21 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+/// Código numérico de 6 dígitos para verificação de e-mail no cadastro (hash SHA-256).
+model EmailVerificationCode {
+  id         String    @id @default(cuid())
+  email      String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  ipHash     String?
+  createdAt  DateTime  @default(now())
+
+  @@index([email, createdAt])
+  @@index([email, consumedAt, expiresAt])
 }
 
 model SeasonPalette {
@@ -424,4 +454,61 @@ model DeskThreadTransfer {
 
   @@index([threadId, createdAt])
   @@index([toConsultantId])
+}
+
+/// Códigos de recuperação de uso único do 2FA da equipe (armazenados somente com hash).
+model StaffTotpBackupCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+/// Sessão curta e revogável do painel blindado glowing-desk.
+model DeskSession {
+  id         String           @id @default(cuid())
+  tokenHash  String           @unique
+  userId     String
+  stage      DeskSessionStage @default(PENDING_2FA_VERIFY)
+  expiresAt  DateTime
+  lastSeenAt DateTime         @default(now())
+  revokedAt  DateTime?
+  ipHash     String?
+  userAgent  String?
+  createdAt  DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+/// Controle persistente de lockout de força bruta no Supabase (5 falhas / 15 min).
+model StaffAuthLockout {
+  id          String    @id @default(cuid())
+  keyHash     String    @unique
+  failures    Int       @default(0)
+  lockedUntil DateTime?
+  updatedAt   DateTime  @updatedAt
+}
+
+/// Log imutável de auditoria das ações da equipe no glowing-desk.
+model StaffAuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  targetId  String?
+  ipHash    String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  actor User? @relation("StaffAuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
 }

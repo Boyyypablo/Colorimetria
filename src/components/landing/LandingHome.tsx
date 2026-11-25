@@ -266,11 +266,9 @@ export function LandingHome({ loggedIn, paymentsConfig, signOutSlot }: Props) {
         <div className="lp-hero__copy">
           <p className="lp-eyebrow">Consultoria em colorimetria & imagem</p>
           <h1 className="lp-hero__title font-display">
-            A cor certa
+            O que te veste,
             <br />
-            <em className="text-[var(--lp-terracotta)]">revela</em> quem
-            <br />
-            você já é.
+            <em className="text-[var(--lp-terracotta)]">te revela</em>.
           </h1>
           <p className="lp-hero__lead">
             Descubra sua cartela de cores, transforme maquiagem e guarda-roupa —

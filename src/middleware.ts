@@ -1,12 +1,34 @@
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
 import { authConfig } from "@/lib/auth.config";
+import {
+  isEmbeddedConsultantApiPath,
+  shouldBlockEmbeddedConsultantDesk,
+} from "@/lib/security/embedded-desk-guard";
 
 /** Middleware Edge: só authConfig (sem Prisma/bcrypt). */
 const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { pathname } = req.nextUrl;
+
+  // Isolamento do app público das clientes: painel/API de consultoras fica no glowing-desk/
+  if (shouldBlockEmbeddedConsultantDesk(pathname)) {
+    if (isEmbeddedConsultantApiPath(pathname)) {
+      return NextResponse.json(
+        { error: "Não encontrado." },
+        { status: 404, headers: { "X-Robots-Tag": "noindex, nofollow" } },
+      );
+    }
+    return new NextResponse("Not Found", {
+      status: 404,
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
   const isLoggedIn = !!req.auth;
 
   const protectedPaths = [

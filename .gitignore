@@ -64,6 +64,13 @@ yarn-error.log*
 scripts/seed-palettes.sql
 scripts/seed-palettes-one-line.txt
 
+# glowing-desk (app independente da equipe)
+glowing-desk/node_modules
+glowing-desk/.next
+glowing-desk/.vercel
+glowing-desk/.env*
+!glowing-desk/.env.example
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
