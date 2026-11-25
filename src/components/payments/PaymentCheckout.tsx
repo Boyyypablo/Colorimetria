@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Check, ExternalLink, Lock, RefreshCw } from "lucide-react";
 
 export type PaymentOrderView = {
   id: string;
   sku: "ANALYSIS" | "REVIEW";
+  provider?: string;
   amountCents: number;
   currency: string;
   status: string;
   billingType: string | null;
+  checkoutUrl?: string | null;
   invoiceUrl: string | null;
+  stripeSessionId?: string | null;
   pixQrCode: string | null;
   pixCopyPaste: string | null;
   analysisId: string | null;
@@ -20,6 +24,7 @@ export type PaymentOrderView = {
 
 type Config = {
   enabled: boolean;
+  provider?: "stripe" | "asaas";
   analysisPriceCents: number;
   reviewPriceCents: number;
   analysisPriceLabel: string;
@@ -40,15 +45,56 @@ function formatCents(cents: number) {
   });
 }
 
+function cleanCheckoutQueryParams() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  let changed = false;
+  for (const param of ["payment_status", "order_id", "session_id"]) {
+    if (url.searchParams.has(param)) {
+      url.searchParams.delete(param);
+      changed = true;
+    }
+  }
+  if (changed) {
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(null, "", next);
+  }
+}
+
+const BENEFITS_BY_SKU: Record<"ANALYSIS" | "REVIEW", string[]> = {
+  ANALYSIS: [
+    "Sua estação pessoal entre as 12 cartelas de colorimetria",
+    "Cores para usar, cores para evitar e guia prático de roupas e maquiagem",
+    "7 dias de atendimento particular com consultora especialista",
+  ],
+  REVIEW: [
+    "Atendimento individual dedicado com consultora especialista",
+    "Ajustes personalizados na sua cartela e orientação para dúvidas do dia a dia",
+    "Conversa particular liberada sem limite de prazo",
+  ],
+};
+
 export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
   const [config, setConfig] = useState<Config | null>(null);
-  const [cpfCnpj, setCpfCnpj] = useState("");
-  const [billingType, setBillingType] = useState<"PIX" | "CREDIT_CARD">("PIX");
   const [order, setOrder] = useState<PaymentOrderView | null>(null);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [returnNotice, setReturnNotice] = useState<
+    "success_syncing" | "canceled" | null
+  >(null);
+
+  const onPaidCalledRef = useRef<string | null>(null);
+
+  const notifyPaidOnce = useCallback(
+    (paidOrder: PaymentOrderView) => {
+      if (onPaidCalledRef.current === paidOrder.id) return;
+      onPaidCalledRef.current = paidOrder.id;
+      cleanCheckoutQueryParams();
+      onPaid(paidOrder);
+    },
+    [onPaid],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -57,57 +103,112 @@ export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
       const data = (await res.json()) as Config;
       if (!cancelled) setConfig(data);
     })().catch(() => {
-      if (!cancelled) setConfig({ enabled: false, analysisPriceCents: 6700, reviewPriceCents: 12900, analysisPriceLabel: "R$ 67,00", reviewPriceLabel: "R$ 129,00" });
+      if (!cancelled) {
+        setConfig({
+          enabled: false,
+          provider: "stripe",
+          analysisPriceCents: 6700,
+          reviewPriceCents: 12900,
+          analysisPriceLabel: "R$ 67,00",
+          reviewPriceLabel: "R$ 129,00",
+        });
+      }
     });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  useEffect(() => {
-    if (!config?.enabled) return;
-    let cancelled = false;
-    const qs = new URLSearchParams({ sku });
-    if (analysisId) qs.set("analysisId", analysisId);
-    (async () => {
-      const res = await fetch(`/api/payments?${qs}`);
-      const data = await res.json();
-      if (cancelled || !data.order) return;
-      setOrder(data.order);
-      if (data.order.status === "PAID") onPaid(data.order);
-    })().catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [config?.enabled, sku, analysisId, onPaid]);
-
   const pollPaid = useCallback(
-    async (orderId: string) => {
-      setSyncing(true);
+    async (orderId: string, silent = false) => {
+      if (!silent) setSyncing(true);
       setError(null);
       try {
         const res = await fetch(`/api/payments/${orderId}?sync=1`);
         const data = await res.json();
         if (!res.ok) {
-          setError(data.error || "Não foi possível verificar o pagamento.");
-          return;
+          if (!silent) {
+            setError(data.error || "Não foi possível verificar o pagamento.");
+          }
+          return null;
         }
-        setOrder(data.order);
-        if (data.order?.status === "PAID") onPaid(data.order);
+        const fetched = data.order as PaymentOrderView | undefined;
+        if (fetched) {
+          setOrder(fetched);
+          if (fetched.status === "PAID") {
+            setReturnNotice(null);
+            notifyPaidOnce(fetched);
+          }
+          return fetched;
+        }
+        return null;
       } catch {
-        setError("Falha de conexão ao verificar pagamento.");
+        if (!silent) {
+          setError("Falha de conexão ao verificar pagamento.");
+        }
+        return null;
       } finally {
-        setSyncing(false);
+        if (!silent) setSyncing(false);
       }
     },
-    [onPaid],
+    [notifyPaidOnce],
   );
+
+  // Carrega pedido existente e reconcilia retorno da Stripe (?payment_status=success|canceled&order_id=...)
+  useEffect(() => {
+    if (!config?.enabled) return;
+    let cancelled = false;
+
+    const params =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search)
+        : null;
+    const paymentStatus = params?.get("payment_status");
+    const returnOrderId = params?.get("order_id");
+
+    (async () => {
+      if (paymentStatus === "canceled") {
+        if (!cancelled) setReturnNotice("canceled");
+      }
+
+      if (paymentStatus === "success" && returnOrderId) {
+        if (!cancelled) setReturnNotice("success_syncing");
+        const synced = await pollPaid(returnOrderId);
+        if (!cancelled && synced) {
+          if (synced.sku === sku) {
+            return;
+          }
+        }
+      }
+
+      const qs = new URLSearchParams({ sku });
+      if (analysisId) qs.set("analysisId", analysisId);
+      const res = await fetch(`/api/payments?${qs}`);
+      const data = await res.json();
+      if (cancelled || !data.order) return;
+      const existing = data.order as PaymentOrderView;
+      setOrder(existing);
+      if (existing.status === "PAID") {
+        setReturnNotice(null);
+        notifyPaidOnce(existing);
+      } else if (
+        paymentStatus === "success" &&
+        (existing.status === "AWAITING_PAYMENT" || existing.status === "PENDING")
+      ) {
+        await pollPaid(existing.id);
+      }
+    })().catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [config?.enabled, sku, analysisId, notifyPaidOnce, pollPaid]);
 
   useEffect(() => {
     if (!order || order.status === "PAID") return;
     if (order.status !== "AWAITING_PAYMENT" && order.status !== "PENDING") return;
     const t = setInterval(() => {
-      void pollPaid(order.id);
+      void pollPaid(order.id, true);
     }, 4000);
     return () => clearInterval(t);
   }, [order, pollPaid]);
@@ -115,6 +216,9 @@ export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
   async function startCheckout() {
     setLoading(true);
     setError(null);
+    setReturnNotice(null);
+    cleanCheckoutQueryParams();
+
     try {
       const res = await fetch("/api/payments", {
         method: "POST",
@@ -122,32 +226,33 @@ export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
         body: JSON.stringify({
           sku,
           analysisId: analysisId || null,
-          cpfCnpj,
-          billingType,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Não foi possível criar a cobrança.");
+        setError(data.error || "Não foi possível iniciar o pagamento seguro.");
         return;
       }
-      setOrder(data.order);
-      if (data.order.status === "PAID") onPaid(data.order);
+
+      const created = data.order as PaymentOrderView;
+      setOrder(created);
+
+      if (created.status === "PAID") {
+        notifyPaidOnce(created);
+        return;
+      }
+
+      const targetUrl = data.url || created.checkoutUrl || created.invoiceUrl;
+      if (targetUrl) {
+        window.location.assign(targetUrl);
+        return;
+      }
+
+      setError("Não foi possível abrir a página de pagamento. Tente novamente.");
     } catch {
       setError("Falha de conexão. Tente novamente.");
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function copyPix() {
-    if (!order?.pixCopyPaste) return;
-    try {
-      await navigator.clipboard.writeText(order.pixCopyPaste);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setError("Não foi possível copiar o código Pix.");
     }
   }
 
@@ -163,113 +268,114 @@ export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
   const heading =
     title ||
     (sku === "ANALYSIS"
-      ? `Análise completa — ${priceLabel}`
-      : `Revisão com consultora — ${priceLabel}`);
+      ? `Análise de Colorimetria Pessoal — ${priceLabel}`
+      : `Consultoria individual — ${priceLabel}`);
 
   if (order?.status === "PAID") {
     return (
-      <div className="pay-box pay-box--ok">
+      <div className="pay-box pay-box--ok" role="status">
         <p className="pay-box__eyebrow">Pagamento confirmado</p>
         <p className="pay-box__title">{heading}</p>
-        <p className="pay-box__hint">Pode seguir com o próximo passo.</p>
+        <p className="pay-box__hint">
+          Tudo certo! Seu acesso já foi liberado e está pronto para uso.
+        </p>
       </div>
     );
   }
 
+  const isPendingReturn =
+    returnNotice === "success_syncing" ||
+    (order &&
+      (order.status === "AWAITING_PAYMENT" || order.status === "PENDING"));
+  const benefits = BENEFITS_BY_SKU[sku];
+
   return (
     <div className="pay-box">
-      <p className="pay-box__eyebrow">Pagamento seguro · Asaas</p>
+      <p className="pay-box__eyebrow">
+        <Lock size={12} aria-hidden />
+        <span>Pagamento seguro · Stripe</span>
+      </p>
       <h2 className="pay-box__title">{heading}</h2>
       <p className="pay-box__hint">
         {sku === "ANALYSIS"
-          ? "Foto validada. O pagamento libera a cartela completa, plano personalizado e 7 dias de chat com a consultora."
-          : "O pagamento libera a revisão humana na fila da consultora e mantém o chat particular aberto."}
+          ? "Pagamento único com liberação imediata da sua cartela completa e 7 dias de atendimento particular com a consultora."
+          : "Pagamento único para continuar seu acompanhamento individual com a consultora especialista."}
       </p>
 
-      {!order || order.status === "CANCELLED" || order.status === "EXPIRED" ? (
-        <div className="pay-box__form">
-          <label className="pay-box__label">
-            CPF ou CNPJ
-            <input
-              className="input pay-box__input"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="Somente números"
-              value={cpfCnpj}
-              onChange={(e) => setCpfCnpj(e.target.value)}
-            />
-          </label>
-          <div className="pay-box__billing" role="group" aria-label="Forma de pagamento">
-            <button
-              type="button"
-              className={`pay-box__chip ${billingType === "PIX" ? "pay-box__chip--on" : ""}`}
-              onClick={() => setBillingType("PIX")}
-            >
-              Pix
-            </button>
-            <button
-              type="button"
-              className={`pay-box__chip ${billingType === "CREDIT_CARD" ? "pay-box__chip--on" : ""}`}
-              onClick={() => setBillingType("CREDIT_CARD")}
-            >
-              Cartão
-            </button>
-          </div>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={loading || cpfCnpj.replace(/\D/g, "").length < 11}
-            onClick={() => void startCheckout()}
-          >
-            {loading ? "Gerando cobrança…" : `Pagar ${priceLabel}`}
-          </button>
+      <ul className="pay-box__benefits">
+        {benefits.map((item) => (
+          <li key={item}>
+            <Check size={14} aria-hidden />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+
+      {returnNotice === "canceled" ? (
+        <div className="pay-box__notice pay-box__notice--warn" role="status">
+          Pagamento não concluído. Nenhuma cobrança foi feita — você pode tentar
+          novamente quando quiser.
         </div>
-      ) : (
-        <div className="pay-box__pending">
-          {order.pixQrCode ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              className="pay-box__qr"
-              alt="QR Code Pix"
-              src={
-                order.pixQrCode.startsWith("data:")
-                  ? order.pixQrCode
-                  : `data:image/png;base64,${order.pixQrCode}`
-              }
-            />
-          ) : null}
-          {order.pixCopyPaste ? (
-            <button type="button" className="btn btn-ghost" onClick={() => void copyPix()}>
-              {copied ? "Copiado!" : "Copiar código Pix"}
-            </button>
-          ) : null}
-          {order.invoiceUrl ? (
-            <a
-              className="btn btn-primary"
-              href={order.invoiceUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Abrir fatura Asaas
-            </a>
-          ) : null}
+      ) : null}
+
+      {returnNotice === "success_syncing" ? (
+        <div className="pay-box__notice pay-box__notice--info" role="status">
+          Confirmando seu pagamento junto à Stripe… Assim que aprovar, seu
+          acesso abre automaticamente.
+        </div>
+      ) : null}
+
+      <div className="pay-box__actions">
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={loading}
+          onClick={() => void startCheckout()}
+        >
+          <span>
+            {loading
+              ? "Abrindo checkout seguro…"
+              : returnNotice === "canceled"
+                ? `Tentar novamente — ${priceLabel}`
+                : isPendingReturn
+                  ? `Continuar pagamento — ${priceLabel}`
+                  : `Pagar ${priceLabel}`}
+          </span>
+          <ExternalLink size={15} aria-hidden />
+        </button>
+
+        {order &&
+        (order.status === "AWAITING_PAYMENT" || order.status === "PENDING") ? (
           <button
             type="button"
             className="btn btn-ghost"
             disabled={syncing}
             onClick={() => void pollPaid(order.id)}
           >
-            {syncing ? "Verificando…" : "Já paguei — verificar"}
+            <RefreshCw size={14} aria-hidden />
+            <span>{syncing ? "Verificando…" : "Já paguei — verificar"}</span>
           </button>
-          <p className="pay-box__status">
-            Status: {order.status}. Se o Pix já caiu e ainda não liberou, use
-            “verificar” — o webhook às vezes atrasa alguns segundos. Atualizamos
-            sozinhas a cada 4s.
-          </p>
-        </div>
-      )}
+        ) : null}
+      </div>
 
-      {error ? <p className="pay-box__error">{error}</p> : null}
+      <p className="pay-box__methods">
+        Cartão de crédito, Pix e Link · Checkout oficial criptografado pela
+        Stripe.
+      </p>
+
+      {order &&
+      (order.status === "AWAITING_PAYMENT" || order.status === "PENDING") ? (
+        <p className="pay-box__status">
+          Aguardando confirmação do pagamento. Se você já concluiu via Pix ou
+          cartão, atualizamos automaticamente a cada poucos segundos.
+        </p>
+      ) : null}
+
+      {error ? (
+        <p className="pay-box__error" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       <p className="pay-box__legal">
         Garantia de 7 dias (CDC Art. 49): você tem até 7 dias corridos após a

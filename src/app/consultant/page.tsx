@@ -1,78 +1,52 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
+import { ConsultantWorkspace } from "@/components/consultant/ConsultantWorkspace";
 import { auth } from "@/lib/auth";
+import { getFreshUserRole, isStaffRole } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db/prisma";
-
-const statusLabel: Record<string, string> = {
-  PENDING: "Processando",
-  READY: "Pronto (sem revisão)",
-  NEEDS_REVIEW: "Em revisão",
-  APPROVED: "Validado pela equipe",
-};
+import { listConsultantConversations } from "@/lib/desk/consultant-inbox";
 
 export default async function ConsultantPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "CONSULTANT" && session.user.role !== "ADMIN") {
+  const freshRole = await getFreshUserRole(session.user.id);
+  if (!isStaffRole(freshRole)) {
     redirect("/dashboard");
   }
 
-  const queue = await prisma.analysis.findMany({
-    where: { status: { in: ["NEEDS_REVIEW", "READY"] } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
-    include: {
-      user: { select: { name: true, email: true } },
-      season: true,
-      overrideSeason: true,
-    },
-    take: 50,
-  });
+  const [inbox, validationQueue] = await Promise.all([
+    listConsultantConversations(),
+    prisma.analysis.findMany({
+      where: { status: { in: ["NEEDS_REVIEW", "READY"] } },
+      orderBy: [{ status: "asc" }, { createdAt: "asc" }],
+      include: {
+        user: { select: { name: true } },
+        season: { select: { namePt: true } },
+        overrideSeason: { select: { namePt: true } },
+      },
+      take: 50,
+    }),
+  ]);
+
+  const initialValidations = validationQueue.map((item) => ({
+    id: item.id,
+    clientName: item.user.name?.trim() || "Cliente",
+    seasonName: item.overrideSeason?.namePt || item.season?.namePt || null,
+    status: item.status,
+    confidence: item.confidence,
+    createdAt: item.createdAt.toISOString(),
+  }));
 
   return (
-    <main>
-      <AppHeader />
-      <section className="shell space-y-6 py-8">
-        <div>
-          <h1 className="font-display text-3xl">Fila de validação</h1>
-          <p className="mt-1 text-[var(--muted)]">
-            Análises geradas pelo sistema. Priorize as que estão em revisão;
-            valide a leitura, ajuste a estação se preciso e aprove o relatório.
-          </p>
-        </div>
-
-        {queue.length === 0 ? (
-          <div className="card text-[var(--muted)]">Fila vazia no momento.</div>
-        ) : (
-          <ul className="grid gap-3">
-            {queue.map((item) => (
-              <li key={item.id}>
-                <Link
-                  href={`/consultant/reviews/${item.id}`}
-                  className="card flex flex-wrap items-center justify-between gap-3 hover:border-[var(--accent)]"
-                >
-                  <div>
-                    <p className="font-medium">
-                      {item.user.name || item.user.email} ·{" "}
-                      {item.overrideSeason?.namePt ||
-                        item.season?.namePt ||
-                        "Sem estação"}
-                    </p>
-                    <p className="text-sm text-[var(--muted)]">
-                      {statusLabel[item.status] || item.status} · confiança{" "}
-                      {item.confidence != null
-                        ? `${Math.round(item.confidence * 100)}%`
-                        : "—"}{" "}
-                      · {new Date(item.createdAt).toLocaleString("pt-BR")}
-                    </p>
-                  </div>
-                  <span className="badge">Validar</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+    <main className="studio p2-consultant-page">
+      <AppHeader variant="staff" />
+      <ConsultantWorkspace
+        currentConsultantId={session.user.id}
+        initialConversations={inbox.items}
+        initialConsultants={inbox.consultants}
+        initialValidations={initialValidations}
+        initialServerNow={inbox.serverNow}
+      />
     </main>
   );
 }

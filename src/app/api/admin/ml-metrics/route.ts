@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAdminRole } from "@/lib/auth-helpers";
 import { computeMlMetrics } from "@/lib/ml/metrics";
 
 export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Faça login para continuar." }, { status: 401 });
-  }
-  if (session.user.role !== "ADMIN") {
+  try {
+    await requireAdminRole();
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return NextResponse.json(
+        { error: "Faça login para continuar." },
+        { status: 401 },
+      );
+    }
     return NextResponse.json({ error: "Acesso negado." }, { status: 403 });
   }
 

@@ -3,6 +3,23 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Check,
+  ChevronDown,
+  Sparkles,
+  Sun,
+  Upload,
+  X,
+} from "lucide-react";
+import {
+  INTENTION_SUGGESTION_CHIPS,
+  applyIntentionChip,
+  classifyCameraLuminance,
+  type LightingStatus,
+} from "@/lib/analysis/analyze-form-helpers";
+import {
   ANALYSIS_GOAL_OPTIONS,
   DEFAULT_ANALYSIS_GOALS,
   type AnalysisGoalId,
@@ -26,6 +43,7 @@ const INTENTION_MAX = 600;
 
 type FormState = "idle" | "sending" | "error";
 type FaceStatus = "idle" | "locating" | "found" | "miss";
+type Step = 1 | 2;
 
 export function AnalyzeForm() {
   const router = useRouter();
@@ -33,13 +51,20 @@ export function AnalyzeForm() {
   const orderIdFromUrl = searchParams.get("orderId");
   const fileRef = useRef<HTMLInputElement>(null);
   const dropzoneRef = useRef<HTMLDivElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
   const frameGen = useRef(0);
   const photoUrlRef = useRef<string | null>(null);
 
+  const [step, setStep] = useState<Step>(1);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [objectPosition, setObjectPosition] = useState("50% 40%");
   const [faceStatus, setFaceStatus] = useState<FaceStatus>("idle");
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [cameraOpening, setCameraOpening] = useState(false);
+  const [lighting, setLighting] = useState<LightingStatus | null>(null);
+
   const [intention, setIntention] = useState("");
   const [goals, setGoals] = useState<AnalysisGoalId[]>([...DEFAULT_ANALYSIS_GOALS]);
   const [context, setContext] = useState<"casual" | "trabalho" | "noite" | "">("");
@@ -93,18 +118,64 @@ export function AnalyzeForm() {
     };
   }, [orderIdFromUrl]);
 
+  useEffect(() => {
+    return () => {
+      if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+    };
+  }, []);
+
+  // Vincula stream de câmera ao <video> e mede luminosidade média em tempo real.
+  useEffect(() => {
+    if (!cameraStream) return;
+    const video = videoRef.current;
+    if (video) {
+      video.srcObject = cameraStream;
+      void video.play().catch(() => {});
+    }
+
+    const sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = 64;
+    sampleCanvas.height = 48;
+    const ctx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+
+    const sampleLight = () => {
+      const currentVideo = videoRef.current;
+      if (!ctx || !currentVideo || currentVideo.readyState < 2) return;
+      ctx.drawImage(currentVideo, 0, 0, 64, 48);
+      // Amostra a região central onde o rosto fica dentro do guia oval.
+      const { data } = ctx.getImageData(16, 8, 32, 32);
+      let sum = 0;
+      const pixels = data.length / 4;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
+      }
+      const avg = pixels > 0 ? sum / pixels : 128;
+      setLighting(classifyCameraLuminance(avg));
+    };
+
+    const timer = window.setInterval(sampleLight, 450);
+
+    return () => {
+      window.clearInterval(timer);
+      for (const track of cameraStream.getTracks()) {
+        track.stop();
+      }
+      if (video) {
+        video.srcObject = null;
+      }
+    };
+  }, [cameraStream]);
+
   const trimmedIntention = intention.trim();
+  const canContinueStep1 =
+    Boolean(photoFile) && faceStatus !== "locating" && lgpd;
   const canSubmit =
-    Boolean(photoFile) &&
-    faceStatus !== "locating" &&
+    canContinueStep1 &&
     trimmedIntention.length >= INTENTION_MIN &&
     goals.length > 0 &&
-    Boolean(context) &&
-    lgpd;
+    Boolean(context);
 
-  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function processSelectedFile(file: File) {
     if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
     const url = URL.createObjectURL(file);
     photoUrlRef.current = url;
@@ -135,10 +206,95 @@ export function AnalyzeForm() {
     }
   }
 
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCameraStream(null);
+    setLighting(null);
+    setCameraError(null);
+    await processSelectedFile(file);
+  }
+
+  async function openCamera() {
+    setCameraError(null);
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function"
+    ) {
+      setCameraError(
+        "Câmera ao vivo não está disponível neste navegador. Use o envio de foto abaixo.",
+      );
+      return;
+    }
+
+    setCameraOpening(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: "user",
+          width: { ideal: 1280 },
+          height: { ideal: 960 },
+        },
+        audio: false,
+      });
+      setLighting(null);
+      setCameraStream(stream);
+    } catch {
+      setCameraError(
+        "Não foi possível acessar a câmera (permissão negada ou dispositivo indisponível). Você pode enviar uma foto normalmente abaixo.",
+      );
+    } finally {
+      setCameraOpening(false);
+    }
+  }
+
+  function closeCamera() {
+    setCameraStream(null);
+    setLighting(null);
+  }
+
+  async function captureCameraPhoto() {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.92),
+    );
+    closeCamera();
+    if (!blob) return;
+
+    const file = new File([blob], "selfie-camera.jpg", {
+      type: "image/jpeg",
+    });
+    await processSelectedFile(file);
+  }
+
+  function goToStep(nextStep: Step) {
+    if (nextStep === 2 && !canContinueStep1) return;
+    closeCamera();
+    setStep(nextStep);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
   function toggleGoal(id: AnalysisGoalId) {
     setGoals((prev) =>
       prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id],
     );
+  }
+
+  function handleSuggestionChip(chip: string) {
+    setIntention((prev) => applyIntentionChip(prev, chip, INTENTION_MAX));
   }
 
   async function handleSubmit() {
@@ -226,215 +382,39 @@ export function AnalyzeForm() {
         </p>
       </div>
 
-      <AfSection number="01" title="Sua foto" subtitle="A base da análise">
-        <aside className="af-photo-guide" aria-label="O que mais importa na foto">
-          <p className="af-photo-guide__label">Antes de enviar</p>
-          <p className="af-photo-guide__lead">
-            Para uma leitura mais fiel, estes pontos fazem mais diferença do
-            que o resto:
-          </p>
-          <ul className="af-photo-guide__list">
-            {PHOTO_QUALITY_TIPS.map((tip) => (
-              <li key={tip.id}>
-                <strong>{tip.label}</strong>
-                <span>{tip.detail}</span>
-              </li>
-            ))}
-          </ul>
-        </aside>
-
-        <div
-          ref={dropzoneRef}
-          className={`af-dropzone ${photoUrl ? "af-dropzone--filled" : ""}`}
-          role="button"
-          tabIndex={0}
-          onClick={() => fileRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") fileRef.current?.click();
-          }}
+      {/* Indicador de progresso em 2 etapas */}
+      <nav className="af-stepper" aria-label="Etapas da análise">
+        <button
+          type="button"
+          className={`af-stepper__item${step === 1 ? " af-stepper__item--active" : ""}${step > 1 ? " af-stepper__item--done" : ""}`}
+          onClick={() => goToStep(1)}
+          aria-current={step === 1 ? "step" : undefined}
         >
-          {photoUrl ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photoUrl}
-                alt="Prévia da foto enviada"
-                className="af-dropzone__preview"
-                style={{ objectPosition }}
-              />
-              <div className="af-dropzone__swap">Trocar foto</div>
-            </>
-          ) : (
-            <div className="af-dropzone__placeholder">
-              <div className="af-dropzone__icon">◎</div>
-              <p className="af-dropzone__placeholder-title">Enviar foto</p>
-              <p className="af-dropzone__placeholder-hint">
-                Clique para escolher · JPG ou PNG · até 8 MB
-              </p>
-            </div>
-          )}
-        </div>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="af-dropzone__input"
-          onChange={handleFile}
-          aria-label="Foto do rosto"
-        />
+          <span className="af-stepper__num">
+            {step > 1 ? <Check size={13} aria-hidden /> : "01"}
+          </span>
+          <span className="af-stepper__copy">
+            <span className="af-stepper__title">Foto e consentimento</span>
+            <span className="af-stepper__sub">Upload ou câmera guiada</span>
+          </span>
+        </button>
 
-        {faceStatus === "locating" ? (
-          <p className="af-auto-check af-auto-check--pending" role="status">
-            Analisando a foto automaticamente…
-          </p>
-        ) : null}
-        {faceStatus === "found" ? (
-          <p className="af-auto-check af-auto-check--ok" role="status">
-            Foto ok para seguir — localizamos o rosto. A qualidade fina
-            (luz, nitidez) será conferida no servidor após o envio.
-          </p>
-        ) : null}
-        {faceStatus === "miss" ? (
-          <p className="af-auto-check af-auto-check--warn" role="status">
-            Atenção: não localizamos bem o rosto. Prefira uma selfie frontal
-            com boa luz — a leitura pode ficar provisória.
-          </p>
-        ) : null}
+        <span className="af-stepper__line" aria-hidden />
 
-        <div className="af-bias">
-          <p className="af-bias__label">Contexto opcional (ajuda a interpretação)</p>
-          <label className="af-bias__item">
-            <input
-              type="checkbox"
-              className="af-native-checkbox"
-              checked={makeupOnPhoto}
-              onChange={(e) => setMakeupOnPhoto(e.target.checked)}
-            />
-            <span>Estou maquiada nesta foto</span>
-          </label>
-          <label className="af-bias__item">
-            <input
-              type="checkbox"
-              className="af-native-checkbox"
-              checked={dyedHair}
-              onChange={(e) => setDyedHair(e.target.checked)}
-            />
-            <span>O cabelo está tingido (não é a cor da raiz)</span>
-          </label>
-          <label className="af-bias__item">
-            <input
-              type="checkbox"
-              className="af-native-checkbox"
-              checked={artificialLight}
-              onChange={(e) => setArtificialLight(e.target.checked)}
-            />
-            <span>A luz é artificial (lâmpada, não janela)</span>
-          </label>
-        </div>
-
-        <div
-          className={`af-consent af-consent--inline${!lgpd ? " af-consent--invalid" : ""}`}
-          aria-invalid={!lgpd}
+        <button
+          type="button"
+          className={`af-stepper__item${step === 2 ? " af-stepper__item--active" : ""}`}
+          disabled={!canContinueStep1}
+          onClick={() => goToStep(2)}
+          aria-current={step === 2 ? "step" : undefined}
         >
-          <label className="af-consent__row">
-            <input
-              type="checkbox"
-              className="af-native-checkbox"
-              checked={lgpd}
-              required
-              aria-required="true"
-              aria-describedby="af-lgpd-alert"
-              onChange={(e) => setLgpd(e.target.checked)}
-            />
-            <div>
-              <p className="af-consent__title">
-                Consinto com o uso da minha foto para análise de colorimetria
-                pessoal (LGPD).{" "}
-                <span className="af-consent__required" aria-hidden>
-                  *
-                </span>
-              </p>
-              <p className="af-consent__hint">
-                Uso exclusivo desta análise, acesso restrito à equipe de
-                validação, conforme a Lei nº 13.709/2018. Você pode pedir
-                exclusão a qualquer momento.
-              </p>
-            </div>
-          </label>
-          {!lgpd ? (
-            <p id="af-lgpd-alert" className="af-consent__alert" role="alert">
-              Preenchimento obrigatório — marque o consentimento LGPD para
-              continuar.
-            </p>
-          ) : (
-            <p id="af-lgpd-alert" className="sr-only">
-              Consentimento LGPD aceito.
-            </p>
-          )}
-        </div>
-      </AfSection>
-
-      <AfSection
-        number="02"
-        title="O que você quer trabalhar?"
-        subtitle="Em suas palavras"
-      >
-        <textarea
-          className="af-textarea"
-          value={intention}
-          onChange={(e) => setIntention(e.target.value.slice(0, INTENTION_MAX))}
-          minLength={INTENTION_MIN}
-          maxLength={INTENTION_MAX}
-          placeholder="Ex: Quero entender por que certas cores me deixam apagada e como usar mais cor no meu dia a dia sem parecer exagerada..."
-        />
-        <p className="af-textarea__counter">
-          {intention.length} / {INTENTION_MAX}
-        </p>
-      </AfSection>
-
-      <AfSection number="03" title="Áreas de foco" subtitle="Selecione uma ou mais">
-        <div className="af-chips">
-          {ANALYSIS_GOAL_OPTIONS.map((opt) => {
-            const active = goals.includes(opt.id);
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                title={opt.hint}
-                onClick={() => toggleGoal(opt.id)}
-                className={`af-chip ${active ? "af-chip--active" : ""}`}
-                aria-pressed={active}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-      </AfSection>
-
-      <AfSection
-        number="04"
-        title="Contexto principal"
-        subtitle="Para qual ocasião analisar"
-      >
-        <div className="af-context-grid">
-          {CONTEXTS.map((ctx) => {
-            const active = context === ctx.id;
-            return (
-              <button
-                key={ctx.id}
-                type="button"
-                onClick={() => setContext(ctx.id)}
-                className={`af-context-card ${active ? "af-context-card--active" : ""}`}
-                aria-pressed={active}
-              >
-                <p className="af-context-card__label">{ctx.label}</p>
-                <p className="af-context-card__sub">{ctx.sub}</p>
-              </button>
-            );
-          })}
-        </div>
-      </AfSection>
+          <span className="af-stepper__num">02</span>
+          <span className="af-stepper__copy">
+            <span className="af-stepper__title">Objetivos e contexto</span>
+            <span className="af-stepper__sub">Intenção, áreas e ocasião</span>
+          </span>
+        </button>
+      </nav>
 
       {paymentsOn && paidOrderId ? (
         <div className="pay-box pay-box--ok" role="status">
@@ -442,28 +422,433 @@ export function AnalyzeForm() {
           <p className="pay-box__title">Análise já paga — envie a foto</p>
           <p className="pay-box__hint">
             Este pagamento ainda não foi usado. Se a foto for aprovada, o
-            crédito é consumido automaticamente.
+            crédito é aplicado na hora.
           </p>
         </div>
       ) : null}
 
-      {errorMessage && <p className="af-error-banner">{errorMessage}</p>}
+      {step === 1 ? (
+        <>
+          <AfSection
+            number="01"
+            title="Sua foto"
+            subtitle="Luz natural de frente faz toda a diferença"
+          >
+            <details className="af-photo-guide af-photo-guide--collapsible">
+              <summary className="af-photo-guide__summary">
+                <span>
+                  <strong className="af-photo-guide__label">Antes de enviar</strong>
+                  <span className="af-photo-guide__summary-hint">
+                    4 cuidados rápidos para uma leitura mais fiel
+                  </span>
+                </span>
+                <ChevronDown size={16} className="af-photo-guide__chev" aria-hidden />
+              </summary>
+              <ul className="af-photo-guide__list">
+                {PHOTO_QUALITY_TIPS.map((tip) => (
+                  <li key={tip.id}>
+                    <strong>{tip.label}</strong>
+                    <span>{tip.detail}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
 
-      <div className="af-submit">
-        <button
-          type="button"
-          className="af-submit__btn"
-          disabled={!canSubmit}
-          onClick={handleSubmit}
-        >
-          Validar foto e gerar leitura
-        </button>
-        {!canSubmit && (
-          <p className="af-submit__hint">
-            Foto, intenção, áreas, contexto e consentimento LGPD são obrigatórios.
-          </p>
-        )}
-      </div>
+            <div className="af-capture-modes" role="group" aria-label="Modo de envio da foto">
+              <button
+                type="button"
+                className={`af-capture-modes__btn${!cameraStream ? " af-capture-modes__btn--on" : ""}`}
+                onClick={() => {
+                  closeCamera();
+                  fileRef.current?.click();
+                }}
+              >
+                <Upload size={15} aria-hidden />
+                <span>{photoUrl ? "Trocar arquivo" : "Escolher arquivo"}</span>
+              </button>
+              <button
+                type="button"
+                className={`af-capture-modes__btn${cameraStream ? " af-capture-modes__btn--on" : ""}`}
+                disabled={cameraOpening}
+                onClick={() => {
+                  if (cameraStream) {
+                    closeCamera();
+                  } else {
+                    void openCamera();
+                  }
+                }}
+              >
+                <Camera size={15} aria-hidden />
+                <span>
+                  {cameraOpening
+                    ? "Abrindo câmera…"
+                    : cameraStream
+                      ? "Fechar câmera"
+                      : "Tirar foto com câmera"}
+                </span>
+              </button>
+            </div>
+
+            {cameraError ? (
+              <p className="af-camera-note" role="status">
+                {cameraError}
+              </p>
+            ) : null}
+
+            {cameraStream ? (
+              <div className="af-camera" aria-label="Câmera ao vivo com guia de rosto">
+                <div className="af-camera__viewport">
+                  <video
+                    ref={videoRef}
+                    autoPlay
+                    playsInline
+                    muted
+                    className="af-camera__video"
+                  />
+                  <div className="af-camera__overlay" aria-hidden>
+                    <div className="af-camera__oval" />
+                  </div>
+                  <div
+                    className={`af-camera__light af-camera__light--${lighting?.level ?? "ok"}`}
+                    role="status"
+                  >
+                    <Sun size={14} aria-hidden />
+                    <span>{lighting?.label || "Medindo iluminação…"}</span>
+                  </div>
+                </div>
+                <p className="af-camera__guide-text">
+                  Centralize o rosto dentro da moldura oval olhando de frente para uma
+                  janela.
+                </p>
+                <div className="af-camera__actions">
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => void captureCameraPhoto()}
+                  >
+                    <Camera size={15} aria-hidden />
+                    Capturar foto
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={closeCamera}
+                  >
+                    <X size={15} aria-hidden />
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                ref={dropzoneRef}
+                className={`af-dropzone ${photoUrl ? "af-dropzone--filled" : ""}`}
+                role="button"
+                tabIndex={0}
+                onClick={() => fileRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    fileRef.current?.click();
+                  }
+                }}
+              >
+                {photoUrl ? (
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photoUrl}
+                      alt="Prévia da foto enviada"
+                      className="af-dropzone__preview"
+                      style={{ objectPosition }}
+                    />
+                    <div className="af-dropzone__swap">Trocar foto</div>
+                  </>
+                ) : (
+                  <div className="af-dropzone__placeholder">
+                    <div className="af-dropzone__icon">◎</div>
+                    <p className="af-dropzone__placeholder-title">Enviar foto</p>
+                    <p className="af-dropzone__placeholder-hint">
+                      Clique para escolher · JPG ou PNG · até 8 MB
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="af-dropzone__input"
+              onChange={handleFile}
+              aria-label="Foto do rosto"
+            />
+
+            {faceStatus === "locating" ? (
+              <p className="af-auto-check af-auto-check--pending" role="status">
+                Conferindo a luz e o enquadramento da foto…
+              </p>
+            ) : null}
+            {faceStatus === "found" ? (
+              <p className="af-auto-check af-auto-check--ok" role="status">
+                Foto ok para seguir — localizamos o rosto. A luz e a nitidez
+                serão conferidas antes de liberar sua cartela.
+              </p>
+            ) : null}
+            {faceStatus === "miss" ? (
+              <p className="af-auto-check af-auto-check--warn" role="status">
+                Atenção: não localizamos bem o rosto. Prefira uma selfie frontal
+                com boa luz — a leitura pode ficar provisória.
+              </p>
+            ) : null}
+
+            <div className="af-bias">
+              <p className="af-bias__label">
+                Contexto opcional (ajuda a interpretação)
+              </p>
+              <label className="af-bias__item">
+                <input
+                  type="checkbox"
+                  className="af-native-checkbox"
+                  checked={makeupOnPhoto}
+                  onChange={(e) => setMakeupOnPhoto(e.target.checked)}
+                />
+                <span>Estou maquiada nesta foto</span>
+              </label>
+              <label className="af-bias__item">
+                <input
+                  type="checkbox"
+                  className="af-native-checkbox"
+                  checked={dyedHair}
+                  onChange={(e) => setDyedHair(e.target.checked)}
+                />
+                <span>O cabelo está tingido (não é a cor da raiz)</span>
+              </label>
+              <label className="af-bias__item">
+                <input
+                  type="checkbox"
+                  className="af-native-checkbox"
+                  checked={artificialLight}
+                  onChange={(e) => setArtificialLight(e.target.checked)}
+                />
+                <span>A luz é artificial (lâmpada, não janela)</span>
+              </label>
+            </div>
+
+            <div
+              className={`af-consent af-consent--inline${!lgpd ? " af-consent--invalid" : ""}`}
+              aria-invalid={!lgpd}
+            >
+              <label className="af-consent__row">
+                <input
+                  type="checkbox"
+                  className="af-native-checkbox"
+                  checked={lgpd}
+                  required
+                  aria-required="true"
+                  aria-describedby="af-lgpd-alert"
+                  onChange={(e) => setLgpd(e.target.checked)}
+                />
+                <div>
+                  <p className="af-consent__title">
+                    Consinto com o uso da minha foto para análise de colorimetria
+                    pessoal (LGPD).{" "}
+                    <span className="af-consent__required" aria-hidden>
+                      *
+                    </span>
+                  </p>
+                  <p className="af-consent__hint">
+                    Uso exclusivo desta análise, acesso restrito à equipe de
+                    validação, conforme a Lei nº 13.709/2018. Você pode pedir
+                    exclusão a qualquer momento.
+                  </p>
+                </div>
+              </label>
+              {!lgpd ? (
+                <p id="af-lgpd-alert" className="af-consent__alert" role="alert">
+                  Preenchimento obrigatório — marque o consentimento LGPD para
+                  continuar.
+                </p>
+              ) : (
+                <p id="af-lgpd-alert" className="sr-only">
+                  Consentimento LGPD aceito.
+                </p>
+              )}
+            </div>
+          </AfSection>
+
+          <div className="af-submit af-step-actions">
+            <button
+              type="button"
+              className="af-submit__btn"
+              disabled={!canContinueStep1}
+              onClick={() => goToStep(2)}
+            >
+              <span>Continuar para objetivos</span>
+              <ArrowRight size={16} aria-hidden />
+            </button>
+            {!canContinueStep1 && (
+              <p className="af-submit__hint">
+                Envie ou capture sua foto e marque o consentimento LGPD para
+                avançar.
+              </p>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          {photoUrl ? (
+            <div className="af-photo-summary">
+              <div className="af-photo-summary__left">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photoUrl}
+                  alt="Foto selecionada"
+                  className="af-photo-summary__thumb"
+                  style={{ objectPosition }}
+                />
+                <div>
+                  <p className="af-photo-summary__title">Foto pronta no passo 01</p>
+                  <p className="af-photo-summary__sub">
+                    Consentimento LGPD confirmado · você pode voltar se quiser trocar.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="af-photo-summary__back"
+                onClick={() => goToStep(1)}
+              >
+                <ArrowLeft size={14} aria-hidden />
+                Alterar foto
+              </button>
+            </div>
+          ) : null}
+
+          <AfSection
+            number="02"
+            title="O que você quer trabalhar?"
+            subtitle="Escolha uma sugestão rápida ou escreva em suas palavras"
+          >
+            <div className="af-suggestions" aria-label="Sugestões rápidas de intenção">
+              <p className="af-suggestions__label">
+                <Sparkles size={13} aria-hidden />
+                Toque para preencher ou complementar:
+              </p>
+              <div className="af-chips">
+                {INTENTION_SUGGESTION_CHIPS.map((chip) => {
+                  const included = trimmedIntention
+                    .toLowerCase()
+                    .includes(chip.toLowerCase());
+                  return (
+                    <button
+                      key={chip}
+                      type="button"
+                      className={`af-chip af-chip--suggestion${included ? " af-chip--active" : ""}`}
+                      aria-pressed={included}
+                      onClick={() => handleSuggestionChip(chip)}
+                    >
+                      {chip}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <textarea
+              className="af-textarea"
+              value={intention}
+              onChange={(e) =>
+                setIntention(e.target.value.slice(0, INTENTION_MAX))
+              }
+              minLength={INTENTION_MIN}
+              maxLength={INTENTION_MAX}
+              placeholder="Ex: Quero entender por que certas cores me deixam apagada e como usar mais cor no meu dia a dia sem parecer exagerada..."
+            />
+            <p className="af-textarea__counter">
+              {intention.length} / {INTENTION_MAX}
+            </p>
+          </AfSection>
+
+          <AfSection
+            number="03"
+            title="Áreas de foco"
+            subtitle="Selecione uma ou mais"
+          >
+            <div className="af-chips">
+              {ANALYSIS_GOAL_OPTIONS.map((opt) => {
+                const active = goals.includes(opt.id);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.hint}
+                    onClick={() => toggleGoal(opt.id)}
+                    className={`af-chip ${active ? "af-chip--active" : ""}`}
+                    aria-pressed={active}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </AfSection>
+
+          <AfSection
+            number="04"
+            title="Contexto principal"
+            subtitle="Para qual ocasião analisar"
+          >
+            <div className="af-context-grid">
+              {CONTEXTS.map((ctx) => {
+                const active = context === ctx.id;
+                return (
+                  <button
+                    key={ctx.id}
+                    type="button"
+                    onClick={() => setContext(ctx.id)}
+                    className={`af-context-card ${active ? "af-context-card--active" : ""}`}
+                    aria-pressed={active}
+                  >
+                    <p className="af-context-card__label">{ctx.label}</p>
+                    <p className="af-context-card__sub">{ctx.sub}</p>
+                  </button>
+                );
+              })}
+            </div>
+          </AfSection>
+
+          {errorMessage && <p className="af-error-banner">{errorMessage}</p>}
+
+          <div className="af-submit af-step-actions">
+            <div className="af-step-actions__row">
+              <button
+                type="button"
+                className="af-step-back"
+                onClick={() => goToStep(1)}
+              >
+                <ArrowLeft size={15} aria-hidden />
+                <span>Voltar</span>
+              </button>
+              <button
+                type="button"
+                className="af-submit__btn"
+                disabled={!canSubmit}
+                onClick={handleSubmit}
+              >
+                Validar foto e gerar leitura
+              </button>
+            </div>
+            {!canSubmit && (
+              <p className="af-submit__hint">
+                Informe sua intenção (ou toque em uma sugestão), escolha ao menos
+                uma área e o contexto principal.
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

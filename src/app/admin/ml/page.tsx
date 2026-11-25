@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { auth } from "@/lib/auth";
+import { getFreshUserRole, isAdminRole } from "@/lib/auth-helpers";
 import { computeMlMetrics } from "@/lib/ml/metrics";
 
 function pct(n: number | null): string {
@@ -11,13 +12,14 @@ function pct(n: number | null): string {
 export default async function AdminMlPage() {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "ADMIN") redirect("/dashboard");
+  const freshRole = await getFreshUserRole(session.user.id);
+  if (!isAdminRole(freshRole)) redirect("/dashboard");
 
   const m = await computeMlMetrics();
 
   return (
     <main>
-      <AppHeader />
+      <AppHeader variant="staff" />
       <section className="shell space-y-6 py-8">
         <div>
           <p className="badge">Admin · ML</p>

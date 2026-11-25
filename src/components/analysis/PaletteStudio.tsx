@@ -1,12 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { Check, Copy, RefreshCw, Sparkles, Ban } from "lucide-react";
+import {
+  Ban,
+  Check,
+  Columns2,
+  Copy,
+  RefreshCw,
+  Sparkles,
+  Square,
+} from "lucide-react";
+import {
+  PALETTE_FILTER_OPTIONS,
+  matchesPaletteFilter,
+  resolveColorName,
+  type PaletteFilterId,
+} from "@/lib/color/color-names";
+import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
 
 type PaletteSwatch = {
   hex: string;
   why: string;
+  label?: string;
 };
 
 type Props = {
@@ -16,54 +32,125 @@ type Props = {
   avoidColors: string[];
 };
 
+const DEFAULT_USE_WHY =
+  "Harmoniza com seu subtom natural e ilumina o rosto.";
+const DEFAULT_AVOID_WHY =
+  "Tende a pesar ou apagar seu contraste perto do rosto — prefira em acessórios ou longe do colo.";
+
 export function PaletteStudio({
   photoUrl,
   seasonName,
   useColors,
   avoidColors,
 }: Props) {
-  const [selected, setSelected] = useState<{
-    hex: string;
-    kind: "use" | "avoid";
-    why: string;
-    index: number;
-  }>(() => ({
-    hex: useColors[0]?.hex || "#b8603a",
-    kind: "use",
-    why:
-      useColors[0]?.why ||
-      "Harmoniza com seu subtom natural e ilumina o rosto.",
-    index: 0,
-  }));
+  const [mirrorMode, setMirrorMode] = useState<"single" | "compare">("single");
+  const [singleFocus, setSingleFocus] = useState<"use" | "avoid">("use");
+  const [activeUseIndex, setActiveUseIndex] = useState(0);
+  const [activeAvoidIndex, setActiveAvoidIndex] = useState(0);
+  const [activeFilter, setActiveFilter] = useState<PaletteFilterId>("all");
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
 
-  function selectUse(index: number) {
-    const item = useColors[index];
-    if (!item) return;
-    setSelected({
-      hex: item.hex,
-      kind: "use",
-      why: item.why || "Harmoniza com seu subtom natural e ilumina o rosto.",
-      index,
-    });
+  const dedupedAvoidColors = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const hex of avoidColors) {
+      const trimmed = hex.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toUpperCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(trimmed);
+    }
+    return out;
+  }, [avoidColors]);
+
+  const canCompare = useColors.length > 0 && dedupedAvoidColors.length > 0;
+  const effectiveMode = canCompare ? mirrorMode : "single";
+
+  const currentUse = useColors[activeUseIndex] ?? useColors[0] ?? {
+    hex: "#b8603a",
+    why: DEFAULT_USE_WHY,
+  };
+  const currentUseName = resolveColorName(currentUse.hex, currentUse.label);
+
+  const currentAvoidHex =
+    dedupedAvoidColors[activeAvoidIndex] ?? dedupedAvoidColors[0] ?? null;
+  const currentAvoidName = currentAvoidHex
+    ? resolveColorName(currentAvoidHex)
+    : null;
+
+  const singleSelected =
+    singleFocus === "avoid" && currentAvoidHex
+      ? {
+          hex: currentAvoidHex,
+          name: currentAvoidName || resolveColorName(currentAvoidHex),
+          kind: "avoid" as const,
+          why: DEFAULT_AVOID_WHY,
+        }
+      : {
+          hex: currentUse.hex,
+          name: currentUseName,
+          kind: "use" as const,
+          why: currentUse.why || DEFAULT_USE_WHY,
+        };
+
+  const indexedUseColors = useMemo(
+    () =>
+      useColors.map((item, idx) => ({
+        ...item,
+        originalIndex: idx,
+        name: resolveColorName(item.hex, item.label),
+      })),
+    [useColors],
+  );
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<PaletteFilterId, number> = {
+      all: indexedUseColors.length,
+      neutrals: 0,
+      accents: 0,
+      light: 0,
+      deep: 0,
+    };
+    for (const item of indexedUseColors) {
+      if (matchesPaletteFilter(item.hex, "neutrals")) counts.neutrals += 1;
+      if (matchesPaletteFilter(item.hex, "accents")) counts.accents += 1;
+      if (matchesPaletteFilter(item.hex, "light")) counts.light += 1;
+      if (matchesPaletteFilter(item.hex, "deep")) counts.deep += 1;
+    }
+    return counts;
+  }, [indexedUseColors]);
+
+  const filteredUseColors = useMemo(
+    () =>
+      indexedUseColors.filter((item) =>
+        matchesPaletteFilter(item.hex, activeFilter),
+      ),
+    [indexedUseColors, activeFilter],
+  );
+
+  function selectUse(originalIndex: number) {
+    if (!useColors[originalIndex]) return;
+    setActiveUseIndex(originalIndex);
+    setSingleFocus("use");
   }
 
   function selectAvoid(index: number) {
-    const hex = avoidColors[index];
-    if (!hex) return;
-    setSelected({
-      hex,
-      kind: "avoid",
-      why: "Tende a pesar ou apagar seu contraste perto do rosto — prefira em acessórios ou longe do colo.",
-      index,
-    });
+    if (!dedupedAvoidColors[index]) return;
+    setActiveAvoidIndex(index);
+    setSingleFocus("avoid");
   }
 
-  function cycleNextColor() {
+  function cycleNextUse() {
     if (useColors.length === 0) return;
-    const nextIdx =
-      selected.kind === "use" ? (selected.index + 1) % useColors.length : 0;
+    const nextIdx = (activeUseIndex + 1) % useColors.length;
     selectUse(nextIdx);
+  }
+
+  function cycleNextAvoid() {
+    if (dedupedAvoidColors.length === 0) return;
+    const nextIdx = (activeAvoidIndex + 1) % dedupedAvoidColors.length;
+    setActiveAvoidIndex(nextIdx);
   }
 
   async function copyHex(hex: string) {
@@ -80,176 +167,447 @@ export function PaletteStudio({
 
   return (
     <div className="ar-palette">
-      {/* Espelho interativo de teste perto do rosto */}
-      <div
-        className="ar-drape"
-        style={{ ["--drape" as string]: selected.hex }}
-      >
-        <div className="ar-drape__stage">
-          <div className="ar-drape__aura" aria-hidden />
-          <motion.div
-            key={selected.hex}
-            className="ar-drape__frame"
-            initial={{ scale: 0.96, opacity: 0.85 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: "spring", stiffness: 320, damping: 26 }}
+      {canCompare && (
+        <div
+          className="ar-mirror-mode"
+          role="group"
+          aria-label="Modo do espelho de cores"
+        >
+          <button
+            type="button"
+            className={`ar-mirror-mode__btn${effectiveMode === "single" ? " ar-mirror-mode__btn--on" : ""}`}
+            aria-pressed={effectiveMode === "single"}
+            onClick={() => setMirrorMode("single")}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={photoUrl}
-              alt="Teste da cor perto do seu rosto"
-              className="ar-drape__photo"
-            />
-            <div className="ar-drape__collar" aria-hidden />
-          </motion.div>
+            <Square size={14} aria-hidden />
+            <span>Espelho simples</span>
+          </button>
+          <button
+            type="button"
+            className={`ar-mirror-mode__btn${effectiveMode === "compare" ? " ar-mirror-mode__btn--on" : ""}`}
+            aria-pressed={effectiveMode === "compare"}
+            onClick={() => setMirrorMode("compare")}
+          >
+            <Columns2 size={14} aria-hidden />
+            <span>Comparar Lado a Lado (Usar × Evitar)</span>
+          </button>
         </div>
+      )}
 
-        <div className="ar-drape__info">
-          <span
-            className={`ar-drape__pill ${
-              selected.kind === "use"
-                ? "ar-drape__pill--use"
-                : "ar-drape__pill--avoid"
-            }`}
+      {effectiveMode === "compare" && currentAvoidHex ? (
+        <div
+          className="ar-drape-compare"
+          aria-label="Comparação lado a lado entre cor para usar e cor para evitar"
+        >
+          <article
+            className="ar-drape-compare__pane ar-drape-compare__pane--use"
+            style={{ ["--drape" as string]: currentUse.hex }}
           >
-            {selected.kind === "use" ? (
-              <>
-                <Sparkles size={13} aria-hidden /> Na sua paleta
-                {seasonName ? ` · ${seasonName}` : ""}
-              </>
-            ) : (
-              <>
-                <Ban size={13} aria-hidden /> Melhor longe do rosto
-              </>
-            )}
-          </span>
+            <span className="ar-drape__pill ar-drape__pill--use">
+              <Sparkles size={13} aria-hidden /> Usar
+              {seasonName ? ` · ${seasonName}` : ""}
+            </span>
 
-          <div className="ar-drape__hex-row">
-            <span
-              className="ar-drape__dot"
-              style={{ background: selected.hex }}
-              aria-hidden
-            />
-            <h3 className="ar-drape__hex">{selected.hex}</h3>
+            <div className="ar-drape__stage">
+              <div className="ar-drape__aura" aria-hidden />
+              <motion.div
+                key={`cmp-use-${currentUse.hex}`}
+                className="ar-drape__frame ar-drape__frame--compact"
+                initial={{ scale: 0.96, opacity: 0.85 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 26 }}
+              >
+                <ResilientPhoto
+                  src={photoUrl}
+                  alt={`Teste com ${currentUseName} (${currentUse.hex})`}
+                  className="ar-drape__photo"
+                  variant="mirror"
+                />
+                <div className="ar-drape__collar" aria-hidden />
+              </motion.div>
+            </div>
+
+            <div className="ar-drape-compare__meta">
+              <div className="ar-drape__hex-row">
+                <span
+                  className="ar-drape__dot"
+                  style={{ background: currentUse.hex }}
+                  aria-hidden
+                />
+                <div className="ar-drape__name-wrap">
+                  <h3 className="ar-drape__name">{currentUseName}</h3>
+                  <button
+                    type="button"
+                    className="ar-drape__hex-copy"
+                    onClick={() => void copyHex(currentUse.hex)}
+                  >
+                    {copiedHex === currentUse.hex ? (
+                      <>
+                        <Check size={12} aria-hidden /> Copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={12} aria-hidden /> {currentUse.hex}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <p className="ar-drape__why">
+                {currentUse.why || DEFAULT_USE_WHY}
+              </p>
+              <button
+                type="button"
+                className="ar-drape__btn ar-drape__btn--ghost"
+                onClick={cycleNextUse}
+              >
+                <RefreshCw size={14} aria-hidden />
+                Trocar cor para usar
+              </button>
+            </div>
+          </article>
+
+          <article
+            className="ar-drape-compare__pane ar-drape-compare__pane--avoid"
+            style={{ ["--drape" as string]: currentAvoidHex }}
+          >
+            <span className="ar-drape__pill ar-drape__pill--avoid">
+              <Ban size={13} aria-hidden /> Evitar perto do rosto
+            </span>
+
+            <div className="ar-drape__stage">
+              <div className="ar-drape__aura" aria-hidden />
+              <motion.div
+                key={`cmp-avoid-${currentAvoidHex}`}
+                className="ar-drape__frame ar-drape__frame--compact"
+                initial={{ scale: 0.96, opacity: 0.85 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 26 }}
+              >
+                <ResilientPhoto
+                  src={photoUrl}
+                  alt={`Comparação com ${currentAvoidName} (${currentAvoidHex})`}
+                  className="ar-drape__photo"
+                  variant="mirror"
+                />
+                <div className="ar-drape__collar" aria-hidden />
+              </motion.div>
+            </div>
+
+            <div className="ar-drape-compare__meta">
+              <div className="ar-drape__hex-row">
+                <span
+                  className="ar-drape__dot"
+                  style={{ background: currentAvoidHex }}
+                  aria-hidden
+                />
+                <div className="ar-drape__name-wrap">
+                  <h3 className="ar-drape__name">{currentAvoidName}</h3>
+                  <button
+                    type="button"
+                    className="ar-drape__hex-copy"
+                    onClick={() => void copyHex(currentAvoidHex)}
+                  >
+                    {copiedHex === currentAvoidHex ? (
+                      <>
+                        <Check size={12} aria-hidden /> Copiado!
+                      </>
+                    ) : (
+                      <>
+                        <Copy size={12} aria-hidden /> {currentAvoidHex}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <p className="ar-drape__why">{DEFAULT_AVOID_WHY}</p>
+              <button
+                type="button"
+                className="ar-drape__btn ar-drape__btn--ghost"
+                onClick={cycleNextAvoid}
+              >
+                <RefreshCw size={14} aria-hidden />
+                Trocar cor para evitar
+              </button>
+            </div>
+          </article>
+        </div>
+      ) : (
+        /* Espelho interativo simples */
+        <div
+          className="ar-drape"
+          style={{ ["--drape" as string]: singleSelected.hex }}
+        >
+          <div className="ar-drape__stage">
+            <div className="ar-drape__aura" aria-hidden />
+            <motion.div
+              key={singleSelected.hex}
+              className="ar-drape__frame"
+              initial={{ scale: 0.96, opacity: 0.85 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 320, damping: 26 }}
+            >
+              <ResilientPhoto
+                src={photoUrl}
+                alt={`Teste com ${singleSelected.name} perto do seu rosto`}
+                className="ar-drape__photo"
+                variant="mirror"
+              />
+              <div className="ar-drape__collar" aria-hidden />
+            </motion.div>
           </div>
 
-          <p className="ar-drape__why">{selected.why}</p>
-
-          <p className="ar-drape__tip">
-            Toque em qualquer cor abaixo — inclusive nas cores para evitar —
-            para comparar como ela reage perto do seu rosto.
-          </p>
-
-          <div className="ar-drape__actions">
-            <button
-              type="button"
-              className="ar-drape__btn ar-drape__btn--primary"
-              onClick={cycleNextColor}
+          <div className="ar-drape__info">
+            <span
+              className={`ar-drape__pill ${
+                singleSelected.kind === "use"
+                  ? "ar-drape__pill--use"
+                  : "ar-drape__pill--avoid"
+              }`}
             >
-              <RefreshCw size={15} aria-hidden />
-              Testar próxima cor
-            </button>
-            <button
-              type="button"
-              className="ar-drape__btn ar-drape__btn--ghost"
-              onClick={() => void copyHex(selected.hex)}
-            >
-              {copiedHex === selected.hex ? (
+              {singleSelected.kind === "use" ? (
                 <>
-                  <Check size={15} aria-hidden /> Copiado!
+                  <Sparkles size={13} aria-hidden /> Na sua paleta
+                  {seasonName ? ` · ${seasonName}` : ""}
                 </>
               ) : (
                 <>
-                  <Copy size={15} aria-hidden /> Copiar {selected.hex}
+                  <Ban size={13} aria-hidden /> Melhor longe do rosto
                 </>
               )}
-            </button>
+            </span>
+
+            <div className="ar-drape__hex-row">
+              <span
+                className="ar-drape__dot"
+                style={{ background: singleSelected.hex }}
+                aria-hidden
+              />
+              <div className="ar-drape__name-wrap">
+                <h3 className="ar-drape__name">{singleSelected.name}</h3>
+                <button
+                  type="button"
+                  className="ar-drape__hex-copy"
+                  onClick={() => void copyHex(singleSelected.hex)}
+                  aria-label={`Copiar código ${singleSelected.hex}`}
+                >
+                  {copiedHex === singleSelected.hex ? (
+                    <>
+                      <Check size={12} aria-hidden /> Copiado!
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={12} aria-hidden /> {singleSelected.hex}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <p className="ar-drape__why">{singleSelected.why}</p>
+
+            <p className="ar-drape__tip">
+              Toque em qualquer cor abaixo — ou ative o modo Comparar Lado a
+              Lado — para ver como cada tom reage perto do seu rosto.
+            </p>
+
+            <div className="ar-drape__actions">
+              <button
+                type="button"
+                className="ar-drape__btn ar-drape__btn--primary"
+                onClick={cycleNextUse}
+              >
+                <RefreshCw size={15} aria-hidden />
+                Testar próxima cor
+              </button>
+              <button
+                type="button"
+                className="ar-drape__btn ar-drape__btn--ghost"
+                onClick={() => void copyHex(singleSelected.hex)}
+              >
+                {copiedHex === singleSelected.hex ? (
+                  <>
+                    <Check size={15} aria-hidden /> Copiado!
+                  </>
+                ) : (
+                  <>
+                    <Copy size={15} aria-hidden /> Copiar {singleSelected.hex}
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Cores para usar */}
       <div className="ar-palette-group">
         <div className="ar-palette-group__head">
           <p className="ar-subhead">Cores para usar</p>
           <span className="ar-palette-group__hint">
-            Clique em um cartão para provar no espelho
+            {effectiveMode === "compare"
+              ? "Clique para atualizar o lado “Usar” no espelho"
+              : "Clique em um cartão para provar no espelho"}
           </span>
         </div>
 
-        <div className="ar-swatch-deck" role="group" aria-label="Cores para usar">
-          {useColors.map((c, i) => {
-            const isSelected =
-              selected.kind === "use" && selected.hex === c.hex;
+        <div
+          className="ar-topic-filters ar-palette-filters"
+          role="group"
+          aria-label="Filtrar cores para usar por característica"
+        >
+          {PALETTE_FILTER_OPTIONS.map((opt) => {
+            const count = filterCounts[opt.id];
+            const isOn = activeFilter === opt.id;
             return (
-              <motion.button
-                key={c.hex}
+              <button
+                key={opt.id}
                 type="button"
-                whileHover={{ y: -5 }}
-                whileTap={{ scale: 0.98 }}
-                transition={{ type: "spring", stiffness: 380, damping: 24 }}
-                onClick={() => selectUse(i)}
-                className={`ar-swatch-tile${isSelected ? " ar-swatch-tile--on" : ""}`}
-                style={{ ["--swatch" as string]: c.hex }}
-                aria-pressed={isSelected}
+                className={`ar-topic-filter${isOn ? " ar-topic-filter--on" : ""}`}
+                aria-pressed={isOn}
+                onClick={() => setActiveFilter(opt.id)}
               >
-                <div className="ar-swatch-tile__chip" aria-hidden>
-                  <span className="ar-swatch-tile__rank">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  {isSelected ? (
-                    <span className="ar-swatch-tile__active-tag">
-                      No espelho
-                    </span>
-                  ) : null}
-                </div>
-                <div className="ar-swatch-tile__meta">
-                  <p className="ar-swatch-tile__hex">{c.hex}</p>
-                  {c.why ? (
-                    <p className="ar-swatch-tile__why">{c.why}</p>
-                  ) : null}
-                </div>
-              </motion.button>
+                <span>{opt.label}</span>
+                <span className="ar-palette-filter__count">({count})</span>
+              </button>
             );
           })}
         </div>
+
+        {filteredUseColors.length === 0 ? (
+          <p className="ar-palette-empty">
+            Nenhuma cor desta seleção se encaixa neste filtro.{" "}
+            <button
+              type="button"
+              className="ar-palette-empty__reset"
+              onClick={() => setActiveFilter("all")}
+            >
+              Ver todas as cores
+            </button>
+          </p>
+        ) : (
+          <div className="ar-swatch-deck" role="group" aria-label="Cores para usar">
+            {filteredUseColors.map((c) => {
+              const isSelected =
+                effectiveMode === "compare"
+                  ? activeUseIndex === c.originalIndex
+                  : singleFocus === "use" && activeUseIndex === c.originalIndex;
+              return (
+                <motion.div
+                  key={`${c.hex}-${c.originalIndex}`}
+                  whileHover={{ y: -5 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 24 }}
+                  className={`ar-swatch-tile${isSelected ? " ar-swatch-tile--on" : ""}`}
+                  style={{ ["--swatch" as string]: c.hex }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectUse(c.originalIndex)}
+                    className="ar-swatch-tile__select"
+                    aria-pressed={isSelected}
+                  >
+                    <div className="ar-swatch-tile__chip" aria-hidden>
+                      <span className="ar-swatch-tile__rank">
+                        {String(c.originalIndex + 1).padStart(2, "0")}
+                      </span>
+                      {isSelected ? (
+                        <span className="ar-swatch-tile__active-tag">
+                          {effectiveMode === "compare" ? "Lado Usar" : "No espelho"}
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="ar-swatch-tile__meta">
+                      <p className="ar-swatch-tile__name">{c.name}</p>
+                      {c.why ? (
+                        <p className="ar-swatch-tile__why">{c.why}</p>
+                      ) : null}
+                    </div>
+                  </button>
+                  <div className="ar-swatch-tile__foot">
+                    <button
+                      type="button"
+                      className="ar-swatch-tile__copy"
+                      onClick={() => void copyHex(c.hex)}
+                      aria-label={`Copiar código ${c.hex} (${c.name})`}
+                    >
+                      {copiedHex === c.hex ? (
+                        <>
+                          <Check size={12} aria-hidden /> Copiado!
+                        </>
+                      ) : (
+                        <>
+                          <Copy size={12} aria-hidden /> {c.hex}
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Cores para evitar */}
-      {avoidColors.length > 0 && (
+      {dedupedAvoidColors.length > 0 && (
         <div className="ar-palette-avoid">
           <div className="ar-palette-group__head">
             <p className="ar-subhead">Cores para evitar</p>
             <span className="ar-palette-group__hint">
-              Toque para comparar o contraste no espelho
+              {effectiveMode === "compare"
+                ? "Toque para atualizar o lado “Evitar” na comparação"
+                : "Toque para comparar o contraste no espelho"}
             </span>
           </div>
           <div className="ar-avoid-deck" role="group" aria-label="Cores para evitar">
-            {avoidColors.map((hex, i) => {
+            {dedupedAvoidColors.map((hex, i) => {
+              const name = resolveColorName(hex);
               const isSelected =
-                selected.kind === "avoid" && selected.hex === hex;
+                effectiveMode === "compare"
+                  ? activeAvoidIndex === i
+                  : singleFocus === "avoid" && activeAvoidIndex === i;
               return (
-                <motion.button
-                  key={hex}
-                  type="button"
+                <motion.div
+                  key={`${hex}-${i}`}
                   whileHover={{ y: -3 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => selectAvoid(i)}
                   className={`ar-avoid-pill${isSelected ? " ar-avoid-pill--on" : ""}`}
-                  aria-pressed={isSelected}
                 >
-                  <span
-                    className="ar-avoid-pill__chip"
-                    style={{ background: hex }}
-                    aria-hidden
-                  />
-                  <span className="ar-avoid-pill__copy">
-                    <span className="ar-avoid-pill__hex">{hex}</span>
-                    <span className="ar-avoid-pill__hint">
-                      {isSelected ? "Testando no espelho" : "Longe do rosto"}
+                  <button
+                    type="button"
+                    onClick={() => selectAvoid(i)}
+                    className="ar-avoid-pill__select"
+                    aria-pressed={isSelected}
+                  >
+                    <span
+                      className="ar-avoid-pill__chip"
+                      style={{ background: hex }}
+                      aria-hidden
+                    />
+                    <span className="ar-avoid-pill__copy">
+                      <span className="ar-avoid-pill__name">{name}</span>
+                      <span className="ar-avoid-pill__hint">
+                        {isSelected
+                          ? effectiveMode === "compare"
+                            ? "Lado Evitar"
+                            : "Testando no espelho"
+                          : "Longe do rosto"}
+                      </span>
                     </span>
-                  </span>
-                </motion.button>
+                  </button>
+                  <button
+                    type="button"
+                    className="ar-avoid-pill__copy-hex"
+                    onClick={() => void copyHex(hex)}
+                    aria-label={`Copiar código ${hex} (${name})`}
+                  >
+                    {copiedHex === hex ? (
+                      <Check size={12} aria-hidden />
+                    ) : (
+                      <Copy size={12} aria-hidden />
+                    )}
+                    <span>{copiedHex === hex ? "Copiado" : hex}</span>
+                  </button>
+                </motion.div>
               );
             })}
           </div>

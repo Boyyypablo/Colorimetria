@@ -2,7 +2,23 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Lock, Sparkles } from "lucide-react";
 import { PaymentCheckout } from "@/components/payments/PaymentCheckout";
+import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
+import type { PaywallTeaser } from "@/lib/analysis/result-view-data";
+
+const LOCKED_PLACEHOLDER_TONES = [
+  "#c99b84",
+  "#8f7a68",
+  "#b58a76",
+  "#7c8d7f",
+  "#d4b39a",
+  "#9c6b58",
+  "#6b5a4d",
+  "#bfa18d",
+  "#8e7266",
+  "#a68b74",
+];
 
 type Props = {
   analysisId: string;
@@ -10,6 +26,7 @@ type Props = {
   mode: "needs_retake" | "payment_required";
   failedTips: string[];
   priceLabel: string;
+  teaser?: PaywallTeaser | null;
 };
 
 export function AnalysisLockedGate({
@@ -18,6 +35,7 @@ export function AnalysisLockedGate({
   mode,
   failedTips,
   priceLabel,
+  teaser,
 }: Props) {
   const router = useRouter();
 
@@ -26,11 +44,11 @@ export function AnalysisLockedGate({
       <section className="shell pay-gate" aria-labelledby="retake-heading">
         <div className="pay-gate__card">
           <div className="pay-gate__media">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
+            <ResilientPhoto
               src={photoUrl}
               alt="Foto enviada para validação"
               className="pay-gate__photo"
+              variant="portrait"
             />
           </div>
           <div className="pay-gate__body">
@@ -71,15 +89,23 @@ export function AnalysisLockedGate({
     );
   }
 
+  const sampleColors = teaser?.sampleColors ?? [];
+  const lockedCount = teaser?.lockedCount ?? 10;
+  const hasSummaryMeta = Boolean(
+    teaser?.undertoneSummary ||
+      teaser?.confidenceBand ||
+      teaser?.confidencePercent != null,
+  );
+
   return (
     <section className="shell pay-gate" aria-labelledby="locked-heading">
       <div className="pay-gate__card">
         <div className="pay-gate__media">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <ResilientPhoto
             src={photoUrl}
             alt="Foto validada para análise"
             className="pay-gate__photo"
+            variant="portrait"
           />
           <span className="pay-gate__badge">Foto aprovada</span>
         </div>
@@ -92,6 +118,91 @@ export function AnalysisLockedGate({
             Validamos sua foto com sucesso. Desbloqueie o laudo completo por{" "}
             <strong>{priceLabel}</strong> (pagamento único):
           </p>
+
+          <div className="pay-teaser" aria-label="Prévia visual da cartela gerada">
+            <div className="pay-teaser__head">
+              <span className="pay-teaser__title">
+                <Sparkles size={14} aria-hidden />
+                Prévia da sua paleta
+              </span>
+              <span className="pay-teaser__hidden-season">
+                <Lock size={12} aria-hidden />
+                Estação bloqueada
+              </span>
+            </div>
+
+            {hasSummaryMeta ? (
+              <div className="pay-teaser__meta">
+                {teaser?.undertoneSummary ? (
+                  <span className="pay-teaser__pill">
+                    Subtom: <strong>{teaser.undertoneSummary}</strong>
+                  </span>
+                ) : null}
+                {teaser?.confidencePercent != null || teaser?.confidenceBand ? (
+                  <span className="pay-teaser__pill">
+                    Certeza:{" "}
+                    <strong>
+                      {teaser?.confidencePercent != null
+                        ? `${teaser.confidencePercent}%`
+                        : ""}
+                      {teaser?.confidencePercent != null && teaser?.confidenceBand
+                        ? " · "
+                        : ""}
+                      {teaser?.confidenceBand || ""}
+                    </strong>
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="pay-teaser__grid">
+              {sampleColors.map((hex, idx) => (
+                <div
+                  key={`${hex}-${idx}`}
+                  className="pay-teaser__swatch pay-teaser__swatch--open"
+                >
+                  <span
+                    className="pay-teaser__swatch-fill"
+                    style={{ background: hex }}
+                    aria-hidden
+                  />
+                  <span className="pay-teaser__swatch-meta">
+                    <span className="pay-teaser__swatch-tag">Amostra</span>
+                    <span className="pay-teaser__swatch-hex">{hex}</span>
+                  </span>
+                </div>
+              ))}
+
+              {Array.from({ length: lockedCount }).map((_, idx) => (
+                <div
+                  key={`locked-${idx}`}
+                  className="pay-teaser__swatch pay-teaser__swatch--locked"
+                  aria-label="Cor bloqueada da cartela"
+                >
+                  <span
+                    className="pay-teaser__swatch-blur"
+                    style={{
+                      background:
+                        LOCKED_PLACEHOLDER_TONES[
+                          idx % LOCKED_PLACEHOLDER_TONES.length
+                        ],
+                    }}
+                    aria-hidden
+                  />
+                  <span className="pay-teaser__swatch-lock" aria-hidden>
+                    <Lock size={14} />
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <p className="pay-teaser__caption">
+              {sampleColors.length > 0
+                ? `${sampleColors.length} ${sampleColors.length === 1 ? "cor real liberada" : "cores reais liberadas"} como amostra · mais ${lockedCount} tons, sua estação pessoal e o plano completo esperando liberação.`
+                : `${lockedCount} tons da sua paleta, sua estação pessoal e o plano completo esperando liberação.`}
+            </p>
+          </div>
+
           <ul className="pay-gate__list">
             <li>Sua estação pessoal entre as 12 cartelas de colorimetria</li>
             <li>Eixos detalhados: temperatura, valor, croma e contraste</li>

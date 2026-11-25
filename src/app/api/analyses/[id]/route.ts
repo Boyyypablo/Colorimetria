@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { getFreshUserRole, isStaffRole } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db/prisma";
 import { paymentsEnabled } from "@/lib/payments/config";
 import { resolveAnalysisAccess } from "@/lib/payments/access";
@@ -33,8 +34,8 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   const isOwner = analysis.userId === session.user.id;
-  const isStaff =
-    session.user.role === "CONSULTANT" || session.user.role === "ADMIN";
+  const freshRole = await getFreshUserRole(session.user.id);
+  const isStaff = isStaffRole(freshRole);
   if (!isOwner && !isStaff) {
     return NextResponse.json({ error: "Acesso negado." }, { status: 403 });
   }
@@ -125,8 +126,8 @@ export async function HEAD(_request: Request, { params }: Params) {
   if (!analysis) return new NextResponse(null, { status: 404 });
 
   const isOwner = analysis.userId === session.user.id;
-  const isStaff =
-    session.user.role === "CONSULTANT" || session.user.role === "ADMIN";
+  const freshRole = isOwner ? null : await getFreshUserRole(session.user.id);
+  const isStaff = isStaffRole(freshRole);
   if (!isOwner && !isStaff) {
     return new NextResponse(null, { status: 403 });
   }

@@ -23,7 +23,19 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
     fetch("/api/payments/config")
       .then((r) => r.json())
       .then((data) => {
-        if (!cancelled) setPaymentsOn(Boolean(data.enabled));
+        if (cancelled) return;
+        const enabled = Boolean(data.enabled);
+        setPaymentsOn(enabled);
+        if (enabled && typeof window !== "undefined") {
+          const params = new URLSearchParams(window.location.search);
+          const paymentStatus = params.get("payment_status");
+          if (
+            (paymentStatus === "success" || paymentStatus === "canceled") &&
+            params.get("order_id")
+          ) {
+            setShowCheckout(true);
+          }
+        }
       })
       .catch(() => {
         if (!cancelled) setPaymentsOn(false);
@@ -52,7 +64,7 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
             setShowCheckout(true);
             setPaidOrderId(null);
           }
-          setError(data.error || "Não foi possível solicitar a revisão.");
+          setError(data.error || "Não foi possível solicitar a consultoria individual.");
           return;
         }
         setShowCheckout(false);
@@ -93,8 +105,8 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
         {loading
           ? "Solicitando…"
           : paymentsOn && !paidOrderId
-            ? "Pagar e pedir revisão"
-            : "Pedir revisão da consultora"}
+            ? "Pagar e solicitar consultoria"
+            : "Solicitar consultoria individual"}
       </button>
       {error ? <p className="text-sm text-[var(--destructive)]">{error}</p> : null}
       {showCheckout && paymentsOn ? (

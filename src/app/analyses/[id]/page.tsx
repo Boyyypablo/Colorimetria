@@ -3,18 +3,24 @@ import { StudioHeader } from "@/components/studio/StudioHeader";
 import { AnalysisResultView } from "@/components/analysis/AnalysisResultView";
 import { AnalysisLockedGate } from "@/components/analysis/AnalysisLockedGate";
 import { auth } from "@/lib/auth";
-import { buildAnalysisResultViewProps } from "@/lib/analysis/result-view-data";
+import { getFreshUserRole, isStaffRole } from "@/lib/auth-helpers";
+import {
+  buildAnalysisResultViewProps,
+  buildPaywallTeaser,
+} from "@/lib/analysis/result-view-data";
 import { prisma } from "@/lib/db/prisma";
+import { resolveChatAccess } from "@/lib/desk/chat-access";
+import { getClientChatState } from "@/lib/desk/client-chat";
 import { resolveAnalysisAccess } from "@/lib/payments/access";
 import { publicPaymentsConfig } from "@/lib/payments/config";
 
 type Params = { params: Promise<{ id: string }> };
 
 const statusLabelUser: Record<string, string> = {
-  PENDING: "Processando",
-  READY: "Pronto",
-  NEEDS_REVIEW: "Em revisão",
-  APPROVED: "Aprovado",
+  PENDING: "Em preparação",
+  READY: "Pronta",
+  NEEDS_REVIEW: "Em análise",
+  APPROVED: "Validada",
 };
 
 const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
@@ -50,8 +56,9 @@ export default async function AnalysisPage({ params }: Params) {
   if (!analysis) notFound();
 
   const isOwner = analysis.userId === session.user.id;
-  const isStaff =
-    session.user.role === "CONSULTANT" || session.user.role === "ADMIN";
+  const isStaff = isOwner
+    ? false
+    : isStaffRole(await getFreshUserRole(session.user.id));
 
   // Equipe valida em página separada — não na mesma do resultado da usuária.
   if (isStaff && !isOwner) {
@@ -74,6 +81,15 @@ export default async function AnalysisPage({ params }: Params) {
       access.state === "needs_retake"
         ? "Ajustar foto"
         : "Aguardando liberação";
+
+    const teaser =
+      access.state === "payment_required"
+        ? buildPaywallTeaser({
+            recommendations: analysis.recommendations,
+            confidence: analysis.confidence,
+            undertoneLabel: analysis.undertoneLabel,
+          })
+        : null;
 
     return (
       <main className="studio">
@@ -105,15 +121,27 @@ export default async function AnalysisPage({ params }: Params) {
           mode={access.state}
           failedTips={quality?.failedTips || []}
           priceLabel={paymentsCfg.analysisPriceLabel}
+          teaser={teaser}
         />
       </main>
     );
   }
 
+  const [chatState, chatAccess] = await Promise.all([
+    getClientChatState(analysis.id),
+    resolveChatAccess(analysis.userId, analysis.id),
+  ]);
+
   const viewProps = buildAnalysisResultViewProps({
     analysis,
     isOwner: true,
     mode: "user",
+    initialCare: {
+      hasUnreadFromConsultant: chatState.hasUnreadFromConsultant,
+      awaitingReply: chatState.awaitingReply,
+      access: chatAccess,
+      serverNow: chatState.serverNow,
+    },
   });
 
   const statusStyle = STATUS_STYLE[analysis.status] ?? STATUS_STYLE.PENDING;
@@ -143,7 +171,7 @@ export default async function AnalysisPage({ params }: Params) {
         <div className="shell pt-4">
           <p className="pay-beta-note">
             Acesso beta gratuito · durante os testes, a liberação da cartela e
-            da revisão está aberta sem cobrança.
+            da consultoria individual está aberta sem cobrança.
           </p>
         </div>
       ) : null}

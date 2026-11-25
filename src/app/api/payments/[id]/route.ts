@@ -4,8 +4,9 @@ import { prisma } from "@/lib/db/prisma";
 import { AsaasError } from "@/lib/payments/asaas";
 import {
   serializePaymentOrder,
-  syncOrderFromAsaas,
+  syncPaymentOrder,
 } from "@/lib/payments/orders";
+import { isStripeApiError, StripeConfigError } from "@/lib/payments/stripe";
 import { clientSafeErrorMessage } from "@/lib/security/redact";
 
 export const runtime = "nodejs";
@@ -28,15 +29,24 @@ export async function GET(request: Request, { params }: Params) {
   const sync = searchParams.get("sync") === "1";
 
   try {
-    const fresh =
-      sync && order.status !== "PAID" && order.asaasPaymentId
-        ? await syncOrderFromAsaas(order)
-        : order;
+    const canSync =
+      sync &&
+      order.status !== "PAID" &&
+      order.status !== "REFUNDED" &&
+      Boolean(order.stripeSessionId || order.asaasPaymentId);
+    const fresh = canSync ? await syncPaymentOrder(order) : order;
     return NextResponse.json({ order: serializePaymentOrder(fresh) });
   } catch (err) {
-    if (err instanceof AsaasError) {
+    if (
+      err instanceof AsaasError ||
+      err instanceof StripeConfigError ||
+      isStripeApiError(err)
+    ) {
       return NextResponse.json(
-        { order: serializePaymentOrder(order), warning: "Falha ao sincronizar com Asaas." },
+        {
+          order: serializePaymentOrder(order),
+          warning: "Não foi possível atualizar o status junto ao provedor agora.",
+        },
         { status: 200 },
       );
     }

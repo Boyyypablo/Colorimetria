@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { auth } from "@/lib/auth";
+import { requireStaffRole } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db/prisma";
 import { buildRecommendations, getSeasonById } from "@/lib/color/recommendations";
 
@@ -10,14 +10,30 @@ const schema = z.object({
   approved: z.boolean().default(true),
 });
 
+async function guardStaff() {
+  try {
+    const { session } = await requireStaffRole();
+    return { ok: true as const, session };
+  } catch (err) {
+    if (err instanceof Error && err.message === "UNAUTHORIZED") {
+      return {
+        ok: false as const,
+        response: NextResponse.json(
+          { error: "Faça login para continuar." },
+          { status: 401 },
+        ),
+      };
+    }
+    return {
+      ok: false as const,
+      response: NextResponse.json({ error: "Acesso negado." }, { status: 403 }),
+    };
+  }
+}
+
 export async function GET() {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Faça login para continuar." }, { status: 401 });
-  }
-  if (session.user.role !== "CONSULTANT" && session.user.role !== "ADMIN") {
-    return NextResponse.json({ error: "Acesso negado." }, { status: 403 });
-  }
+  const access = await guardStaff();
+  if (!access.ok) return access.response;
 
   const queue = await prisma.analysis.findMany({
     where: { status: { in: ["NEEDS_REVIEW", "READY"] } },
@@ -34,13 +50,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Faça login para continuar." }, { status: 401 });
-  }
-  if (session.user.role !== "CONSULTANT" && session.user.role !== "ADMIN") {
-    return NextResponse.json({ error: "Acesso negado." }, { status: 403 });
-  }
+  const access = await guardStaff();
+  if (!access.ok) return access.response;
+  const { session } = access;
 
   const body = await request.json();
   const analysisId = body.analysisId as string | undefined;
@@ -98,8 +110,7 @@ export async function POST(request: Request) {
         recommendations,
         consultantApproved: parsed.data.approved,
         status: parsed.data.approved ? "APPROVED" : "NEEDS_REVIEW",
-        undertoneLabel:
-          season.temperature === "warm" ? "quente (revisado)" : "frio (revisado)",
+        undertoneLabel: season.temperature === "warm" ? "quente" : "frio",
       },
       include: {
         season: true,

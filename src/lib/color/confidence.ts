@@ -65,7 +65,7 @@ export function formatConfidence(confidence: number): {
   band: "baixa" | "moderada" | "alta";
   note: string;
 } {
-  // Nunca exibir 100% em estimativa automática (cap de regras = 85%)
+  // Cap interno de confiança do classificador de referência (máximo de 85%)
   const capped = Math.min(confidence, 0.85);
   const percent = Math.round(capped * 100);
   if (capped < REVIEW_CONFIDENCE_THRESHOLD) {
@@ -79,12 +79,12 @@ export function formatConfidence(confidence: number): {
     return {
       percent,
       band: "moderada",
-      note: "estimativa automática",
+      note: "leitura consistente da foto",
     };
   }
   return {
     percent,
     band: "alta",
-    note: "estimativa automática — validação da consultora confirma",
+    note: "alta nitidez — leitura bem definida",
   };
 }

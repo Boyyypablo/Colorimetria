@@ -4,12 +4,17 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
 import { AsaasError, normalizeCpfCnpj } from "@/lib/payments/asaas";
 import { photoNeedsRetake } from "@/lib/payments/access";
-import { paymentsEnabled } from "@/lib/payments/config";
+import {
+  appBaseUrl,
+  paymentProvider,
+  paymentsEnabled,
+} from "@/lib/payments/config";
 import {
   createOrReusePaymentOrder,
   findReusableOrder,
   serializePaymentOrder,
 } from "@/lib/payments/orders";
+import { isStripeApiError, StripeConfigError } from "@/lib/payments/stripe";
 import { clientSafeErrorMessage } from "@/lib/security/redact";
 
 export const runtime = "nodejs";
@@ -17,7 +22,7 @@ export const runtime = "nodejs";
 const bodySchema = z.object({
   sku: z.enum(["ANALYSIS", "REVIEW"]),
   analysisId: z.string().min(1).optional().nullable(),
-  cpfCnpj: z.string().min(11).max(18),
+  cpfCnpj: z.string().max(18).optional().nullable(),
   billingType: z.enum(["PIX", "CREDIT_CARD", "UNDEFINED"]).optional(),
 });
 
@@ -39,6 +44,7 @@ export async function GET(request: Request) {
     });
     return NextResponse.json({
       enabled: paymentsEnabled(),
+      provider: paymentProvider(),
       order: order ? serializePaymentOrder(order) : null,
     });
   }
@@ -52,6 +58,7 @@ export async function GET(request: Request) {
     });
     return NextResponse.json({
       enabled: paymentsEnabled(),
+      provider: paymentProvider(),
       orders: history.map(serializePaymentOrder),
     });
   }
@@ -69,6 +76,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     enabled: paymentsEnabled(),
+    provider: paymentProvider(),
     orders: orphans.map(serializePaymentOrder),
   });
 }
@@ -96,15 +104,20 @@ export async function POST(request: Request) {
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Dados inválidos. Informe SKU e CPF/CNPJ." },
+      { error: "Dados inválidos para iniciar o pagamento." },
       { status: 400 },
     );
   }
 
+  const provider = paymentProvider();
   const { sku, analysisId, billingType } = parsed.data;
-  const cpfCnpj = normalizeCpfCnpj(parsed.data.cpfCnpj);
-  if (cpfCnpj.length !== 11 && cpfCnpj.length !== 14) {
-    return NextResponse.json({ error: "CPF/CNPJ inválido." }, { status: 400 });
+
+  let normalizedCpfCnpj: string | null = null;
+  if (provider === "asaas") {
+    normalizedCpfCnpj = normalizeCpfCnpj(parsed.data.cpfCnpj || "");
+    if (normalizedCpfCnpj.length !== 11 && normalizedCpfCnpj.length !== 14) {
+      return NextResponse.json({ error: "CPF/CNPJ inválido." }, { status: 400 });
+    }
   }
 
   if (sku === "ANALYSIS" && analysisId) {
@@ -126,7 +139,7 @@ export async function POST(request: Request) {
   if (sku === "REVIEW") {
     if (!analysisId) {
       return NextResponse.json(
-        { error: "analysisId obrigatório para revisão." },
+        { error: "analysisId obrigatório para consultoria individual." },
         { status: 400 },
       );
     }
@@ -134,12 +147,8 @@ export async function POST(request: Request) {
     if (!analysis || analysis.userId !== session.user.id) {
       return NextResponse.json({ error: "Análise não encontrada." }, { status: 404 });
     }
-    if (analysis.status === "APPROVED") {
-      return NextResponse.json(
-        { error: "Esta análise já foi aprovada — revisão não disponível." },
-        { status: 400 },
-      );
-    }
+    // Permite contratar Consultoria individual (REVIEW) mesmo quando a análise já está APPROVED
+    // (ex.: após encerrar a janela inclusa de 7 dias de acompanhamento).
   }
 
   const user = await prisma.user.findUnique({ where: { id: session.user.id } });
@@ -155,17 +164,32 @@ export async function POST(request: Request) {
       asaasCustomerId: user.asaasCustomerId,
       sku,
       analysisId: analysisId || null,
-      cpfCnpj,
+      cpfCnpj: normalizedCpfCnpj,
       billingType: billingType || "PIX",
+      baseUrl: appBaseUrl(request.url),
     });
-    return NextResponse.json({ order: serializePaymentOrder(order) });
+    const serialized = serializePaymentOrder(order);
+    return NextResponse.json({
+      order: serialized,
+      url: serialized.checkoutUrl,
+    });
   } catch (err) {
-    const status = err instanceof AsaasError ? (err.status >= 400 && err.status < 500 ? err.status : 502) : 500;
+    let status = 500;
+    if (err instanceof StripeConfigError) {
+      status = 503;
+    } else if (isStripeApiError(err)) {
+      status =
+        err.statusCode && err.statusCode >= 400 && err.statusCode < 500
+          ? err.statusCode
+          : 502;
+    } else if (err instanceof AsaasError) {
+      status = err.status >= 400 && err.status < 500 ? err.status : 502;
+    }
     return NextResponse.json(
       {
         error: clientSafeErrorMessage(
           err,
-          err instanceof Error ? err.message : "Não foi possível criar a cobrança.",
+          "Não foi possível iniciar o pagamento seguro.",
         ),
       },
       { status },

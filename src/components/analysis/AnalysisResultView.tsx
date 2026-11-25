@@ -1,27 +1,46 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
   Ban,
+  Bookmark,
+  Check,
+  ClipboardList,
   Compass,
   Droplets,
   Eye,
   Heart,
   MessageCircleHeart,
   Palette,
+  Pipette,
   Scissors,
   Shirt,
   Sparkles,
   Wand2,
+  X,
 } from "lucide-react";
 import { FeedbackPanel } from "@/components/FeedbackPanel";
 import { ConsultantReviewForm } from "@/components/ReviewActions";
-import { ConsultantChatInvite } from "@/components/analysis/ConsultantChatInvite";
-import { ConsultantReviewBanner } from "@/components/analysis/ConsultantReviewBanner";
+import {
+  ConsultantCareCard,
+  type CareLiveSummary,
+} from "@/components/analysis/ConsultantCareCard";
+import { GarmentPreview } from "@/components/analysis/GarmentPreview";
+import { MatchCheckerModal } from "@/components/analysis/MatchCheckerModal";
 import { PaletteStudio } from "@/components/analysis/PaletteStudio";
+import { PocketCardModal } from "@/components/analysis/PocketCardModal";
+import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
+import { buildPocketCardData } from "@/lib/color/pocket-card";
+import { formatChatWindow } from "@/lib/desk/chat-window";
+import type { ConsultantPlan } from "@/lib/ai/consultant-plan-schema";
+import {
+  GARMENT_KINDS,
+  GARMENT_LABEL,
+  type GarmentKind,
+} from "../../../data/wardrobe/garments";
 
 export type RecItem = {
   hex: string;
@@ -36,6 +55,7 @@ export type AnalysisResultViewProps = {
   analysisId: string;
   photoUrl: string;
   statusKey: "PENDING" | "READY" | "NEEDS_REVIEW" | "APPROVED";
+  seasonId: string | null;
   seasonName: string | null;
   seasonDescription: string | null;
   undertoneLabel: string | null;
@@ -65,6 +85,16 @@ export type AnalysisResultViewProps = {
   useColors: string[];
   rankedUse: Array<{ hex: string; why: string }>;
   avoidColors: string[];
+  consultantPlan: Pick<
+    ConsultantPlan,
+    "assessment" | "priorities" | "changes" | "seasonAlignment" | "needsHumanReview"
+  > | null;
+  looks: {
+    clothing: RecItem[];
+    lipstick: RecItem[];
+    eyeshadow: RecItem[];
+    base: RecItem[];
+  };
   coachingBlocks: Array<{ title: string; tips: string[] }>;
   skinCorrection: {
     intro: string;
@@ -79,6 +109,7 @@ export type AnalysisResultViewProps = {
   canRequestReview: boolean;
   paymentsEnabled: boolean;
   reviewPriceLabel: string;
+  initialCare?: CareLiveSummary | null;
   feedback: {
     seasonName: string;
     clothing: RecItem[];
@@ -86,6 +117,7 @@ export type AnalysisResultViewProps = {
     eyeshadow: RecItem[];
     base: RecItem[];
     corrections: Array<{ hex: string; label: string; target: string }>;
+    aiChanges: Array<{ id: string; label: string; target: string; hex?: string }>;
     initialVotes: Array<{ target: string; kind: "HELPED" | "DID_NOT_HELP" }>;
   } | null;
   staffTech: {
@@ -115,6 +147,33 @@ const qualityBandLabel: Record<string, string> = {
   ruim: "ruim",
 };
 
+const PRIORITY_ACTION_LABEL: Record<"suavizar" | "exaltar" | "manter", string> = {
+  suavizar: "Suavizar",
+  exaltar: "Exaltar",
+  manter: "Manter",
+};
+
+const CHANGE_AREA_LABEL: Record<string, string> = {
+  olhar: "Olhar",
+  olheiras: "Olheiras",
+  sobrancelha: "Sobrancelha",
+  labios: "Lábios",
+  pele: "Pele",
+  cabelo: "Cabelo",
+  roupa: "Roupa",
+  batom: "Batom",
+  sombra: "Sombra",
+  base: "Base",
+  acessorio: "Acessório",
+  outro: "Geral",
+};
+
+function resolveGarmentKind(kind: string | undefined): GarmentKind {
+  return kind && (GARMENT_KINDS as readonly string[]).includes(kind)
+    ? (kind as GarmentKind)
+    : "blusa";
+}
+
 const TAB_META: Record<
   string,
   { subtitle: string; icon: (active: boolean) => ReactNode }
@@ -126,6 +185,14 @@ const TAB_META: Record<
   paleta: {
     subtitle: "Espelho & cores",
     icon: () => <Palette size={16} aria-hidden />,
+  },
+  plano: {
+    subtitle: "Sob medida",
+    icon: () => <ClipboardList size={16} aria-hidden />,
+  },
+  looks: {
+    subtitle: "Roupas & make",
+    icon: () => <Shirt size={16} aria-hidden />,
   },
   orientacoes: {
     subtitle: "Guia prático",
@@ -169,6 +236,29 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
   const [activeTab, setActiveTab] = useState(firstTab);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [topicFilter, setTopicFilter] = useState<string>("all");
+  const [pocketOpen, setPocketOpen] = useState(false);
+  const [matcherOpen, setMatcherOpen] = useState(false);
+  const [careSummary, setCareSummary] = useState<CareLiveSummary | null>(
+    props.initialCare ?? null,
+  );
+  const pocketTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const matcherTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const careWindow = useMemo(
+    () =>
+      formatChatWindow(careSummary?.access, {
+        now: careSummary?.serverNow ? new Date(careSummary.serverNow) : undefined,
+      }),
+    [careSummary],
+  );
+  const showConsultoraUnreadBadge =
+    props.isOwner &&
+    activeTab !== "consultora" &&
+    Boolean(careSummary?.hasUnreadFromConsultant);
+  const showLeituraCareStrip =
+    props.isOwner &&
+    (Boolean(careSummary?.hasUnreadFromConsultant) ||
+      (careWindow.showCounter && careWindow.urgent && !careWindow.expired));
 
   useEffect(() => {
     const validIds = new Set(
@@ -178,6 +268,11 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
       const hash = window.location.hash.replace(/^#/, "");
       if (hash && validIds.has(hash)) {
         setActiveTab(hash);
+        return;
+      }
+      const params = new URLSearchParams(window.location.search);
+      if (params.has("payment_status") && validIds.has("consultora")) {
+        setActiveTab("consultora");
       }
     };
     const raf = window.requestAnimationFrame(applyHash);
@@ -211,12 +306,66 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
   const progressPercent =
     tabs.length > 0 ? ((currentIndex + 1) / tabs.length) * 100 : 100;
 
-  const paletteUse =
-    props.rankedUse.length > 0
-      ? props.rankedUse
-      : props.useColors.map((hex) => ({ hex, why: "" }));
+  const paletteUse = useMemo(
+    () =>
+      props.rankedUse.length > 0
+        ? props.rankedUse
+        : props.useColors.map((hex) => ({ hex, why: "" })),
+    [props.rankedUse, props.useColors],
+  );
+
+  const contrastAxisValue =
+    props.evaluation?.axes.find((a) => a.id === "contrast")?.value ?? null;
+
+  const pocketCardData = useMemo(() => {
+    if (!props.seasonName || paletteUse.length === 0) return null;
+    return buildPocketCardData({
+      seasonId: props.seasonId,
+      seasonName: props.seasonName,
+      undertoneLabel: props.undertoneLabel,
+      contrastLabel: contrastAxisValue,
+      rankedUse: props.rankedUse,
+      useColors: props.useColors,
+      clothing: props.looks.clothing,
+      lipstick: props.looks.lipstick,
+      eyeshadow: props.looks.eyeshadow,
+    });
+  }, [
+    props.seasonId,
+    props.seasonName,
+    props.undertoneLabel,
+    contrastAxisValue,
+    props.rankedUse,
+    props.useColors,
+    props.looks.clothing,
+    props.looks.lipstick,
+    props.looks.eyeshadow,
+    paletteUse.length,
+  ]);
+
+  const matcherUseColors = useMemo(() => {
+    const labelByHex = new Map<string, string>();
+    for (const item of props.looks.clothing) {
+      const k = item.hex.trim().toUpperCase();
+      if (item.label && !labelByHex.has(k)) labelByHex.set(k, item.label);
+    }
+    return paletteUse.map((c) => ({
+      hex: c.hex,
+      label: labelByHex.get(c.hex.trim().toUpperCase()),
+    }));
+  }, [paletteUse, props.looks.clothing]);
 
   const previewSwatches = paletteUse.slice(0, 3).map((c) => c.hex);
+  const hasLooks =
+    props.looks.clothing.length > 0 ||
+    props.looks.lipstick.length > 0 ||
+    props.looks.eyeshadow.length > 0 ||
+    props.looks.base.length > 0;
+  const makeupLookGroups = [
+    { key: "lipstick", title: "Batons", items: props.looks.lipstick },
+    { key: "eyeshadow", title: "Sombras", items: props.looks.eyeshadow },
+    { key: "base", title: "Base e pele", items: props.looks.base },
+  ].filter((group) => group.items.length > 0);
 
   const visibleCoachingBlocks =
     topicFilter === "all"
@@ -273,6 +422,12 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                       <span className="ar-dock__labels">
                         <span className="ar-dock__title">
                           {tab.label}
+                          {tab.id === "consultora" &&
+                          showConsultoraUnreadBadge ? (
+                            <span className="ar-dock__unread-pill">
+                              Nova mensagem
+                            </span>
+                          ) : null}
                           {tab.id === "paleta" && previewSwatches.length > 0 ? (
                             <span className="ar-dock__dots" aria-hidden>
                               {previewSwatches.map((hex) => (
@@ -337,15 +492,15 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                   <div className="ar-hero__layout">
                     <aside className="ar-hero__media">
                       <div className="ar-hero__photo-wrap">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                        <ResilientPhoto
                           src={props.photoUrl}
                           alt="Foto enviada para a leitura"
                           className="ar-hero__photo"
+                          variant="portrait"
                         />
                       </div>
                       {(props.undertoneLabel ||
-                        props.confidencePercent != null) && (
+                        (props.isStaff && props.confidencePercent != null)) && (
                         <div className="ar-hero__media-meta">
                           {props.undertoneLabel ? (
                             <p className="ar-hero__media-meta-row">
@@ -353,7 +508,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                               <strong>{props.undertoneLabel}</strong>
                             </p>
                           ) : null}
-                          {props.confidencePercent != null ? (
+                          {props.isStaff && props.confidencePercent != null ? (
                             <p className="ar-hero__media-meta-row">
                               <span>Certeza</span>
                               <strong>
@@ -378,16 +533,44 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
 
                       {props.statusKey === "NEEDS_REVIEW" && (
                         <p className="ar-hero__provisional">
-                          Leitura provisória — pedimos uma selfie com melhor luz
-                          ou a revisão de uma consultora para fechar a cartela.
+                          Leitura em andamento — pedimos uma foto com melhor luz
+                          ou a validação da nossa consultora para finalizar sua
+                          cartela.
                         </p>
                       )}
 
-                      {props.confidenceNote ? (
-                        <p className="ar-hero__meta-note">
-                          {props.confidenceNote}
-                        </p>
+                      {showLeituraCareStrip ? (
+                        <div className="p2-care-strip" role="status">
+                          <span className="p2-care-strip__text">
+                            {careSummary?.hasUnreadFromConsultant
+                              ? "Nova mensagem da consultora"
+                              : `${careWindow.remainingLabel} · ${careWindow.deadlineLabel || "Seu acompanhamento incluso termina em breve."}`}
+                          </span>
+                          <button
+                            type="button"
+                            className="p2-care-strip__cta"
+                            onClick={() => openTab("consultora")}
+                          >
+                            Ver atendimento
+                          </button>
+                        </div>
                       ) : null}
+
+                      {props.isStaff ? (
+                        props.confidenceNote ? (
+                          <p className="ar-hero__meta-note">
+                            {props.confidenceNote}
+                          </p>
+                        ) : null
+                      ) : (
+                        <p className="ar-hero__meta-note">
+                          {props.statusKey === "APPROVED"
+                            ? "Validada pela sua consultora"
+                            : props.statusKey === "READY"
+                              ? "Cartela preparada pela equipe Glowing"
+                              : "Em análise pela equipe Glowing"}
+                        </p>
+                      )}
 
                       {props.seasonDescription && (
                         <p className="ar-hero__desc">
@@ -453,8 +636,8 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
 
                       {!props.isStaff && props.lowConfidenceWarning && (
                         <p className="ar-hero__desc ar-hero__desc--warn">
-                          Estimativa com baixa certeza — uma consultora pode
-                          revisar.
+                          Leitura sob luz delicada — uma consultora pode
+                          confirmar sua estação.
                         </p>
                       )}
 
@@ -586,12 +769,303 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                       Estúdio interativo
                     </span>
                   </div>
+
+                  <div className="p2-palette-cards">
+                    <article className="p2-tool-card">
+                      <div className="p2-tool-card__body">
+                        <span className="p2-tool-card__icon" aria-hidden>
+                          <Bookmark size={18} />
+                        </span>
+                        <h3 className="p2-tool-card__title font-display">
+                          Cartela de bolso
+                        </h3>
+                        <p className="p2-tool-card__desc">
+                          {pocketCardData
+                            ? "Leve suas cores favoritas para as compras e para o dia a dia."
+                            : "Sua cartela de bolso aparece aqui quando suas cores estiverem disponíveis."}
+                        </p>
+                      </div>
+                      {pocketCardData ? (
+                        <button
+                          ref={pocketTriggerRef}
+                          type="button"
+                          className="p2-btn p2-btn--primary"
+                          onClick={() => setPocketOpen(true)}
+                        >
+                          Abrir cartela de bolso
+                        </button>
+                      ) : null}
+                    </article>
+
+                    <article className="p2-tool-card">
+                      <div className="p2-tool-card__body">
+                        <span className="p2-tool-card__icon" aria-hidden>
+                          <Pipette size={18} />
+                        </span>
+                        <h3 className="p2-tool-card__title font-display">
+                          Combina comigo?
+                        </h3>
+                        <p className="p2-tool-card__desc">
+                          Compare a cor de uma roupa ou de um batom com a sua
+                          cartela.
+                        </p>
+                      </div>
+                      <button
+                        ref={matcherTriggerRef}
+                        type="button"
+                        className="p2-btn p2-btn--secondary"
+                        onClick={() => setMatcherOpen(true)}
+                      >
+                        Testar uma cor
+                      </button>
+                    </article>
+                  </div>
+
                   <PaletteStudio
                     photoUrl={props.photoUrl}
                     seasonName={props.seasonName}
                     useColors={paletteUse}
                     avoidColors={props.avoidColors}
                   />
+                </section>
+              </motion.div>
+            )}
+
+            {activeTab === "plano" && props.consultantPlan && (
+              <motion.div
+                key="plano"
+                id="panel-plano"
+                role="tabpanel"
+                aria-labelledby="tab-plano"
+                className="ar-window ar-body"
+                initial={{ opacity: 0, x: direction * 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction * -24 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <section id="plano" className="ar-section">
+                  <div className="ar-section__head">
+                    <h2 className="ar-section__title">Plano personalizado</h2>
+                    <span className="ar-section__label">
+                      Alinhado à sua intenção
+                    </span>
+                  </div>
+
+                  <div className="ar-plan-hero">
+                    <p className="ar-plan-hero__eyebrow">Avaliação editorial</p>
+                    <p className="ar-plan-hero__assessment">
+                      {props.consultantPlan.assessment}
+                    </p>
+                    <div className="ar-plan-hero__alignment">
+                      <span className="ar-plan-hero__alignment-label">
+                        Alinhamento da estação
+                      </span>
+                      <p className="ar-plan-hero__alignment-text">
+                        {props.consultantPlan.seasonAlignment}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="ar-plan-block">
+                    <h3 className="ar-subhead">Prioridades</h3>
+                    <div className="ar-plan-priorities">
+                      {props.consultantPlan.priorities.map((priority, idx) => (
+                        <article
+                          key={`${priority.trait}-${idx}`}
+                          className="ar-plan-priority"
+                        >
+                          <header className="ar-plan-priority__head">
+                            <h4 className="ar-plan-priority__trait">
+                              {priority.trait}
+                            </h4>
+                            <span
+                              className={`ar-plan-action ar-plan-action--${priority.action}`}
+                            >
+                              {PRIORITY_ACTION_LABEL[priority.action]}
+                            </span>
+                          </header>
+                          <p className="ar-plan-priority__why">
+                            {priority.why}
+                          </p>
+                          <p className="ar-plan-priority__conf">
+                            Relevância estimada:{" "}
+                            <strong>
+                              {Math.round(priority.confidence * 100)}%
+                            </strong>
+                          </p>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="ar-plan-block">
+                    <h3 className="ar-subhead">Mudanças práticas</h3>
+                    <div className="ar-plan-changes">
+                      {props.consultantPlan.changes.map((change) => (
+                        <article key={change.id} className="ar-plan-change">
+                          <header className="ar-plan-change__head">
+                            <span className="ar-plan-change__area">
+                              {CHANGE_AREA_LABEL[change.area] || change.area}
+                            </span>
+                            {change.colors.length > 0 && (
+                              <div
+                                className="ar-plan-change__colors"
+                                aria-label="Cores sugeridas"
+                              >
+                                {change.colors.map((hex) => (
+                                  <span
+                                    key={`${change.id}-${hex}`}
+                                    className="ar-plan-color-pill"
+                                  >
+                                    <span
+                                      className="ar-plan-color-pill__dot"
+                                      style={{ background: hex }}
+                                    />
+                                    <span className="ar-plan-color-pill__hex">
+                                      {hex}
+                                    </span>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </header>
+                          <p className="ar-plan-change__suggestion">
+                            {change.suggestion}
+                          </p>
+                          <div className="ar-plan-change__rules">
+                            <div className="ar-plan-rule ar-plan-rule--do">
+                              <span className="ar-plan-rule__label">
+                                <Check size={14} aria-hidden />O que fazer
+                              </span>
+                              <p className="ar-plan-rule__text">{change.do}</p>
+                            </div>
+                            <div className="ar-plan-rule ar-plan-rule--dont">
+                              <span className="ar-plan-rule__label">
+                                <X size={14} aria-hidden />O que evitar
+                              </span>
+                              <p className="ar-plan-rule__text">
+                                {change.dont}
+                              </p>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </div>
+                </section>
+              </motion.div>
+            )}
+
+            {activeTab === "looks" && hasLooks && (
+              <motion.div
+                key="looks"
+                id="panel-looks"
+                role="tabpanel"
+                aria-labelledby="tab-looks"
+                className="ar-window ar-body"
+                initial={{ opacity: 0, x: direction * 24 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: direction * -24 }}
+                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <section id="looks" className="ar-section">
+                  <div className="ar-section__head">
+                    <h2 className="ar-section__title">Looks e Maquiagem</h2>
+                    <span className="ar-section__label">
+                      Peças e tons da cartela
+                    </span>
+                  </div>
+
+                  <div className="ar-looks-grid">
+                    {props.looks.clothing.length > 0 && (
+                      <article className="ar-look-card ar-look-card--wardrobe">
+                        <header className="ar-look-card__head">
+                          <h3 className="ar-look-card__title">
+                            Peças-modelo na sua paleta
+                          </h3>
+                          <span className="ar-look-card__count">
+                            {props.looks.clothing.length}{" "}
+                            {props.looks.clothing.length === 1
+                              ? "peça"
+                              : "peças"}
+                          </span>
+                        </header>
+                        <div className="ar-garment-grid">
+                          {props.looks.clothing.map((item, idx) => {
+                            const kind = resolveGarmentKind(item.garment);
+                            return (
+                              <div
+                                key={`${item.hex}-${item.label}-${idx}`}
+                                className="ar-garment-card"
+                              >
+                                <GarmentPreview
+                                  kind={kind}
+                                  hex={item.hex}
+                                  label={item.label}
+                                  photoUrl={item.photoUrl}
+                                />
+                                <p className="ar-garment-card__kind">
+                                  {item.garmentLabel || GARMENT_LABEL[kind]}
+                                </p>
+                                <p className="ar-garment-card__name">
+                                  {item.label}
+                                </p>
+                                <p className="ar-garment-card__hex">
+                                  {item.hex}
+                                </p>
+                                {item.why ? (
+                                  <p className="ar-garment-card__why">
+                                    {item.why}
+                                  </p>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </article>
+                    )}
+
+                    {makeupLookGroups.map((group) => (
+                      <article key={group.key} className="ar-look-card">
+                        <header className="ar-look-card__head">
+                          <h3 className="ar-look-card__title">{group.title}</h3>
+                          <span className="ar-look-card__count">
+                            {group.items.length}{" "}
+                            {group.items.length === 1 ? "tom" : "tons"}
+                          </span>
+                        </header>
+                        <div className="ar-look-card__body">
+                          {group.items.map((item, idx) => (
+                            <div
+                              key={`${group.key}-${item.hex}-${idx}`}
+                              className="ar-look-card__row"
+                            >
+                              <span
+                                className="ar-look-card__dot"
+                                style={{ background: item.hex }}
+                                aria-hidden
+                              />
+                              <div className="ar-look-card__row-copy">
+                                <div className="ar-look-card__row-head">
+                                  <span className="ar-look-card__row-value">
+                                    {item.label}
+                                  </span>
+                                  <span className="ar-look-card__row-hex">
+                                    {item.hex}
+                                  </span>
+                                </div>
+                                {item.why ? (
+                                  <p className="ar-look-card__row-why">
+                                    {item.why}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </section>
               </motion.div>
             )}
@@ -759,6 +1233,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                     eyeshadow={props.feedback.eyeshadow}
                     base={props.feedback.base}
                     corrections={props.feedback.corrections}
+                    aiChanges={props.feedback.aiChanges}
                     initialVotes={props.feedback.initialVotes}
                   />
                 </section>
@@ -777,19 +1252,18 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                 exit={{ opacity: 0, x: direction * -24 }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
-                <ConsultantReviewBanner
+                <ConsultantCareCard
                   analysisId={props.analysisId}
+                  active={activeTab === "consultora"}
                   seasonName={props.seasonName}
+                  consultantName={props.consultantNote?.author}
+                  consultantNote={props.consultantNote}
                   canRequestReview={props.canRequestReview}
                   alreadyInReview={props.statusKey === "NEEDS_REVIEW"}
-                  hasConsultantNote={Boolean(props.consultantNote)}
                   reviewPriceLabel={props.reviewPriceLabel}
                   paymentsEnabled={props.paymentsEnabled}
-                />
-                <ConsultantChatInvite
-                  analysisId={props.analysisId}
-                  consultantName={props.consultantNote?.author}
-                  seasonName={props.seasonName}
+                  initialSummary={careSummary}
+                  onSummaryChange={setCareSummary}
                 />
               </motion.div>
             )}
@@ -870,6 +1344,28 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
         </div>
         <div className="ar-shell__rail ar-shell__rail--right" aria-hidden />
       </div>
+
+      {pocketCardData ? (
+        <PocketCardModal
+          open={pocketOpen}
+          onClose={() => {
+            setPocketOpen(false);
+            window.requestAnimationFrame(() => pocketTriggerRef.current?.focus());
+          }}
+          data={pocketCardData}
+        />
+      ) : null}
+
+      <MatchCheckerModal
+        open={matcherOpen}
+        onClose={() => {
+          setMatcherOpen(false);
+          window.requestAnimationFrame(() => matcherTriggerRef.current?.focus());
+        }}
+        useColors={matcherUseColors}
+        lipstickColors={props.looks.lipstick}
+        avoidColors={props.avoidColors}
+      />
     </div>
   );
 }

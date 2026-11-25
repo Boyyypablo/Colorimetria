@@ -26,6 +26,18 @@ describe("redactSecrets", () => {
       "[REDACTED_SECRET]",
     );
   });
+
+  it("mascara chaves Stripe e webhook secrets", () => {
+    expect(redactSecrets("falha com sk_test_1234567890abcdef")).toContain(
+      "[REDACTED_STRIPE_KEY]",
+    );
+    expect(redactSecrets("falha com whsec_1234567890abcdef")).toContain(
+      "[REDACTED_STRIPE_KEY]",
+    );
+    expect(
+      clientSafeErrorMessage(new Error("Invalid key sk_test_1234567890abcdef")),
+    ).toBe("Não foi possível concluir a operação.");
+  });
 });
 
 describe("clientSafeErrorMessage", () => {

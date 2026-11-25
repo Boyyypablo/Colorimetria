@@ -60,10 +60,16 @@ describe("shouldNeedsReview", () => {
 });
 
 describe("formatConfidence", () => {
-  it("rotula faixas", () => {
+  it("rotula faixas com linguagem de especialista humano", () => {
     expect(formatConfidence(0.4).band).toBe("baixa");
-    expect(formatConfidence(0.65).band).toBe("moderada");
-    expect(formatConfidence(0.8).band).toBe("alta");
+    expect(formatConfidence(0.65)).toMatchObject({
+      band: "moderada",
+      note: "leitura consistente da foto",
+    });
+    expect(formatConfidence(0.8)).toMatchObject({
+      band: "alta",
+      note: "alta nitidez — leitura bem definida",
+    });
   });
 
   it("nunca mostra 100% na UI", () => {

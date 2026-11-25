@@ -54,7 +54,7 @@ export function ThreadPane({
   const [pendingLink, setPendingLink] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
-  const bottomRef = useRef<HTMLDivElement | null>(null);
+  const feedRef = useRef<HTMLDivElement | null>(null);
   const cursorRef = useRef<string | undefined>(undefined);
 
   const mergeMessages = useCallback((incoming: ChatMessage[]) => {
@@ -144,7 +144,13 @@ export function ThreadPane({
   }, [threadId, mergeMessages, onThreadMetaChange]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const feed = feedRef.current;
+    if (!feed) return;
+    if (typeof feed.scrollTo === "function") {
+      feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
+    } else {
+      feed.scrollTop = feed.scrollHeight;
+    }
   }, [messages.length]);
 
   async function onSend(body: string, attachments: PendingAttach[]) {
@@ -218,13 +224,13 @@ export function ThreadPane({
               className="btn-soft btn-soft--sm"
               onClick={() =>
                 void sendAutoReport(reviewId)
-                  .then(() => setHint("Relatório automático enviado à cliente."))
+                  .then(() => setHint("Laudo base da leitura enviado à cliente."))
                   .catch((err) =>
                     setHint(err instanceof Error ? err.message : "Falha"),
                   )
               }
             >
-              Relatório automático
+              Laudo base da leitura
             </button>
           ) : null}
           <button
@@ -251,7 +257,7 @@ export function ThreadPane({
         fallbackLabel={thread?.clientLabel || "Cliente"}
       />
 
-      <div className="thread-feed" aria-live="polite">
+      <div ref={feedRef} className="thread-feed" aria-live="polite">
         {messages.map((m) => (
           <MessageBubble
             key={m.id}
@@ -259,7 +265,6 @@ export function ThreadPane({
             onOpenLink={setPendingLink}
           />
         ))}
-        <div ref={bottomRef} />
       </div>
 
       {!archived ? (

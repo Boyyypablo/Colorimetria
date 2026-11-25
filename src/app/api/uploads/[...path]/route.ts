@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+import { getFreshUserRole, isStaffRole } from "@/lib/auth-helpers";
 import { prisma } from "@/lib/db/prisma";
 import { readUpload, uploadOwnerId } from "@/lib/storage/local";
 
@@ -25,8 +26,9 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   const isOwner = ownerId === session.user.id;
-  const isStaff =
-    session.user.role === "CONSULTANT" || session.user.role === "ADMIN";
+  const isStaff = isOwner
+    ? false
+    : isStaffRole(await getFreshUserRole(session.user.id));
 
   if (!isOwner && !isStaff) {
     return NextResponse.json({ error: "Acesso negado." }, { status: 403 });

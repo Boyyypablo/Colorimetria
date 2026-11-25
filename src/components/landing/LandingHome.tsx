@@ -49,8 +49,8 @@ const PRICE_FLOW = [
   },
   {
     n: "04",
-    title: "Revisão humana (opcional)",
-    desc: "Se quiser segundo olhar na fila da consultora ou continuar o chat após 7 dias, basta contratar a revisão.",
+    title: "Consultoria individual (opcional)",
+    desc: "Se quiser aprofundar o olhar com a consultora especialista ou continuar o chat após 7 dias, basta contratar a consultoria individual.",
   },
 ] as const;
 
@@ -74,16 +74,16 @@ function buildPriceSkus(cfg: PaymentsConfig) {
     {
       id: "review" as const,
       tag: "Com consultora",
-      title: "Revisão humana",
+      title: "Consultoria individual",
       price: cfg.reviewPriceLabel,
       note: "após a cartela",
       points: [
-        "Consultora valida ou ajusta a estação",
+        "Consultora especialista valida ou ajusta a estação",
         "Notas e orientação sob medida no seu caso",
-        "Fila dedicada no desk da Glowing",
+        "Prioridade de atendimento pela equipe Glowing",
         "Continuidade do chat particular após os 7 dias",
       ],
-      cta: "Quero revisão",
+      cta: "Quero consultoria",
     },
   ];
 }
@@ -132,17 +132,17 @@ const STEPS = [
   {
     n: "02",
     title: "Análise da foto",
-    desc: "Envie a selfie: o sistema confere a foto sozinho e avisa se precisa de atenção. Medimos subtom, contraste e traços relevantes.",
+    desc: "Envie a selfie: conferimos a luz e o enquadramento antes de seguir. Avaliamos subtom, contraste e traços relevantes.",
   },
   {
     n: "03",
     title: "Sua cartela",
-    desc: "A estação, os eixos (temperatura, valor, croma, contraste) e o porquê — com revisão se a foto não der evidência.",
+    desc: "A estação, os eixos (temperatura, valor, croma, contraste) e o porquê — com cuidado extra se a foto pedir nova luz.",
   },
   {
     n: "04",
     title: "Aplicação prática",
-    desc: "Plano de mudanças e cuidados com a pele quando você pedir. Sem simulação gerada por IA no lançamento.",
+    desc: "Plano prático de mudanças para roupas, maquiagem, cabelo e cuidados com a pele — pensado para a sua rotina real.",
   },
 ] as const;
 
@@ -392,8 +392,9 @@ export function LandingHome({ loggedIn, paymentsConfig, signOutSlot }: Props) {
               </h2>
             </div>
             <p className="lp-section__aside">
-              Você paga só o que usa: a cartela digital primeiro; a revisão
-              humana só se pedir. Pix ou cartão via Asaas.
+              Você paga só o que usa: sua cartela completa primeiro; o
+              acompanhamento individual só se quiser aprofundar. Cartão, Pix ou
+              Link com pagamento seguro via Stripe.
             </p>
           </div>
 
@@ -410,7 +411,7 @@ export function LandingHome({ loggedIn, paymentsConfig, signOutSlot }: Props) {
           {!paymentsConfig.enabled ? (
             <p className="pay-beta-note mb-8">
               Acesso beta gratuito · durante esta fase de testes, a liberação da
-              cartela e da revisão está aberta sem cobrança.
+              cartela e da consultoria está aberta sem cobrança.
             </p>
           ) : null}
 
@@ -452,7 +453,7 @@ export function LandingHome({ loggedIn, paymentsConfig, signOutSlot }: Props) {
           </div>
 
           <p className="lp-prices__footnote">
-            A revisão não substitui a cartela: ela aprofunda o laudo já pago.
+            A consultoria individual aprofunda a sua cartela já liberada.
             Garantia de 7 dias (CDC Art. 49) · valores em reais · cobrança segura.
           </p>
         </div>

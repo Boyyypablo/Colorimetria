@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { StudioHeader } from "@/components/studio/StudioHeader";
 import { AnalysisResultView } from "@/components/analysis/AnalysisResultView";
 import { auth } from "@/lib/auth";
+import { getFreshUserRole, isStaffRole } from "@/lib/auth-helpers";
 import { buildAnalysisResultViewProps } from "@/lib/analysis/result-view-data";
 import { prisma } from "@/lib/db/prisma";
 
@@ -24,7 +25,8 @@ const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
 export default async function ConsultantReviewPage({ params }: Params) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
-  if (session.user.role !== "CONSULTANT" && session.user.role !== "ADMIN") {
+  const freshRole = await getFreshUserRole(session.user.id);
+  if (!isStaffRole(freshRole)) {
     redirect("/dashboard");
   }
 

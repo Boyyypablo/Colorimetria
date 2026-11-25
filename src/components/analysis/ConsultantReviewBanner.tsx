@@ -67,14 +67,14 @@ export function ConsultantReviewBanner({
         ))}
       </div>
       <div className="ar-review-banner__copy">
-        <p className="ar-review-banner__eyebrow">Revisão humana</p>
+        <p className="ar-review-banner__eyebrow">Consultoria individual</p>
         <h2 id="review-banner-heading" className="ar-review-banner__title">
           Fale com uma consultora
         </h2>
         <p className="ar-review-banner__lead">{lead}</p>
         {!hasConsultantNote ? (
           <p className="ar-review-banner__price">
-            Revisão humana · {reviewPriceLabel}
+            Acompanhamento individual · {reviewPriceLabel}
             {!paymentsEnabled ? " (gratuita no beta)" : ""}
           </p>
         ) : null}

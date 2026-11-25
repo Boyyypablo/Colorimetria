@@ -86,8 +86,10 @@ model User {
   state         String?
   /// Bio / o que busca na colorimetria (visível à consultora)
   about         String?
-  /// Customer id no Asaas (reuso entre cobranças).
+  /// Customer id no Asaas (legado — reuso entre cobranças).
   asaasCustomerId String?
+  /// Customer id na Stripe (opcional para reuso entre cobranças).
+  stripeCustomerId String?
   lgpdConsentAt DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -206,25 +208,29 @@ model Analysis {
   @@index([status])
 }
 
-/// Cobrança Asaas (1 ANALYSIS = 1 análise; 1 REVIEW = 1 pedido de revisão).
+/// Cobrança (1 ANALYSIS = 1 análise; 1 REVIEW = 1 consultoria individual).
 model PaymentOrder {
-  id               String             @id @default(cuid())
-  userId           String
-  sku              PaymentSku
-  amountCents      Int
-  currency         String             @default("BRL")
-  status           PaymentOrderStatus @default(PENDING)
-  asaasPaymentId   String?            @unique
-  asaasCustomerId  String?
-  billingType      String?
-  invoiceUrl       String?
-  pixQrCode        String?            @db.Text
-  pixCopyPaste     String?            @db.Text
-  analysisId       String?
-  paidAt           DateTime?
-  expiresAt        DateTime?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
+  id                    String             @id @default(cuid())
+  userId                String
+  sku                   PaymentSku
+  amountCents           Int
+  currency              String             @default("BRL")
+  status                PaymentOrderStatus @default(PENDING)
+  /// Provedor do pagamento: "stripe" (atual) ou "asaas" (legado).
+  provider              String             @default("asaas")
+  stripeSessionId       String?            @unique
+  stripePaymentIntentId String?            @unique
+  asaasPaymentId        String?            @unique
+  asaasCustomerId       String?
+  billingType           String?
+  invoiceUrl            String?
+  pixQrCode             String?            @db.Text
+  pixCopyPaste          String?            @db.Text
+  analysisId            String?
+  paidAt                DateTime?
+  expiresAt             DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   analysis Analysis? @relation(fields: [analysisId], references: [id], onDelete: SetNull)

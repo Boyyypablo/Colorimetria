@@ -24,6 +24,7 @@ const STATUS_LABEL: Record<string, { label: string; tone: string }> = {
 };
 
 const BILLING_LABEL: Record<string, string> = {
+  STRIPE_CHECKOUT: "Cartão, Pix ou Link (Stripe)",
   PIX: "Pix",
   CREDIT_CARD: "Cartão",
   UNDEFINED: "Pix ou cartão",
@@ -44,15 +45,15 @@ export function PaymentHistorySection({
         </p>
         <h2 className="font-display text-2xl">Meus pagamentos</h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Acompanhe o status das suas cobranças Pix e cartão, retome pagamentos
-          pendentes ou acesse sua cartela liberada.
+          Acompanhe o status dos seus pagamentos via Stripe (cartão, Pix e Link),
+          retome cobranças pendentes ou acesse sua cartela liberada.
         </p>
       </div>
 
       {!paymentsOn ? (
         <p className="pay-beta-note">
           Acesso beta gratuito ativo — durante os testes, a liberação de
-          cartelas e revisões está aberta sem cobrança.
+          cartelas e da consultoria individual está aberta sem cobrança.
         </p>
       ) : null}
 
@@ -75,7 +76,7 @@ export function PaymentHistorySection({
                     <p className="pay-history__title">
                       {order.sku === "ANALYSIS"
                         ? "Cartela de cores"
-                        : "Revisão humana"}
+                        : "Consultoria individual"}
                     </p>
                     <p className="pay-history__meta">
                       {formatBrlFromCents(order.amountCents)}

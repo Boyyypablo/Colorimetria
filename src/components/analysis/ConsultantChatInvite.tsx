@@ -50,7 +50,7 @@ export function ConsultantChatInvite({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [access, setAccess] = useState<ChatAccess | null>(null);
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const threadRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +80,13 @@ export function ConsultantChatInvite({
   }, [open, analysisId]);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    const el = threadRef.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else {
+      el.scrollTop = el.scrollHeight;
+    }
   }, [messages, open]);
 
   async function onSubmit(e: FormEvent) {
@@ -162,7 +168,7 @@ export function ConsultantChatInvite({
             </button>
           </div>
 
-          <div className="ar-concierge__thread">
+          <div ref={threadRef} className="ar-concierge__thread">
             {messages.length === 0 ? (
               <p className="ar-concierge__empty">
                 Escreva a primeira mensagem. Sem telefone, e-mail ou redes —
@@ -178,7 +184,6 @@ export function ConsultantChatInvite({
                 </div>
               ))
             )}
-            <div ref={endRef} />
           </div>
 
           {access && !access.canSend ? (
