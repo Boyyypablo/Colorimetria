@@ -1,0 +1,45 @@
+{
+  "schema": "brand-identity/brief@1",
+  "brand": "Glowing",
+  "tagline": "A cor certa te revela",
+  "site": null,
+  "languages": [
+    "pt",
+    "en"
+  ],
+  "doc_lang": "pt",
+  "numbers": true,
+  "components": {
+    "logo": "new",
+    "type": "new",
+    "palette": "new"
+  },
+  "sources": {},
+  "sets": 4,
+  "sector": "colorimetria pessoal e consultoria de beleza",
+  "audience": "mulheres que querem cartela de cores e orientação prática de maquiagem e guarda-roupa",
+  "attributes": [
+    "confiança",
+    "brilho",
+    "beleza"
+  ],
+  "competitors": [
+    "Pandami",
+    "Dafiti Colorimetria",
+    "Color Style app"
+  ],
+  "axes": [],
+  "copy": {
+    "sentence": {
+      "pt": "Envie uma foto em luz natural e receba sua cartela entre as 12 estações, com guia de maquiagem, guarda-roupa e chat com consultora.",
+      "en": "Send a photo in natural light and receive your palette among the 12 seasons, with a makeup and wardrobe guide plus consultant chat."
+    },
+    "nav": [
+      "Serviços",
+      "Como funciona",
+      "Preços",
+      "Dúvidas"
+    ],
+    "cta": "Começar minha cartela"
+  }
+}

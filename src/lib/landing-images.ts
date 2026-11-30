@@ -37,9 +37,15 @@ export const LANDING_V3_IMAGES = {
   splitFocus2: "/landing/v3/split-focus-editorial-2.png",
   motionGlow1: "/landing/v3/motion-glow-editorial-1.png",
   motionGlow2: "/landing/v3/motion-glow-editorial-2.png",
-  journeyNaturalLight: "/landing/v3/journey-natural-light.jpg",
+  journeyNaturalLight: "/landing/v3/journey-table-portrait.png",
   makeupEditorial: "/landing/v3/makeup-editorial-portrait.jpg",
   makeupShadesDetail: "/landing/v3/makeup-shades-detail.jpg",
+  /** Capítulo 03 · Moda — retrato editorial (682×1024). */
+  modaEditorial: "/landing/v3/moda-editorial-portrait.jpg",
+  /** Sobre · Sua consultora no chat — retrato com tecido (768×1024). */
+  consultoraChat: "/landing/v3/consultora-chat-portrait.jpg",
+  /** Fechamento #comecar — close-up lábios/pele (evita repetir modaEditorial). */
+  ctaClosing: "/landing/v3/cta-closing-portrait.jpg",
 } as const;
 
 /**

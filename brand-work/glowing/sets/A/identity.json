@@ -1,0 +1,437 @@
+{
+  "schema": "brand-identity/identity@1",
+  "brand": {
+    "name": "Glowing",
+    "tagline": "A cor certa te revela",
+    "languages": [
+      "pt",
+      "en"
+    ],
+    "doc_lang": "pt",
+    "sector": "colorimetria pessoal e consultoria de beleza",
+    "numbers": true,
+    "copy": {
+      "sentence": {
+        "pt": "Envie uma foto em luz natural e receba sua cartela entre as 12 estações, com guia de maquiagem, guarda-roupa e chat com consultora.",
+        "en": "Send a photo in natural light and receive your palette among the 12 seasons, with a makeup and wardrobe guide plus consultant chat."
+      },
+      "nav": [
+        "Serviços",
+        "Como funciona",
+        "Preços",
+        "Dúvidas"
+      ],
+      "cta": "Começar minha cartela"
+    }
+  },
+  "set": {
+    "id": "A",
+    "name": "Luz Specular",
+    "recommended": true,
+    "mechanism": "Estrelas de brilho em torno do nome: a Didone carrega Glowing, e estrelinhas pérola acima e abaixo espalham luz — mudança e beleza sem rastro nem lua.",
+    "expression_move": "As estrelinhas pérola são o único acento claro; o wordmark fica em baga quieta.",
+    "differs_by": "Pandami vive no laranja varejo (#da7949) e no discurso de IA; Color Style no teal de app. Aqui a voz é atelier de beleza: baga + pérola, sem laranja, sem teal e sem tipografia de startup."
+  },
+  "axes": {
+    "warm_cool": -1,
+    "premium_accessible": -1,
+    "quiet_loud": 0,
+    "friend_authority": 0
+  },
+  "components": {
+    "logo": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "type": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "palette": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    }
+  },
+  "type": {
+    "pairing_mode": "contrast",
+    "display": {
+      "family": "Bodoni Moda",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        400,
+        700
+      ],
+      "location": {
+        "wght": 500,
+        "opsz": 72
+      },
+      "features": [],
+      "case": "as-is",
+      "tracking": -20,
+      "fallback": "Didot, Bodoni, Georgia, serif",
+      "file": null
+    },
+    "text": {
+      "family": "Source Sans 3",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        400,
+        600
+      ],
+      "location": {
+        "wght": 400
+      },
+      "features": [
+        "tnum"
+      ],
+      "case": "as-is",
+      "tracking": 0,
+      "fallback": "system-ui, sans-serif",
+      "file": null
+    },
+    "mono": null
+  },
+  "logo": {
+    "type": "wordmark",
+    "concept": "Wordmark Glowing com estrela principal e estrelinhas de quatro pontas acima e abaixo do nome.",
+    "symbol": null,
+    "wordmark": {
+      "text": "Glowing",
+      "role": "display",
+      "location": null,
+      "tracking": -20,
+      "case": "as-is"
+    },
+    "monogram": {
+      "letters": "G"
+    },
+    "lockups": [
+      "horizontal"
+    ],
+    "colors": {
+      "star": "accent",
+      "spark": "accent",
+      "wordmark": "primary"
+    },
+    "tags": [
+      "spark"
+    ],
+    "defect": "Remover rastro de cometa (pedido do usuário); equilibrar com estrelinhas embaixo.",
+    "misuse": [
+      {
+        "do": "stretch"
+      },
+      {
+        "do": "recolour"
+      },
+      {
+        "do": "rotate"
+      },
+      {
+        "do": "effects"
+      },
+      {
+        "label": "Remover todas as estrelinhas",
+        "svg": "logo/misuse-no-sparks.svg"
+      },
+      {
+        "label": "Voltar o rastro de pontos à esquerda do G",
+        "svg": "logo/misuse-trail.svg"
+      }
+    ],
+    "clear_space": {
+      "unit": "cap-height",
+      "multiple": 1,
+      "inferred": true
+    },
+    "min_size": {
+      "px": 32,
+      "mm": 12
+    }
+  },
+  "palette": "palette.json",
+  "defaults_used": [
+    {
+      "id": "spark",
+      "why": "Usuário pediu estrelinhas de brilho no wordmark (referência + ajuste: acima e abaixo, sem rastro); brilho é atributo do brief."
+    }
+  ],
+  "rationale": [
+    {
+      "claim": "Bodoni Moda + Source Sans 3: display carrega beleza clássica; texto carrega preços e UI com tnum.",
+      "evidence": "measured",
+      "source": "fonts audit PASS (Bodoni Moda display role; Source Sans 3 text+tnum)"
+    },
+    {
+      "claim": "Primária baga longe do laranja Pandami (ΔE e setor de matiz distintos) e do teal Color Style.",
+      "evidence": "measured",
+      "source": "competitors.json primaries #da7949 / #00a173"
+    },
+    {
+      "claim": "Estrela cadente + sparkles vêm da referência do usuário e dos atributos confiança/brilho/beleza.",
+      "evidence": "judgement",
+      "source": "user reference prints + brief attributes"
+    }
+  ],
+  "derived": [
+    {
+      "file": "card.png",
+      "requires": [
+        "logo",
+        "type",
+        "palette"
+      ],
+      "inputs_sha256": "464fbc63b1aae8611ccd680fa40484fa12f7f3e2d289ea98b253aafcdaf64206"
+    }
+  ],
+  "audit": {
+    "schema": "brand-identity/audit@1",
+    "passed": true,
+    "counts": {
+      "gate": 0,
+      "warn": 7,
+      "info": 9
+    },
+    "findings": [
+      {
+        "id": "palette.contrast.light.accent-on-background",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 1.3,
+        "threshold": 3.0,
+        "message": "light: accent #e8d5c4 on background #f7f4f6 is 1.30:1, below 3.0:1 (accent fill against the page (needs a label or border if lower); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.accent",
+          "from": "#e8d5c4",
+          "to": "#8b7765",
+          "how": "use accent-600 (same scale)",
+          "ratio_after": 3.9
+        },
+        "roles": [
+          "light.accent",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.light.link-on-text",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 1.71,
+        "threshold": 3.0,
+        "message": "light: link #6b2d45 on text #24181c is 1.71:1, below 3.0:1 (links distinguishable from body text without underline (WCAG G183); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.link",
+          "from": "#6b2d45",
+          "to": "#af607d",
+          "how": "use primary-600 (same scale)",
+          "ratio_after": 3.92
+        },
+        "roles": [
+          "light.link",
+          "light.text"
+        ]
+      },
+      {
+        "id": "palette.contrast.light.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.36,
+        "threshold": 3.0,
+        "message": "light: border #d8d2d6 on background #f7f4f6 is 1.36:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.border",
+          "from": "#d8d2d6",
+          "to": "#918c8f",
+          "how": "darken by OKLCH L -0.22, same hue",
+          "ratio_after": 3.03
+        },
+        "roles": [
+          "light.border",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.link-on-text",
+        "component": "palette",
+        "severity": "info",
+        "measured": 2.71,
+        "threshold": 3.0,
+        "message": "dark: link #ce7c99 on text #f5f2f3 is 2.71:1, below 3.0:1 (underline links in dark mode (WCAG G183: without underline a link needs 3:1 against body text); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.link",
+          "from": "#ce7c99",
+          "to": "#af607d",
+          "how": "use primary-600 (same scale)",
+          "ratio_after": 3.94
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.86,
+        "threshold": 3.0,
+        "message": "dark: border #4a3d41 on background #160c0f is 1.86:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.border",
+          "from": "#4a3d41",
+          "to": "#7b6f73",
+          "how": "use neutral-500 (same scale)",
+          "ratio_after": 3.99
+        },
+        "roles": [
+          "dark.border",
+          "dark.background"
+        ]
+      },
+      {
+        "id": "type.display.coverage.en_Latn.extended",
+        "component": "type",
+        "severity": "info",
+        "measured": "101/102",
+        "threshold": "100% auxiliary + punctuation",
+        "message": "Bodoni Moda lacks English auxiliary/punctuation characters: ʻ",
+        "suggested_fix": "fine if the brand never writes them (loanwords, names); else another family"
+      },
+      {
+        "id": "type.display.web-weight",
+        "component": "type",
+        "severity": "info",
+        "measured": 47,
+        "threshold": null,
+        "message": "Bodoni Moda: ~47 KB WOFF2 for the brief's characters (one variable file, all weights; estimate)",
+        "suggested_fix": null
+      },
+      {
+        "id": "type.text.web-weight",
+        "component": "type",
+        "severity": "info",
+        "measured": 40,
+        "threshold": null,
+        "message": "Source Sans 3: ~40 KB WOFF2 for the brief's characters (one variable file, all weights; estimate)",
+        "suggested_fix": null
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.3,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "full-color: accent #e8d5c4 on #f7f4f6 is 1.30:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.3,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "on-light-background: accent #e8d5c4 on #f7f4f6 is 1.30:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.light-swap",
+        "component": "logo",
+        "severity": "info",
+        "measured": 1.3,
+        "threshold": null,
+        "message": "favicon-16: accent #e8d5c4 is 1.30:1 on #f7f4f6; drawn in the light text colour #24181c (a colour stays only where it reads)",
+        "suggested_fix": null,
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.light-swap",
+        "component": "logo",
+        "severity": "info",
+        "measured": 1.3,
+        "threshold": null,
+        "message": "favicon-32: accent #e8d5c4 is 1.30:1 on #f7f4f6; drawn in the light text colour #24181c (a colour stays only where it reads)",
+        "suggested_fix": null,
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.light-swap",
+        "component": "logo",
+        "severity": "info",
+        "measured": 1.3,
+        "threshold": null,
+        "message": "favicon-48: accent #e8d5c4 is 1.30:1 on #f7f4f6; drawn in the light text colour #24181c (a colour stays only where it reads)",
+        "suggested_fix": null,
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.small-size",
+        "component": "logo",
+        "severity": "warn",
+        "measured": {
+          "stroke_px2": 1.52,
+          "gap_px2": 0.04
+        },
+        "threshold": "1 px (raster erosion test, heuristic, uncalibrated)",
+        "message": "symbol-small at 16 px: features narrower than 1 px (lost 1.52 px², clogged 0.04 px²)",
+        "suggested_fix": "add or simplify symbol-small.svg: fewer, bolder parts"
+      },
+      {
+        "id": "cohesion.sets-close",
+        "component": "cohesion",
+        "severity": "warn",
+        "measured": [
+          "A–C",
+          "A–D",
+          "B–C",
+          "B–D"
+        ],
+        "threshold": "2 axes, 2 steps",
+        "message": "sets too alike on the axes: A–C, A–D, B–C, B–D differ by 2+ steps on fewer than 2 axes (heuristic)",
+        "suggested_fix": null
+      },
+      {
+        "id": "i18n.missing",
+        "component": "card",
+        "severity": "warn",
+        "measured": 40,
+        "threshold": 0,
+        "message": "no pt translation of the tool text; 40 label(s) shown in English",
+        "suggested_fix": "translate assets/i18n/en.json (keep keys and {placeholders}) to pt and save it as <work>/i18n.json with \"_lang\": \"pt\", then re-run"
+      }
+    ],
+    "defaults": {
+      "matched": [
+        "spark"
+      ]
+    }
+  },
+  "palette_build": {
+    "strategy": null,
+    "accent": null,
+    "light_bg": "#f7f4f6",
+    "dark_bg": null,
+    "neutral_tint": null,
+    "neutral_chroma": 0.02,
+    "extra": []
+  }
+}

@@ -45,6 +45,7 @@ type Props = {
   sku: "ANALYSIS" | "CHAT_EXTENSION" | "REVIEW";
   analysisId?: string;
   title?: string;
+  compact?: boolean;
   onPaid: (order: PaymentOrderView) => void;
 };
 
@@ -64,7 +65,13 @@ function cleanCheckoutQueryParams() {
   }
 }
 
-export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
+export function PaymentCheckout({
+  sku,
+  analysisId,
+  title,
+  compact = false,
+  onPaid,
+}: Props) {
   const { locale, currency, isEn } = useI18n();
   const [config, setConfig] = useState<Config | null>(null);
   const [configError, setConfigError] = useState(false);
@@ -411,34 +418,38 @@ export function PaymentCheckout({ sku, analysisId, title, onPaid }: Props) {
               : `Liberar minha avaliação · ${priceLabel}`;
 
   return (
-    <div className="pay-box">
+    <div className={`pay-box${compact ? " pay-box--compact" : ""}`}>
       <p className="pay-box__eyebrow">
         <Lock size={12} aria-hidden />
         <span>
           {isEn
-            ? `Secure payment · One-time · ${effectiveCurrency}`
-            : `Pagamento seguro · Pagamento único · ${effectiveCurrency}`}
+            ? `One-time payment · No subscription · ${effectiveCurrency}`
+            : `Pagamento único · Sem assinatura · ${effectiveCurrency}`}
         </span>
       </p>
       <h2 className="pay-box__title">{heading}</h2>
-      <p className="pay-box__hint">
-        {isRenewal
-          ? isEn
-            ? "One payment opens 3 more days of chat with your specialist. What you already said stays in this thread."
-            : "Um pagamento abre mais 3 dias de chat com a sua consultora. O que vocês já falaram continua neste fio."
-          : isEn
-            ? "One payment opens your palette and 3 days of 1-on-1 chat with your specialist, counted from confirmation."
-            : "Um pagamento abre a cartela e 3 dias de chat individual com a sua consultora, contados desde a confirmação."}
-      </p>
+      {!compact ? (
+        <>
+          <p className="pay-box__hint">
+            {isRenewal
+              ? isEn
+                ? "One payment opens 3 more days of chat with your specialist. What you already said stays in this thread."
+                : "Um pagamento abre mais 3 dias de chat com a sua consultora. O que vocês já falaram continua neste fio."
+              : isEn
+                ? "One payment opens your palette and 3 days of 1-on-1 chat with your specialist, counted from confirmation."
+                : "Um pagamento abre a cartela e 3 dias de chat individual com a sua consultora, contados desde a confirmação."}
+          </p>
 
-      <ul className="pay-box__benefits">
-        {benefits.map((item) => (
-          <li key={item}>
-            <Check size={14} aria-hidden />
-            <span>{item}</span>
-          </li>
-        ))}
-      </ul>
+          <ul className="pay-box__benefits">
+            {benefits.map((item) => (
+              <li key={item}>
+                <Check size={14} aria-hidden />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       {returnNotice === "canceled" ? (
         <div className="pay-box__notice pay-box__notice--warn" role="status">

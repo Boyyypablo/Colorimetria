@@ -1,15 +1,13 @@
 import { NextResponse } from "next/server";
 import { asaasWebhookToken } from "@/lib/payments/config";
-import { applyAsaasPaymentStatus } from "@/lib/payments/orders";
+import { confirmAsaasPaymentFromProvider } from "@/lib/payments/orders";
+import { secretsEqual } from "@/lib/security/secrets-equal";
 
 export const runtime = "nodejs";
 
 /**
- * Webhook Asaas — configure no painel com o mesmo ASAAS_WEBHOOK_TOKEN
- * (header `asaas-access-token` ou query `?token=`).
- *
- * Eventos tratados: PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE,
- * PAYMENT_DELETED, PAYMENT_REFUNDED.
+ * Webhook Asaas — mesmo ASAAS_WEBHOOK_TOKEN só no header `asaas-access-token`.
+ * O status e o valor vêm da API do Asaas, não do corpo deste POST.
  */
 export async function POST(request: Request) {
   const expected = asaasWebhookToken();
@@ -21,19 +19,13 @@ export async function POST(request: Request) {
     request.headers.get("asaas-access-token") ||
     request.headers.get("Asaas-Access-Token") ||
     "";
-  const urlToken = new URL(request.url).searchParams.get("token") || "";
-  const token = headerToken || urlToken;
-  if (token !== expected) {
+  if (!secretsEqual(headerToken, expected)) {
     return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
   }
 
   let body: {
     event?: string;
-    payment?: {
-      id?: string;
-      status?: string;
-      externalReference?: string;
-    };
+    payment?: { id?: string };
   };
 
   try {
@@ -42,34 +34,34 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "JSON inválido." }, { status: 400 });
   }
 
-  const payment = body.payment;
-  if (!payment?.id || !payment.status) {
+  const event = (body.event || "").toUpperCase();
+  if (event && !event.includes("PAYMENT_")) {
     return NextResponse.json({ ok: true, ignored: true });
   }
 
-  const event = (body.event || "").toUpperCase();
-  const relevant =
-    event.includes("PAYMENT_") ||
-    ["RECEIVED", "CONFIRMED", "OVERDUE", "DELETED", "REFUNDED"].includes(
-      payment.status.toUpperCase(),
-    );
-  if (!relevant) {
+  const paymentId = body.payment?.id?.trim();
+  if (!paymentId) {
     return NextResponse.json({ ok: true, ignored: true });
   }
 
   try {
-    await applyAsaasPaymentStatus(
-      payment.externalReference || payment.id,
-      payment.status,
-      payment.id,
-    );
+    const result = await confirmAsaasPaymentFromProvider(paymentId);
+    if (result === "missing") {
+      return NextResponse.json({ ok: true, missing: true });
+    }
+    if (result === "mismatch") {
+      console.error("[webhooks/asaas] pagamento não confere com o pedido");
+      return NextResponse.json({ ok: true, mismatch: true });
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error(
       "[webhooks/asaas]",
       err instanceof Error ? err.message : "unknown",
     );
-    // 200 para evitar retry storm em order desconhecida; loga o erro
-    return NextResponse.json({ ok: true, missing: true });
+    return NextResponse.json(
+      { error: "Não foi possível confirmar o pagamento." },
+      { status: 502 },
+    );
   }
 }

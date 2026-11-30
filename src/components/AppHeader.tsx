@@ -2,7 +2,7 @@ import Link from "next/link";
 import { auth, signOut } from "@/lib/auth";
 import { getFreshUserRole, isAdminRole, isStaffRole } from "@/lib/auth-helpers";
 import { GlowingLogo } from "@/components/GlowingLogo";
-import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
+import { SignatureButton } from "@/components/v3/SignatureButton";
 import { getServerMarket } from "@/lib/i18n/server";
 
 type AppHeaderProps = {
@@ -61,15 +61,11 @@ export async function AppHeader({ variant = "client" }: AppHeaderProps) {
                   <Link href="/conta" className="app-header__link">
                     {isEn ? "My profile" : "Meu perfil"}
                   </Link>
-                  <Link
-                    href="/analyze"
-                    className="app-header__link app-header__link--accent"
-                  >
+                  <SignatureButton href="/analyze" size="sm">
                     {isEn ? "New palette" : "Nova cartela"}
-                  </Link>
+                  </SignatureButton>
                 </>
               )}
-              {!showStaffNav ? <LocaleSwitcher /> : null}
               <span className="app-header__divider" aria-hidden />
               <span className="studio-header__avatar" aria-hidden>
                 {displayName.charAt(0).toUpperCase() || "?"}
@@ -87,13 +83,12 @@ export async function AppHeader({ variant = "client" }: AppHeaderProps) {
             </>
           ) : (
             <>
-              <LocaleSwitcher />
               <Link href="/login" className="app-header__link">
                 {isEn ? "Sign in" : "Entrar"}
               </Link>
-              <Link href="/register" className="btn btn-primary app-header__cta">
+              <SignatureButton href="/register" size="sm" className="app-header__cta">
                 {isEn ? "Create account" : "Criar conta"}
-              </Link>
+              </SignatureButton>
             </>
           )}
         </nav>

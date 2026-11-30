@@ -1,0 +1,9 @@
+:root {
+  --font-display: "Bodoni Moda", Didot, Bodoni, Georgia, serif;
+  --font-display-weight: 400;
+  --font-display-tracking: -0.020em;
+  --font-display-variation: "opsz" 72;
+  --font-text: "Source Sans 3", system-ui, sans-serif;
+  --font-text-weight: 400;
+  --font-text-tracking: 0.000em;
+}

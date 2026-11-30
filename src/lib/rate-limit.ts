@@ -32,10 +32,15 @@ export function rateLimit(
   return { ok: true, remaining: limit - cur.count };
 }
 
+/**
+ * IP do cliente para rate limit.
+ * Não usa X-Forwarded-For: o primeiro valor é controlado por quem chama.
+ * x-real-ip / x-vercel-forwarded-for só valem se o proxy de borda sobrescrever o header.
+ */
 export function clientIp(request: Request): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]?.trim() || "unknown";
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
+  const vercel = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercel) return vercel;
+  const real = request.headers.get("x-real-ip")?.trim();
+  if (real) return real;
   return "unknown";
 }

@@ -1,16 +1,25 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import {
   Ban,
   Check,
   Columns2,
   Copy,
+  Heart,
   RefreshCw,
   Sparkles,
   Square,
 } from "lucide-react";
+import {
+  favoritesStorageKey,
+  getFavoritesServerSnapshot,
+  getFavoritesSnapshot,
+  normalizeFavoriteId,
+  subscribeFavorites,
+  toggleStoredFavorite,
+} from "@/lib/analysis/favorites";
 import {
   PALETTE_FILTER_OPTIONS,
   matchesPaletteFilter,
@@ -27,30 +36,50 @@ type PaletteSwatch = {
 };
 
 type Props = {
+  analysisId?: string;
   photoUrl: string;
   seasonName: string | null;
   useColors: PaletteSwatch[];
   avoidColors: string[];
 };
 
-const DEFAULT_USE_WHY =
+const DEFAULT_USE_WHY_PT =
   "Harmoniza com seu subtom natural e ilumina o rosto.";
-const DEFAULT_AVOID_WHY =
+const DEFAULT_USE_WHY_EN =
+  "Harmonizes with your natural undertone and brightens your face.";
+const DEFAULT_AVOID_WHY_PT =
   "Tende a pesar ou apagar seu contraste perto do rosto — prefira em acessórios ou longe do colo.";
+const DEFAULT_AVOID_WHY_EN =
+  "Tends to weigh down or mute your contrast near the face — better for accessories or away from the neckline.";
 
 export function PaletteStudio({
+  analysisId = "default",
   photoUrl,
   seasonName,
   useColors,
   avoidColors,
 }: Props) {
   const { isEn } = useI18n();
+  const defaultUseWhy = isEn ? DEFAULT_USE_WHY_EN : DEFAULT_USE_WHY_PT;
+  const defaultAvoidWhy = isEn ? DEFAULT_AVOID_WHY_EN : DEFAULT_AVOID_WHY_PT;
   const [mirrorMode, setMirrorMode] = useState<"single" | "compare">("single");
   const [singleFocus, setSingleFocus] = useState<"use" | "avoid">("use");
   const [activeUseIndex, setActiveUseIndex] = useState(0);
   const [activeAvoidIndex, setActiveAvoidIndex] = useState(0);
-  const [activeFilter, setActiveFilter] = useState<PaletteFilterId>("all");
+  const [activeFilter, setActiveFilter] = useState<PaletteFilterId | "favorites">("all");
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
+
+  const favKey = favoritesStorageKey(analysisId, "palette");
+  const favoriteHexes = useSyncExternalStore(
+    subscribeFavorites,
+    () => getFavoritesSnapshot(favKey),
+    getFavoritesServerSnapshot,
+  );
+  const favoriteSet = useMemo(() => new Set(favoriteHexes), [favoriteHexes]);
+
+  function toggleFavoriteHex(hex: string) {
+    toggleStoredFavorite(favKey, hex);
+  }
 
   const dedupedAvoidColors = useMemo(() => {
     const seen = new Set<string>();
@@ -71,7 +100,7 @@ export function PaletteStudio({
 
   const currentUse = useColors[activeUseIndex] ?? useColors[0] ?? {
     hex: "#b8603a",
-    why: DEFAULT_USE_WHY,
+    why: defaultUseWhy,
   };
   const currentUseName = resolveColorName(currentUse.hex, currentUse.label);
 
@@ -87,13 +116,13 @@ export function PaletteStudio({
           hex: currentAvoidHex,
           name: currentAvoidName || resolveColorName(currentAvoidHex),
           kind: "avoid" as const,
-          why: DEFAULT_AVOID_WHY,
+          why: defaultAvoidWhy,
         }
       : {
           hex: currentUse.hex,
           name: currentUseName,
           kind: "use" as const,
-          why: currentUse.why || DEFAULT_USE_WHY,
+          why: currentUse.why || defaultUseWhy,
         };
 
   const indexedUseColors = useMemo(
@@ -123,13 +152,24 @@ export function PaletteStudio({
     return counts;
   }, [indexedUseColors]);
 
-  const filteredUseColors = useMemo(
+  const favoriteCount = useMemo(
     () =>
       indexedUseColors.filter((item) =>
-        matchesPaletteFilter(item.hex, activeFilter),
-      ),
-    [indexedUseColors, activeFilter],
+        favoriteSet.has(normalizeFavoriteId(item.hex)),
+      ).length,
+    [indexedUseColors, favoriteSet],
   );
+
+  const filteredUseColors = useMemo(() => {
+    if (activeFilter === "favorites") {
+      return indexedUseColors.filter((item) =>
+        favoriteSet.has(normalizeFavoriteId(item.hex)),
+      );
+    }
+    return indexedUseColors.filter((item) =>
+      matchesPaletteFilter(item.hex, activeFilter),
+    );
+  }, [indexedUseColors, activeFilter, favoriteSet]);
 
   function selectUse(originalIndex: number) {
     if (!useColors[originalIndex]) return;
@@ -256,7 +296,7 @@ export function PaletteStudio({
                 </div>
               </div>
               <p className="ar-drape__why">
-                {currentUse.why || DEFAULT_USE_WHY}
+                {currentUse.why || defaultUseWhy}
               </p>
               <button
                 type="button"
@@ -264,7 +304,7 @@ export function PaletteStudio({
                 onClick={cycleNextUse}
               >
                 <RefreshCw size={14} aria-hidden />
-                {isEn ? "Try another palette tone" : "Trocar cor para usar"}
+                {isEn ? "Next wear tone" : "Trocar cor para usar"}
               </button>
             </div>
           </article>
@@ -322,14 +362,14 @@ export function PaletteStudio({
                   </button>
                 </div>
               </div>
-              <p className="ar-drape__why">{DEFAULT_AVOID_WHY}</p>
+              <p className="ar-drape__why">{defaultAvoidWhy}</p>
               <button
                 type="button"
                 className="ar-drape__btn ar-drape__btn--ghost"
                 onClick={cycleNextAvoid}
               >
                 <RefreshCw size={14} aria-hidden />
-                Trocar cor para evitar
+                {isEn ? "Next avoid tone" : "Trocar cor para evitar"}
               </button>
             </div>
           </article>
@@ -459,7 +499,7 @@ export function PaletteStudio({
         <div
           className="ar-topic-filters ar-palette-filters"
           role="group"
-          aria-label="Filtrar cores para usar por característica"
+          aria-label={isEn ? "Filter tones to wear" : "Filtrar cores para usar por característica"}
         >
           {PALETTE_FILTER_OPTIONS.map((opt) => {
             const count = filterCounts[opt.id];
@@ -477,26 +517,43 @@ export function PaletteStudio({
               </button>
             );
           })}
+          <button
+            type="button"
+            className={`ar-topic-filter ar-topic-filter--fav${activeFilter === "favorites" ? " ar-topic-filter--on" : ""}`}
+            aria-pressed={activeFilter === "favorites"}
+            onClick={() => setActiveFilter("favorites")}
+          >
+            <Heart size={13} aria-hidden />
+            <span>{isEn ? "Favorites" : "Favoritas"}</span>
+            <span className="ar-palette-filter__count">({favoriteCount})</span>
+          </button>
         </div>
 
         {filteredUseColors.length === 0 ? (
           <p className="ar-palette-empty">
-            Nenhuma cor desta seleção se encaixa neste filtro.{" "}
+            {activeFilter === "favorites"
+              ? isEn
+                ? "Tap the heart icon on any tone to build your shortlist for shopping. "
+                : "Toque no coração em qualquer cor para montar sua lista curta de compras. "
+              : isEn
+                ? "No tones in this selection match this filter. "
+                : "Nenhuma cor desta seleção se encaixa neste filtro. "}
             <button
               type="button"
               className="ar-palette-empty__reset"
               onClick={() => setActiveFilter("all")}
             >
-              Ver todas as cores
+              {isEn ? "Show all tones" : "Ver todas as cores"}
             </button>
           </p>
         ) : (
-          <div className="ar-swatch-deck" role="group" aria-label="Cores para usar">
+          <div className="ar-swatch-deck" role="group" aria-label={isEn ? "Tones to wear" : "Cores para usar"}>
             {filteredUseColors.map((c) => {
               const isSelected =
                 effectiveMode === "compare"
                   ? activeUseIndex === c.originalIndex
                   : singleFocus === "use" && activeUseIndex === c.originalIndex;
+              const isFav = favoriteSet.has(normalizeFavoriteId(c.hex));
               return (
                 <motion.div
                   key={`${c.hex}-${c.originalIndex}`}
@@ -517,7 +574,13 @@ export function PaletteStudio({
                       </span>
                       {isSelected ? (
                         <span className="ar-swatch-tile__active-tag">
-                          {effectiveMode === "compare" ? "Lado Usar" : "No espelho"}
+                          {effectiveMode === "compare"
+                            ? isEn
+                              ? "Wear side"
+                              : "Lado Usar"
+                            : isEn
+                              ? "In mirror"
+                              : "No espelho"}
                         </span>
                       ) : null}
                     </div>
@@ -533,7 +596,7 @@ export function PaletteStudio({
                       type="button"
                       className="ar-swatch-tile__copy"
                       onClick={() => void copyHex(c.hex)}
-                      aria-label={`Copiar código ${c.hex} (${c.name})`}
+                      aria-label={`${isEn ? "Copy code" : "Copiar código"} ${c.hex} (${c.name})`}
                     >
                       {copiedHex === c.hex ? (
                         <>
@@ -544,6 +607,27 @@ export function PaletteStudio({
                           <Copy size={12} aria-hidden /> {c.hex}
                         </>
                       )}
+                    </button>
+                    <button
+                      type="button"
+                      className={`ar-fav-btn${isFav ? " ar-fav-btn--on" : ""}`}
+                      aria-pressed={isFav}
+                      aria-label={
+                        isFav
+                          ? isEn
+                            ? `Remove ${c.name} from favorites`
+                            : `Remover ${c.name} das favoritas`
+                          : isEn
+                            ? `Save ${c.name} to favorites`
+                            : `Favoritar ${c.name}`
+                      }
+                      onClick={() => toggleFavoriteHex(c.hex)}
+                    >
+                      <Heart
+                        size={13}
+                        fill={isFav ? "currentColor" : "none"}
+                        aria-hidden
+                      />
                     </button>
                   </div>
                 </motion.div>
@@ -557,14 +641,20 @@ export function PaletteStudio({
       {dedupedAvoidColors.length > 0 && (
         <div className="ar-palette-avoid">
           <div className="ar-palette-group__head">
-            <p className="ar-subhead">Cores para evitar</p>
+            <p className="ar-subhead">
+              {isEn ? "Tones to keep away from your face" : "Cores para evitar"}
+            </p>
             <span className="ar-palette-group__hint">
               {effectiveMode === "compare"
-                ? "Toque para atualizar o lado “Evitar” na comparação"
-                : "Toque para comparar o contraste no espelho"}
+                ? isEn
+                  ? "Tap to update the Avoid side in the mirror"
+                  : "Toque para atualizar o lado “Evitar” na comparação"
+                : isEn
+                  ? "Tap to compare contrast in the mirror"
+                  : "Toque para comparar o contraste no espelho"}
             </span>
           </div>
-          <div className="ar-avoid-deck" role="group" aria-label="Cores para evitar">
+          <div className="ar-avoid-deck" role="group" aria-label={isEn ? "Tones to avoid" : "Cores para evitar"}>
             {dedupedAvoidColors.map((hex, i) => {
               const name = resolveColorName(hex);
               const isSelected =
@@ -593,9 +683,15 @@ export function PaletteStudio({
                       <span className="ar-avoid-pill__hint">
                         {isSelected
                           ? effectiveMode === "compare"
-                            ? "Lado Evitar"
-                            : "Testando no espelho"
-                          : "Longe do rosto"}
+                            ? isEn
+                              ? "Avoid side"
+                              : "Lado Evitar"
+                            : isEn
+                              ? "In mirror"
+                              : "Testando no espelho"
+                          : isEn
+                            ? "Away from face"
+                            : "Longe do rosto"}
                       </span>
                     </span>
                   </button>
@@ -603,14 +699,14 @@ export function PaletteStudio({
                     type="button"
                     className="ar-avoid-pill__copy-hex"
                     onClick={() => void copyHex(hex)}
-                    aria-label={`Copiar código ${hex} (${name})`}
+                    aria-label={`${isEn ? "Copy code" : "Copiar código"} ${hex} (${name})`}
                   >
                     {copiedHex === hex ? (
                       <Check size={12} aria-hidden />
                     ) : (
                       <Copy size={12} aria-hidden />
                     )}
-                    <span>{copiedHex === hex ? "Copiado" : hex}</span>
+                    <span>{copiedHex === hex ? (isEn ? "Copied" : "Copiado") : hex}</span>
                   </button>
                 </motion.div>
               );

@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { prisma } from "@/lib/db/prisma";
 import type { AppCurrency, AppLocale } from "@/lib/i18n/locale";
 import {
+  asaasAmountMatches,
   createAsaasPayment,
   ensureAsaasCustomer,
   getAsaasPayment,
@@ -634,8 +635,44 @@ export async function syncOrderFromAsaas(
   if (!order.asaasPaymentId) return order;
   if (order.status === "PAID" || order.status === "REFUNDED") return order;
 
-  const payment = await getAsaasPayment(order.asaasPaymentId);
-  return applyAsaasPaymentStatus(order.id, payment.status, payment.id);
+  await confirmAsaasPaymentFromProvider(order.asaasPaymentId);
+  return (
+    (await prisma.paymentOrder.findUnique({ where: { id: order.id } })) ?? order
+  );
+}
+
+/**
+ * Confirma o webhook no Asaas antes de mudar o pedido.
+ * O corpo do POST não define status nem valor.
+ */
+export async function confirmAsaasPaymentFromProvider(
+  asaasPaymentId: string,
+): Promise<"updated" | "missing" | "mismatch"> {
+  const payment = await getAsaasPayment(asaasPaymentId);
+  const byPaymentId = await prisma.paymentOrder.findUnique({
+    where: { asaasPaymentId: payment.id },
+  });
+  const byReference = payment.externalReference
+    ? await prisma.paymentOrder.findUnique({
+        where: { id: payment.externalReference },
+      })
+    : null;
+
+  if (byPaymentId && byReference && byPaymentId.id !== byReference.id) {
+    return "mismatch";
+  }
+
+  const order = byPaymentId ?? byReference;
+  if (!order) return "missing";
+  if (order.asaasPaymentId && order.asaasPaymentId !== payment.id) {
+    return "mismatch";
+  }
+  if (!asaasAmountMatches(order.amountCents, payment.value)) {
+    return "mismatch";
+  }
+
+  await applyStatusToOrder(order, payment.status, payment.id);
+  return "updated";
 }
 
 export async function syncPaymentOrder(

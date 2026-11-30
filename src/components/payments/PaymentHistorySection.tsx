@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ShieldCheck } from "lucide-react";
 import {
   formatMoneyFromCents,
   normalizeCurrency,
@@ -92,6 +93,22 @@ export function PaymentHistorySection({
             ? "Track your Stripe payments, resume open checkouts, or open your unlocked palette."
             : "Acompanhe o status dos seus pagamentos via Stripe (cartão, Pix e Link), retome cobranças pendentes ou acesse sua cartela liberada."}
         </p>
+      </div>
+
+      <div className="pay-history__no-sub" role="status">
+        <ShieldCheck size={16} aria-hidden />
+        <div>
+          <strong>
+            {isEn
+              ? "No active subscriptions"
+              : "Nenhuma assinatura ativa"}
+          </strong>
+          <p>
+            {isEn
+              ? "Glowing only uses one-time payments. Nothing renews automatically on your card."
+              : "O Glowing trabalha apenas com pagamentos únicos. Nada é renovado automaticamente no seu cartão."}
+          </p>
+        </div>
       </div>
 
       {!paymentsOn ? (

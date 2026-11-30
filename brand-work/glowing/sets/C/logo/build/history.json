@@ -1,0 +1,12 @@
+[
+  {
+    "sha256": "09b654844bdf92525d81a2216da59dbf1b8717ba666bb0307bd3a41b0771ea97",
+    "anchors": 24,
+    "defect": ""
+  },
+  {
+    "sha256": "34d6570c74d7db5ed5acadab36d201662a27655466ac4f67393cfbca35c8441d",
+    "anchors": 26,
+    "defect": "A barra de luz \u00e9 fina demais e l\u00ea como UI pill; engrossar e centralizar no softbox."
+  }
+]

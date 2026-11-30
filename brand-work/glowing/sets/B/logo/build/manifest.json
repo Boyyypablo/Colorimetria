@@ -1,0 +1,587 @@
+{
+  "schema": "brand-identity/logo-build@1",
+  "set": "B",
+  "type": "symbol+wordmark",
+  "font": {
+    "path": "C:\\Users\\boyyp\\.cache\\brand-identity\\fonts\\instances\\Figtree-faca4ea3f356d933.ttf",
+    "role": "display",
+    "location": {
+      "wght": 650
+    },
+    "license": "OFL-1.1",
+    "family": "Figtree"
+  },
+  "masters": {
+    "symbol": "master-symbol.svg",
+    "symbol-small": "master-symbol-small.svg",
+    "wordmark": "master-wordmark.svg",
+    "lockup-horizontal": "master-lockup-horizontal.svg",
+    "lockup-stacked": "master-lockup-stacked.svg",
+    "primary": "master-primary.svg"
+  },
+  "versions": {
+    "full-color": {
+      "svg": "full-color.svg",
+      "png": "full-color.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#3a4a5c",
+          "area": 8948.87
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 3845.19
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#171c23",
+          "area": 22513.52
+        }
+      ]
+    },
+    "full-color-dark": {
+      "svg": "full-color-dark.svg",
+      "png": "full-color-dark.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "dark",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#889db5",
+          "area": 8948.87
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 3845.19
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#f2f3f5",
+          "area": 22513.52
+        }
+      ]
+    },
+    "one-color-dark": {
+      "svg": "one-color-dark.svg",
+      "png": "one-color-dark.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe",
+            "wordmark"
+          ],
+          "hex": "#171c23",
+          "area": 35307.57
+        }
+      ]
+    },
+    "one-color-light": {
+      "svg": "one-color-light.svg",
+      "png": "one-color-light.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "dark",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe",
+            "wordmark"
+          ],
+          "hex": "#f2f3f5",
+          "area": 34619.85
+        }
+      ]
+    },
+    "on-light-background": {
+      "svg": "on-light-background.svg",
+      "png": "on-light-background.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "light",
+      "ground": "#f3f5f7",
+      "ground_role": "background",
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#3a4a5c",
+          "area": 8948.87
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 3845.19
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#171c23",
+          "area": 22513.52
+        }
+      ]
+    },
+    "on-dark-background": {
+      "svg": "on-dark-background.svg",
+      "png": "on-dark-background.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "dark",
+      "ground": "#0b1015",
+      "ground_role": "background",
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#889db5",
+          "area": 8539.62
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 3566.71
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#f2f3f5",
+          "area": 22513.52
+        }
+      ]
+    },
+    "on-light-primary": {
+      "svg": "on-light-primary.svg",
+      "png": "on-light-primary.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "light",
+      "ground": "#3a4a5c",
+      "ground_role": "primary",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe",
+            "wordmark"
+          ],
+          "hex": "#ffffff",
+          "area": 35307.57
+        }
+      ]
+    },
+    "on-light-accent": {
+      "svg": "on-light-accent.svg",
+      "png": "on-light-accent.png",
+      "size": [
+        1024,
+        394
+      ],
+      "mode": "light",
+      "ground": "#c48b8b",
+      "ground_role": "accent",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe",
+            "wordmark"
+          ],
+          "hex": "#0b1015",
+          "area": 35307.57
+        }
+      ]
+    },
+    "symbol-only": {
+      "svg": "symbol-only.svg",
+      "png": "symbol-only.png",
+      "size": [
+        939,
+        1024
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#3a4a5c",
+          "area": 2345.89
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 1008.0
+        }
+      ]
+    },
+    "favicon-16": {
+      "svg": "favicon-16.svg",
+      "png": "favicon-16.png",
+      "size": [
+        16,
+        16
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#3a4a5c",
+          "area": 2448.18
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 1320.0
+        }
+      ]
+    },
+    "favicon-32": {
+      "svg": "favicon-32.svg",
+      "png": "favicon-32.png",
+      "size": [
+        32,
+        32
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#3a4a5c",
+          "area": 2448.18
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 1320.0
+        }
+      ]
+    },
+    "favicon-48": {
+      "svg": "favicon-48.svg",
+      "png": "favicon-48.png",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1"
+          ],
+          "hex": "#3a4a5c",
+          "area": 2448.18
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "stripe"
+          ],
+          "hex": "#c48b8b",
+          "area": 1320.0
+        }
+      ]
+    },
+    "small-16-one-color-dark": {
+      "svg": "small-16-one-color-dark.svg",
+      "png": "small-16-one-color-dark.png",
+      "size": [
+        16,
+        16
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe"
+          ],
+          "hex": "#171c23",
+          "area": 3768.18
+        }
+      ]
+    },
+    "small-16-one-color-light": {
+      "svg": "small-16-one-color-light.svg",
+      "png": "small-16-one-color-light.png",
+      "size": [
+        16,
+        16
+      ],
+      "mode": "dark",
+      "ground": "#0b1015",
+      "ground_role": "background",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe"
+          ],
+          "hex": "#f2f3f5",
+          "area": 3617.74
+        }
+      ]
+    },
+    "small-32-one-color-dark": {
+      "svg": "small-32-one-color-dark.svg",
+      "png": "small-32-one-color-dark.png",
+      "size": [
+        32,
+        32
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe"
+          ],
+          "hex": "#171c23",
+          "area": 3768.18
+        }
+      ]
+    },
+    "small-32-one-color-light": {
+      "svg": "small-32-one-color-light.svg",
+      "png": "small-32-one-color-light.png",
+      "size": [
+        32,
+        32
+      ],
+      "mode": "dark",
+      "ground": "#0b1015",
+      "ground_role": "background",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe"
+          ],
+          "hex": "#f2f3f5",
+          "area": 3617.74
+        }
+      ]
+    },
+    "app-icon-512": {
+      "svg": "app-icon-512.svg",
+      "png": "app-icon-512.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "light",
+      "ground": "#3a4a5c",
+      "ground_role": "primary",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "rect-1",
+            "stripe"
+          ],
+          "hex": "#ffffff",
+          "area": 3353.89
+        }
+      ]
+    }
+  },
+  "small": {},
+  "sources": {
+    "symbol": {
+      "sha256": "453b69b52e918723f7de1f3a64deb26f20454d22f97c7cbb0428acf30d8f9c0f"
+    },
+    "symbol_small": {
+      "sha256": "4475aa1a46e7ec6ac80bcb4ecd3cc938d930ee47b9800515f3a30d86b3e9c25f"
+    }
+  },
+  "optics": {
+    "cap_height": 701.0,
+    "x_height": 500.0,
+    "upm": 1000,
+    "overshoot_top": 0.0143,
+    "overshoot_bottom": 0.0171,
+    "x_overshoot_top": 0.024,
+    "stem": 18.117,
+    "crossbar": 16.405,
+    "crossbar_stem_ratio": 0.906
+  },
+  "glyphs": {
+    "wordmark": "wordmark-glyphs.json"
+  },
+  "primary": "lockup-horizontal",
+  "anchors": {
+    "symbol": 14,
+    "symbol-small": 14
+  },
+  "clear_space": {
+    "unit": "cap-height",
+    "multiple": 1.0,
+    "units": 100.0
+  },
+  "grounds": [
+    {
+      "mode": "light",
+      "ground": "background",
+      "on": "full colour"
+    },
+    {
+      "mode": "dark",
+      "ground": "background",
+      "on": "full colour"
+    },
+    {
+      "mode": "light",
+      "ground": "primary",
+      "on": "onPrimary"
+    },
+    {
+      "mode": "light",
+      "ground": "accent",
+      "on": "onAccent"
+    }
+  ],
+  "favicon_source": "symbol-small.svg",
+  "app_icon": {
+    "tile": "primary",
+    "mark": "onPrimary",
+    "content": 0.58,
+    "optical_lift": 0.015,
+    "source": "default"
+  }
+}

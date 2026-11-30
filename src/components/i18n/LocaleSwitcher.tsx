@@ -6,28 +6,62 @@ import type { AppLocale } from "@/lib/i18n/locale";
 
 type Props = {
   className?: string;
-  /**
-   * "auto": inline em >= 768px (md:) e botão compacto no mobile (AppHeader / StudioHeader).
-   * "inline": sempre exibe "PT / EN" (ex.: dentro de .lp-nav-desktop que usa 960px).
-   * "compact": sempre exibe botão >= 44x44px (ex.: dentro de .lp-nav-mobile-actions).
-   */
+  /** Mantido por compatibilidade; o controle é sempre a bandeira ativa + menu. */
   variant?: "auto" | "inline" | "compact";
 };
 
-/**
- * Seletor discreto apenas de idioma (desacoplado da moeda):
- * - Desktop: "PT / EN" com peso e sublinhado no ativo.
- * - Mobile: botão >= 44x44px exibindo "PT" ou "EN", abrindo menu "Português" / "English",
- *   fechamento por Escape e devolução de foco ao acionador. Sem bandeiras nem moeda.
- */
-export function LocaleSwitcher({ className = "", variant = "auto" }: Props) {
+function FlagBR({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 16"
+      width="22"
+      height="15"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect width="24" height="16" rx="2" fill="#009B3A" />
+      <path d="M12 2.2 21.2 8 12 13.8 2.8 8Z" fill="#FEDF00" />
+      <circle cx="12" cy="8" r="3.35" fill="#002776" />
+      <path
+        d="M9.1 7.35c.85.55 1.85.9 2.9.9 1.05 0 2.05-.35 2.9-.9"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="0.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function FlagUS({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 16"
+      width="22"
+      height="15"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect width="24" height="16" rx="2" fill="#B22234" />
+      <path
+        d="M0 2.3h24M0 4.6h24M0 6.9h24M0 9.2h24M0 11.5h24M0 13.8h24"
+        stroke="#fff"
+        strokeWidth="1.15"
+      />
+      <rect width="10.2" height="8.5" fill="#3C3B6E" />
+    </svg>
+  );
+}
+
+/** Seletor de idioma: só a bandeira do país ativo. Usar apenas na landing (/). */
+export function LocaleSwitcher({ className = "" }: Props) {
   const { locale, isEn, setLocale } = useI18n();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-
   const groupLabel = isEn ? "Language" : "Idioma";
-  const currentCode = locale === "en" ? "EN" : "PT";
 
   useEffect(() => {
     if (!open) return;
@@ -64,116 +98,57 @@ export function LocaleSwitcher({ className = "", variant = "auto" }: Props) {
     triggerRef.current?.focus();
   };
 
-  const inlineVisibility =
-    variant === "inline"
-      ? "inline-flex"
-      : variant === "compact"
-        ? "hidden"
-        : "hidden md:inline-flex";
-  const compactVisibility =
-    variant === "compact"
-      ? "relative"
-      : variant === "inline"
-        ? "hidden"
-        : "relative md:hidden";
-
   return (
     <div className={`relative inline-flex items-center ${className}`}>
-      {/* Desktop: controle textual discreto "PT / EN" */}
-      <div
-        role="group"
-        aria-label={groupLabel}
-        className={`${inlineVisibility} items-center gap-1 text-[13px] tracking-[0.04em] text-[#4a3a2b]`}
+      <button
+        ref={triggerRef}
+        type="button"
+        aria-label={`${groupLabel}: ${locale === "en" ? "English" : "Português"}`}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full transition-colors hover:bg-[var(--v3-soft,#faeaef)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-baga,#6b2d45)]"
       >
-        <button
-          type="button"
-          onClick={() => setLocale("pt")}
-          aria-pressed={locale === "pt"}
-          className={`min-h-[32px] rounded px-1.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e4f2c] ${
-            locale === "pt"
-              ? "font-semibold text-[#1a1208] underline decoration-[#9e4f2c] decoration-[1.5px] underline-offset-4"
-              : "font-normal text-[#6a5a4a] hover:text-[#1a1208]"
-          }`}
-        >
-          PT
-        </button>
-        <span aria-hidden className="text-[#c9b9a6]">
-          /
-        </span>
-        <button
-          type="button"
-          onClick={() => setLocale("en")}
-          aria-pressed={locale === "en"}
-          className={`min-h-[32px] rounded px-1.5 py-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e4f2c] ${
-            locale === "en"
-              ? "font-semibold text-[#1a1208] underline decoration-[#9e4f2c] decoration-[1.5px] underline-offset-4"
-              : "font-normal text-[#6a5a4a] hover:text-[#1a1208]"
-          }`}
-        >
-          EN
-        </button>
-      </div>
+        {locale === "en" ? <FlagUS /> : <FlagBR />}
+      </button>
 
-      {/* Mobile: botão >= 44x44px com menu acessível */}
-      <div className={compactVisibility}>
-        <button
-          ref={triggerRef}
-          type="button"
-          aria-label={`${groupLabel}: ${currentCode}`}
-          aria-haspopup="menu"
-          aria-expanded={open}
-          onClick={() => setOpen((prev) => !prev)}
-          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-[#ded3c3] bg-[#fffdf9] px-2.5 text-[13px] font-medium text-[#1a1208] transition-colors hover:border-[#b8603a] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e4f2c]"
+      {open ? (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={groupLabel}
+          className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[180px] rounded-2xl border border-[color-mix(in_srgb,var(--v3-baga,#6b2d45)_14%,transparent)] bg-[var(--v3-paper,#f7f4f6)] p-1.5 shadow-lg"
         >
-          {currentCode}
-        </button>
-
-        {open ? (
-          <div
-            ref={menuRef}
-            role="menu"
-            aria-label={groupLabel}
-            className="absolute right-0 top-[calc(100%+6px)] z-50 min-w-[160px] rounded-lg border border-[#e4d9c9] bg-[#fffdf9] p-1.5 shadow-lg"
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={locale === "pt"}
+            onClick={() => choose("pt")}
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-baga,#6b2d45)] ${
+              locale === "pt"
+                ? "bg-[var(--v3-soft,#faeaef)] font-semibold text-[var(--v3-ink,#24181c)]"
+                : "text-[var(--v3-velvet,#4a3d41)] hover:bg-[var(--v3-soft,#faeaef)]"
+            }`}
           >
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={locale === "pt"}
-              onClick={() => choose("pt")}
-              className={`flex min-h-[44px] w-full items-center justify-between rounded-md px-3 text-left text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e4f2c] ${
-                locale === "pt"
-                  ? "bg-[#f4ece0] font-semibold text-[#1a1208]"
-                  : "text-[#4a3a2b] hover:bg-[#faf5ec]"
-              }`}
-            >
-              <span>Português</span>
-              {locale === "pt" ? (
-                <span aria-hidden className="text-[#9e4f2c]">
-                  ✓
-                </span>
-              ) : null}
-            </button>
-            <button
-              type="button"
-              role="menuitemradio"
-              aria-checked={locale === "en"}
-              onClick={() => choose("en")}
-              className={`flex min-h-[44px] w-full items-center justify-between rounded-md px-3 text-left text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9e4f2c] ${
-                locale === "en"
-                  ? "bg-[#f4ece0] font-semibold text-[#1a1208]"
-                  : "text-[#4a3a2b] hover:bg-[#faf5ec]"
-              }`}
-            >
-              <span>English</span>
-              {locale === "en" ? (
-                <span aria-hidden className="text-[#9e4f2c]">
-                  ✓
-                </span>
-              ) : null}
-            </button>
-          </div>
-        ) : null}
-      </div>
+            <FlagBR />
+            <span>Português</span>
+          </button>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={locale === "en"}
+            onClick={() => choose("en")}
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--v3-baga,#6b2d45)] ${
+              locale === "en"
+                ? "bg-[var(--v3-soft,#faeaef)] font-semibold text-[var(--v3-ink,#24181c)]"
+                : "text-[var(--v3-velvet,#4a3d41)] hover:bg-[var(--v3-soft,#faeaef)]"
+            }`}
+          >
+            <FlagUS />
+            <span>English</span>
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

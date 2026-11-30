@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { auth, signOut } from "@/lib/auth";
-import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import { getServerMarket } from "@/lib/i18n/server";
 
 type Props = {
@@ -40,7 +39,6 @@ export async function StudioHeader({
 
       <div className="studio-header__right">
         {rightSlot}
-        <LocaleSwitcher />
         {session?.user && (
           <>
             <div className="studio-header__avatar" aria-hidden>

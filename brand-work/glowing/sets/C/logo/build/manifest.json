@@ -1,0 +1,574 @@
+{
+  "schema": "brand-identity/logo-build@1",
+  "set": "C",
+  "type": "symbol+wordmark",
+  "font": {
+    "path": "C:\\Users\\boyyp\\.cache\\brand-identity\\fonts\\instances\\Newsreader-2d473d8890df3d51.ttf",
+    "role": "display",
+    "location": {
+      "wght": 500,
+      "opsz": 72
+    },
+    "license": "OFL-1.1",
+    "family": "Newsreader"
+  },
+  "masters": {
+    "symbol": "master-symbol.svg",
+    "symbol-small": "master-symbol-small.svg",
+    "wordmark": "master-wordmark.svg",
+    "lockup-horizontal": "master-lockup-horizontal.svg",
+    "lockup-stacked": "master-lockup-stacked.svg",
+    "primary": "master-primary.svg"
+  },
+  "versions": {
+    "full-color": {
+      "svg": "full-color.svg",
+      "png": "full-color.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox"
+          ],
+          "hex": "#2a2433",
+          "area": 16589.0
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 4728.45
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#1c1a23",
+          "area": 17566.12
+        }
+      ]
+    },
+    "full-color-dark": {
+      "svg": "full-color-dark.svg",
+      "png": "full-color-dark.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "dark",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 21317.45
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#f3f3f5",
+          "area": 17566.12
+        }
+      ]
+    },
+    "one-color-dark": {
+      "svg": "one-color-dark.svg",
+      "png": "one-color-dark.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar",
+            "wordmark"
+          ],
+          "hex": "#1c1a23",
+          "area": 38883.57
+        }
+      ]
+    },
+    "one-color-light": {
+      "svg": "one-color-light.svg",
+      "png": "one-color-light.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "dark",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar",
+            "wordmark"
+          ],
+          "hex": "#f3f3f5",
+          "area": 37467.64
+        }
+      ]
+    },
+    "on-light-background": {
+      "svg": "on-light-background.svg",
+      "png": "on-light-background.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "light",
+      "ground": "#ffffff",
+      "ground_role": "background",
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox"
+          ],
+          "hex": "#2a2433",
+          "area": 16589.0
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 4728.45
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#1c1a23",
+          "area": 17566.12
+        }
+      ]
+    },
+    "on-dark-background": {
+      "svg": "on-dark-background.svg",
+      "png": "on-dark-background.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "dark",
+      "ground": "#1a1820",
+      "ground_role": "background",
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 19901.52
+        },
+        {
+          "role": "text",
+          "ids": [
+            "wordmark"
+          ],
+          "hex": "#f3f3f5",
+          "area": 17566.12
+        }
+      ]
+    },
+    "on-light-primary": {
+      "svg": "on-light-primary.svg",
+      "png": "on-light-primary.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "light",
+      "ground": "#2a2433",
+      "ground_role": "primary",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar",
+            "wordmark"
+          ],
+          "hex": "#ffffff",
+          "area": 38883.57
+        }
+      ]
+    },
+    "on-light-accent": {
+      "svg": "on-light-accent.svg",
+      "png": "on-light-accent.png",
+      "size": [
+        1024,
+        369
+      ],
+      "mode": "light",
+      "ground": "#c9d0db",
+      "ground_role": "accent",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar",
+            "wordmark"
+          ],
+          "hex": "#100e15",
+          "area": 38883.57
+        }
+      ]
+    },
+    "symbol-only": {
+      "svg": "symbol-only.svg",
+      "png": "symbol-only.png",
+      "size": [
+        1024,
+        834
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox"
+          ],
+          "hex": "#2a2433",
+          "area": 2870.84
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 818.28
+        }
+      ]
+    },
+    "favicon-16": {
+      "svg": "favicon-16.svg",
+      "png": "favicon-16.png",
+      "size": [
+        16,
+        16
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox"
+          ],
+          "hex": "#2a2433",
+          "area": 3206.84
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 994.28
+        }
+      ]
+    },
+    "favicon-32": {
+      "svg": "favicon-32.svg",
+      "png": "favicon-32.png",
+      "size": [
+        32,
+        32
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox"
+          ],
+          "hex": "#2a2433",
+          "area": 3206.84
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 994.28
+        }
+      ]
+    },
+    "favicon-48": {
+      "svg": "favicon-48.svg",
+      "png": "favicon-48.png",
+      "size": [
+        48,
+        48
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": false,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox"
+          ],
+          "hex": "#2a2433",
+          "area": 3206.84
+        },
+        {
+          "role": "accent",
+          "ids": [
+            "glow-bar"
+          ],
+          "hex": "#c9d0db",
+          "area": 994.28
+        }
+      ]
+    },
+    "small-16-one-color-dark": {
+      "svg": "small-16-one-color-dark.svg",
+      "png": "small-16-one-color-dark.png",
+      "size": [
+        16,
+        16
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#1c1a23",
+          "area": 4201.11
+        }
+      ]
+    },
+    "small-16-one-color-light": {
+      "svg": "small-16-one-color-light.svg",
+      "png": "small-16-one-color-light.png",
+      "size": [
+        16,
+        16
+      ],
+      "mode": "dark",
+      "ground": "#1a1820",
+      "ground_role": "background",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#f3f3f5",
+          "area": 3973.21
+        }
+      ]
+    },
+    "small-32-one-color-dark": {
+      "svg": "small-32-one-color-dark.svg",
+      "png": "small-32-one-color-dark.png",
+      "size": [
+        32,
+        32
+      ],
+      "mode": "light",
+      "ground": null,
+      "ground_role": null,
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#1c1a23",
+          "area": 4201.11
+        }
+      ]
+    },
+    "small-32-one-color-light": {
+      "svg": "small-32-one-color-light.svg",
+      "png": "small-32-one-color-light.png",
+      "size": [
+        32,
+        32
+      ],
+      "mode": "dark",
+      "ground": "#1a1820",
+      "ground_role": "background",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#f3f3f5",
+          "area": 3973.21
+        }
+      ]
+    },
+    "app-icon-512": {
+      "svg": "app-icon-512.svg",
+      "png": "app-icon-512.png",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "light",
+      "ground": "#2a2433",
+      "ground_role": "primary",
+      "one_color": true,
+      "device": null,
+      "parts": [
+        {
+          "role": "primary",
+          "ids": [
+            "softbox",
+            "glow-bar"
+          ],
+          "hex": "#ffffff",
+          "area": 3689.11
+        }
+      ]
+    }
+  },
+  "small": {},
+  "sources": {
+    "symbol": {
+      "sha256": "34d6570c74d7db5ed5acadab36d201662a27655466ac4f67393cfbca35c8441d"
+    },
+    "symbol_small": {
+      "sha256": "29396f5c0523729d2f159d5a10bb9998471e07a4166186ef5e2a3ade27947394"
+    }
+  },
+  "optics": {
+    "cap_height": 1430.0,
+    "x_height": 1024.0,
+    "upm": 2000,
+    "overshoot_top": 0.0154,
+    "overshoot_bottom": 0.0154,
+    "x_overshoot_top": 0.0215,
+    "stem": 18.601,
+    "crossbar": 4.755,
+    "crossbar_stem_ratio": 0.256
+  },
+  "glyphs": {
+    "wordmark": "wordmark-glyphs.json"
+  },
+  "primary": "lockup-horizontal",
+  "anchors": {
+    "symbol": 26,
+    "symbol-small": 26
+  },
+  "clear_space": {
+    "unit": "cap-height",
+    "multiple": 1.0,
+    "units": 100.0
+  },
+  "grounds": [
+    {
+      "mode": "light",
+      "ground": "background",
+      "on": "full colour"
+    },
+    {
+      "mode": "dark",
+      "ground": "background",
+      "on": "full colour"
+    },
+    {
+      "mode": "light",
+      "ground": "primary",
+      "on": "onPrimary"
+    },
+    {
+      "mode": "light",
+      "ground": "accent",
+      "on": "onAccent"
+    }
+  ],
+  "favicon_source": "symbol-small.svg",
+  "app_icon": {
+    "tile": "primary",
+    "mark": "onPrimary",
+    "content": 0.58,
+    "optical_lift": 0.015,
+    "source": "default"
+  }
+}

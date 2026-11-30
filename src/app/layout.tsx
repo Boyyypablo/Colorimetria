@@ -27,17 +27,28 @@ const script = Merienda({
 
 export async function generateMetadata(): Promise<Metadata> {
   const market = await getServerMarket();
+  const icons = {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/brand/glowing/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon.png", type: "image/png" },
+    ],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  };
+
   if (market.locale === "en") {
     return {
       title: "Glowing — Personal Color & Image Consultation",
       description:
         "Personal color and image consultation: discover your palette, practical wardrobe and makeup direction, and 3 days of 1-on-1 chat with your specialist.",
+      icons,
     };
   }
   return {
     title: "Glowing — Colorimetria & Estética",
     description:
       "Consultoria em colorimetria e imagem: descubra sua cartela, recomendações práticas e 3 dias de chat individual com a sua consultora.",
+    icons,
   };
 }
 

@@ -8,16 +8,20 @@ import {
   Camera,
   Check,
   ChevronDown,
+  ShieldCheck,
   Sparkles,
   Sun,
   Upload,
   X,
 } from "lucide-react";
 import {
+  ANALYSIS_SENDING_STAGES_EN,
+  ANALYSIS_SENDING_STAGES_PT,
   INTENTION_SUGGESTION_CHIPS,
+  INTENTION_SUGGESTION_CHIPS_EN,
   applyIntentionChip,
-  classifyCameraLuminance,
-  type LightingStatus,
+  classifyCameraFrame,
+  type CameraFrameStatus,
 } from "@/lib/analysis/analyze-form-helpers";
 import {
   ANALYSIS_GOAL_OPTIONS,
@@ -29,7 +33,7 @@ import { detectFaceInBrowser } from "@/lib/vision/face/browser";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { coverFocusPosition } from "@/lib/vision/face/frame";
 
-const CONTEXTS: Array<{
+const CONTEXTS_PT: Array<{
   id: "casual" | "trabalho" | "noite";
   label: string;
   sub: string;
@@ -38,6 +42,30 @@ const CONTEXTS: Array<{
   { id: "trabalho", label: "Trabalho", sub: "Reuniões, escritório, apresentações" },
   { id: "noite", label: "Noite", sub: "Eventos, jantares, celebrações" },
 ];
+
+const CONTEXTS_EN: Array<{
+  id: "casual" | "trabalho" | "noite";
+  label: string;
+  sub: string;
+}> = [
+  { id: "casual", label: "Casual", sub: "Everyday wear, shopping, outings" },
+  { id: "trabalho", label: "Work", sub: "Meetings, office, presentations" },
+  { id: "noite", label: "Evening", sub: "Events, dinners, celebrations" },
+];
+
+const QUICK_PREP_PILLS_PT = [
+  "Frente para janela",
+  "Sem filtro",
+  "Sem make pesada",
+  "Rosto centralizado",
+] as const;
+
+const QUICK_PREP_PILLS_EN = [
+  "Face a window",
+  "No filter",
+  "No heavy makeup",
+  "Centered face",
+] as const;
 
 const INTENTION_MIN = 8;
 const INTENTION_MAX = 600;
@@ -54,6 +82,7 @@ export function AnalyzeForm() {
   const fileRef = useRef<HTMLInputElement>(null);
   const dropzoneRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const consentRef = useRef<HTMLInputElement>(null);
   const frameGen = useRef(0);
   const photoUrlRef = useRef<string | null>(null);
 
@@ -65,16 +94,19 @@ export function AnalyzeForm() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [cameraOpening, setCameraOpening] = useState(false);
-  const [lighting, setLighting] = useState<LightingStatus | null>(null);
+  const [lighting, setLighting] = useState<CameraFrameStatus | null>(null);
+  const [warmLightAutoFlagged, setWarmLightAutoFlagged] = useState(false);
 
   const [intention, setIntention] = useState("");
   const [goals, setGoals] = useState<AnalysisGoalId[]>([...DEFAULT_ANALYSIS_GOALS]);
   const [context, setContext] = useState<"casual" | "trabalho" | "noite" | "">("");
   const [lgpd, setLgpd] = useState(false);
+  const [triedStep1Continue, setTriedStep1Continue] = useState(false);
   const [makeupOnPhoto, setMakeupOnPhoto] = useState(false);
   const [dyedHair, setDyedHair] = useState(false);
   const [artificialLight, setArtificialLight] = useState(false);
   const [formState, setFormState] = useState<FormState>("idle");
+  const [sendingStage, setSendingStage] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [paymentsOn, setPaymentsOn] = useState(false);
   const [paidOrderId, setPaidOrderId] = useState<string | null>(null);
@@ -126,7 +158,7 @@ export function AnalyzeForm() {
     };
   }, []);
 
-  // Vincula stream de câmera ao <video> e mede luminosidade média em tempo real.
+  // Vincula stream de câmera ao <video> e mede luminosidade + dominante amarelada em tempo real.
   useEffect(() => {
     if (!cameraStream) return;
     const video = videoRef.current;
@@ -146,13 +178,20 @@ export function AnalyzeForm() {
       ctx.drawImage(currentVideo, 0, 0, 64, 48);
       // Amostra a região central onde o rosto fica dentro do guia oval.
       const { data } = ctx.getImageData(16, 8, 32, 32);
-      let sum = 0;
+      let sumR = 0;
+      let sumG = 0;
+      let sumB = 0;
       const pixels = data.length / 4;
       for (let i = 0; i < data.length; i += 4) {
-        sum += 0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]!;
+        sumR += data[i]!;
+        sumG += data[i + 1]!;
+        sumB += data[i + 2]!;
       }
-      const avg = pixels > 0 ? sum / pixels : 128;
-      setLighting(classifyCameraLuminance(avg));
+      const avg =
+        pixels > 0
+          ? { r: sumR / pixels, g: sumG / pixels, b: sumB / pixels }
+          : { r: 128, g: 128, b: 128 };
+      setLighting(classifyCameraFrame(avg, isEn ? "en" : "pt"));
     };
 
     const timer = window.setInterval(sampleLight, 450);
@@ -166,16 +205,36 @@ export function AnalyzeForm() {
         video.srcObject = null;
       }
     };
-  }, [cameraStream]);
+  }, [cameraStream, isEn]);
+
+  // Avança os marcos visuais enquanto a análise está sendo preparada no servidor.
+  useEffect(() => {
+    if (formState !== "sending") return;
+    const t1 = window.setTimeout(() => setSendingStage(1), 950);
+    const t2 = window.setTimeout(() => setSendingStage(2), 2100);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [formState]);
 
   const trimmedIntention = intention.trim();
-  const canContinueStep1 =
-    Boolean(photoFile) && faceStatus !== "locating" && lgpd;
+  const hasPhotoReady = Boolean(photoFile) && faceStatus !== "locating";
+  const canContinueStep1 = hasPhotoReady && lgpd;
   const canSubmit =
     canContinueStep1 &&
     trimmedIntention.length >= INTENTION_MIN &&
     goals.length > 0 &&
     Boolean(context);
+
+  const contexts = isEn ? CONTEXTS_EN : CONTEXTS_PT;
+  const suggestionChips = isEn
+    ? INTENTION_SUGGESTION_CHIPS_EN
+    : INTENTION_SUGGESTION_CHIPS;
+  const quickPrepPills = isEn ? QUICK_PREP_PILLS_EN : QUICK_PREP_PILLS_PT;
+  const sendingStages = isEn
+    ? ANALYSIS_SENDING_STAGES_EN
+    : ANALYSIS_SENDING_STAGES_PT;
 
   async function processSelectedFile(file: File) {
     if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
@@ -260,6 +319,7 @@ export function AnalyzeForm() {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
 
+    const capturedWarmCast = Boolean(lighting?.isWarmCast);
     const canvas = document.createElement("canvas");
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
@@ -274,6 +334,13 @@ export function AnalyzeForm() {
     closeCamera();
     if (!blob) return;
 
+    if (capturedWarmCast) {
+      setArtificialLight(true);
+      setWarmLightAutoFlagged(true);
+    } else {
+      setWarmLightAutoFlagged(false);
+    }
+
     const file = new File([blob], "selfie-camera.jpg", {
       type: "image/jpeg",
     });
@@ -281,7 +348,16 @@ export function AnalyzeForm() {
   }
 
   function goToStep(nextStep: Step) {
-    if (nextStep === 2 && !canContinueStep1) return;
+    if (nextStep === 2) {
+      if (!hasPhotoReady) return;
+      if (!lgpd) {
+        setTriedStep1Continue(true);
+        consentRef.current?.focus();
+        consentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
+    }
+    setTriedStep1Continue(false);
     closeCamera();
     setStep(nextStep);
     if (typeof window !== "undefined") {
@@ -301,6 +377,7 @@ export function AnalyzeForm() {
 
   async function handleSubmit() {
     if (!canSubmit || !photoFile || !context) return;
+    setSendingStage(0);
     setFormState("sending");
     setErrorMessage(null);
 
@@ -340,12 +417,37 @@ export function AnalyzeForm() {
 
   if (formState === "sending") {
     return (
-      <div className="af-fullscreen">
+      <div className="af-fullscreen" role="status" aria-live="polite">
         <div className="af-spinner" aria-hidden />
-        <p className="af-fullscreen__title">{isEn ? "Sending your reading…" : "Enviando sua análise…"}</p>
-        <p className="af-fullscreen__text">
-          {isEn ? "Your photo and details are being safely prepared." : "Sua foto e informações estão sendo processadas com segurança."}
+        <p className="af-fullscreen__title">
+          {isEn ? "Preparing your color reading…" : "Preparando sua leitura de cor…"}
         </p>
+        <p className="af-fullscreen__text">
+          {isEn
+            ? "Your photo stays private and is checked before any charge."
+            : "Sua foto fica privada e passa pela conferência antes de qualquer cobrança."}
+        </p>
+        <ol className="af-sending-stages">
+          {sendingStages.map((stage, idx) => {
+            const state =
+              idx < sendingStage
+                ? "done"
+                : idx === sendingStage
+                  ? "active"
+                  : "pending";
+            return (
+              <li
+                key={stage}
+                className={`af-sending-stages__item af-sending-stages__item--${state}`}
+              >
+                <span className="af-sending-stages__dot" aria-hidden>
+                  {state === "done" ? <Check size={12} /> : idx + 1}
+                </span>
+                <span>{stage}</span>
+              </li>
+            );
+          })}
+        </ol>
       </div>
     );
   }
@@ -435,12 +537,24 @@ export function AnalyzeForm() {
             title={isEn ? "Your photo" : "Sua foto"}
             subtitle={isEn ? "Natural light from the front makes all the difference" : "Luz natural de frente faz toda a diferença"}
           >
+            <ul
+              className="af-prep-pills"
+              aria-label={isEn ? "Quick photo checklist" : "Checklist rápido da foto"}
+            >
+              {quickPrepPills.map((pill) => (
+                <li key={pill} className="af-prep-pills__item">
+                  <Check size={12} aria-hidden />
+                  <span>{pill}</span>
+                </li>
+              ))}
+            </ul>
+
             <details className="af-photo-guide af-photo-guide--collapsible">
               <summary className="af-photo-guide__summary">
                 <span>
-                  <strong className="af-photo-guide__label">{isEn ? "Before you upload" : "Antes de enviar"}</strong>
+                  <strong className="af-photo-guide__label">{isEn ? "Why lighting matters" : "Por que a luz importa"}</strong>
                   <span className="af-photo-guide__summary-hint">
-                    {isEn ? "4 quick notes for a faithful reading" : "4 cuidados rápidos para uma leitura mais fiel"}
+                    {isEn ? "4 quick notes so yellow bulbs don’t skew your undertone" : "4 cuidados para a luz amarela não enganar o seu subtom"}
                   </span>
                 </span>
                 <ChevronDown size={16} className="af-photo-guide__chev" aria-hidden />
@@ -455,7 +569,7 @@ export function AnalyzeForm() {
               </ul>
             </details>
 
-            <div className="af-capture-modes" role="group" aria-label="Modo de envio da foto">
+            <div className="af-capture-modes" role="group" aria-label={isEn ? "Photo upload mode" : "Modo de envio da foto"}>
               <button
                 type="button"
                 className={`af-capture-modes__btn${!cameraStream ? " af-capture-modes__btn--on" : ""}`}
@@ -482,10 +596,16 @@ export function AnalyzeForm() {
                 <Camera size={15} aria-hidden />
                 <span>
                   {cameraOpening
-                    ? "Abrindo câmera…"
+                    ? isEn
+                      ? "Opening camera…"
+                      : "Abrindo câmera…"
                     : cameraStream
-                      ? "Fechar câmera"
-                      : "Tirar foto com câmera"}
+                      ? isEn
+                        ? "Close camera"
+                        : "Fechar câmera"
+                      : isEn
+                        ? "Take photo with camera"
+                        : "Tirar foto com câmera"}
                 </span>
               </button>
             </div>
@@ -497,7 +617,7 @@ export function AnalyzeForm() {
             ) : null}
 
             {cameraStream ? (
-              <div className="af-camera" aria-label="Câmera ao vivo com guia de rosto">
+              <div className="af-camera" aria-label={isEn ? "Live camera with face guide" : "Câmera ao vivo com guia de rosto"}>
                 <div className="af-camera__viewport">
                   <video
                     ref={videoRef}
@@ -507,19 +627,31 @@ export function AnalyzeForm() {
                     className="af-camera__video"
                   />
                   <div className="af-camera__overlay" aria-hidden>
-                    <div className="af-camera__oval" />
+                    <div
+                      className={`af-camera__oval${
+                        lighting?.level === "ok"
+                          ? " af-camera__oval--ok"
+                          : lighting
+                            ? " af-camera__oval--warn"
+                            : ""
+                      }`}
+                    />
                   </div>
                   <div
                     className={`af-camera__light af-camera__light--${lighting?.level ?? "ok"}`}
                     role="status"
                   >
                     <Sun size={14} aria-hidden />
-                    <span>{lighting?.label || "Medindo iluminação…"}</span>
+                    <span>
+                      {lighting?.label ||
+                        (isEn ? "Checking lighting…" : "Medindo iluminação…")}
+                    </span>
                   </div>
                 </div>
                 <p className="af-camera__guide-text">
-                  Centralize o rosto dentro da moldura oval olhando de frente para uma
-                  janela.
+                  {isEn
+                    ? "Center your face inside the oval facing a window with indirect daylight."
+                    : "Centralize o rosto dentro da moldura oval olhando de frente para uma janela."}
                 </p>
                 <div className="af-camera__actions">
                   <button
@@ -528,7 +660,7 @@ export function AnalyzeForm() {
                     onClick={() => void captureCameraPhoto()}
                   >
                     <Camera size={15} aria-hidden />
-                    Capturar foto
+                    {isEn ? "Capture photo" : "Capturar foto"}
                   </button>
                   <button
                     type="button"
@@ -536,7 +668,7 @@ export function AnalyzeForm() {
                     onClick={closeCamera}
                   >
                     <X size={15} aria-hidden />
-                    Cancelar
+                    {isEn ? "Cancel" : "Cancelar"}
                   </button>
                 </div>
               </div>
@@ -559,7 +691,7 @@ export function AnalyzeForm() {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={photoUrl}
-                      alt="Prévia da foto enviada"
+                      alt={isEn ? "Preview of uploaded photo" : "Prévia da foto enviada"}
                       className="af-dropzone__preview"
                       style={{ objectPosition }}
                     />
@@ -583,77 +715,135 @@ export function AnalyzeForm() {
               accept="image/*"
               className="af-dropzone__input"
               onChange={handleFile}
-              aria-label="Foto do rosto"
+              aria-label={isEn ? "Face photo" : "Foto do rosto"}
             />
 
             {faceStatus === "locating" ? (
               <p className="af-auto-check af-auto-check--pending" role="status">
-                Conferindo a luz e o enquadramento da foto…
+                {isEn
+                  ? "Checking framing and face alignment…"
+                  : "Conferindo a luz e o enquadramento da foto…"}
               </p>
             ) : null}
             {faceStatus === "found" ? (
               <p className="af-auto-check af-auto-check--ok" role="status">
-                Foto ok para seguir — localizamos o rosto. A luz e a nitidez
-                serão conferidas antes de liberar sua cartela.
+                {isEn
+                  ? "Photo looks ready — face centered. We’ll verify light and sharpness before any charge."
+                  : "Foto ok para seguir — localizamos o rosto. A luz e a nitidez serão conferidas antes de liberar sua cartela."}
               </p>
             ) : null}
             {faceStatus === "miss" ? (
               <p className="af-auto-check af-auto-check--warn" role="status">
-                Atenção: não localizamos bem o rosto. Prefira uma selfie frontal
-                com boa luz — a leitura pode ficar provisória.
+                {isEn
+                  ? "Heads up: we couldn’t clearly locate your face. A front-facing selfie in daylight gives a much cleaner reading."
+                  : "Atenção: não localizamos bem o rosto. Prefira uma selfie frontal com boa luz — a leitura pode ficar provisória."}
               </p>
             ) : null}
 
             <div className="af-bias">
-              <p className="af-bias__label">
-                Contexto opcional (ajuda a interpretação)
-              </p>
-              <label className="af-bias__item">
-                <input
-                  type="checkbox"
-                  className="af-native-checkbox"
-                  checked={makeupOnPhoto}
-                  onChange={(e) => setMakeupOnPhoto(e.target.checked)}
-                />
-                <span>{isEn ? "I am wearing makeup in this photo" : "Estou maquiada nesta foto"}</span>
-              </label>
-              <label className="af-bias__item">
-                <input
-                  type="checkbox"
-                  className="af-native-checkbox"
-                  checked={dyedHair}
-                  onChange={(e) => setDyedHair(e.target.checked)}
-                />
-                <span>{isEn ? "My hair is dyed (not my natural root color)" : "O cabelo está tingido (não é a cor da raiz)"}</span>
-              </label>
-              <label className="af-bias__item">
-                <input
-                  type="checkbox"
-                  className="af-native-checkbox"
-                  checked={artificialLight}
-                  onChange={(e) => setArtificialLight(e.target.checked)}
-                />
-                <span>{isEn ? "The lighting is artificial (indoor lamp, not a window)" : "A luz é artificial (lâmpada, não janela)"}</span>
-              </label>
+              <div className="af-bias__head">
+                <p className="af-bias__label">
+                  {isEn
+                    ? "Quick photo context (optional)"
+                    : "Anamnese rápida da foto (opcional)"}
+                </p>
+                <p className="af-bias__hint">
+                  {isEn
+                    ? "Telling us about makeup, dyed hair, or indoor bulbs helps prevent false seasons and briefs your specialist."
+                    : "Sinalizar maquiagem, cabelo tingido ou lâmpada interna evita leituras distorcidas e orienta sua consultora."}
+                </p>
+              </div>
+              {warmLightAutoFlagged ? (
+                <p className="af-bias__auto-note" role="status">
+                  {isEn
+                    ? "We noticed warm indoor light during capture and pre-checked artificial lighting below (you can adjust it)."
+                    : "Detectamos luz interna amarelada na captura e pré-marcamos luz artificial abaixo (você pode ajustar)."}
+                </p>
+              ) : null}
+              <div className="af-bias__grid">
+                <label className={`af-bias__card${makeupOnPhoto ? " af-bias__card--on" : ""}`}>
+                  <input
+                    type="checkbox"
+                    className="af-native-checkbox"
+                    checked={makeupOnPhoto}
+                    onChange={(e) => setMakeupOnPhoto(e.target.checked)}
+                  />
+                  <span>
+                    <strong>{isEn ? "Wearing makeup" : "Estou maquiada"}</strong>
+                    <small>
+                      {isEn
+                        ? "Foundation, blush, or lipstick in this photo"
+                        : "Base, blush ou batom nesta foto"}
+                    </small>
+                  </span>
+                </label>
+                <label className={`af-bias__card${dyedHair ? " af-bias__card--on" : ""}`}>
+                  <input
+                    type="checkbox"
+                    className="af-native-checkbox"
+                    checked={dyedHair}
+                    onChange={(e) => setDyedHair(e.target.checked)}
+                  />
+                  <span>
+                    <strong>{isEn ? "Dyed hair" : "Cabelo tingido"}</strong>
+                    <small>
+                      {isEn
+                        ? "Color differs from my natural root"
+                        : "Tom diferente da cor natural da raiz"}
+                    </small>
+                  </span>
+                </label>
+                <label className={`af-bias__card${artificialLight ? " af-bias__card--on" : ""}`}>
+                  <input
+                    type="checkbox"
+                    className="af-native-checkbox"
+                    checked={artificialLight}
+                    onChange={(e) => {
+                      setArtificialLight(e.target.checked);
+                      if (!e.target.checked) setWarmLightAutoFlagged(false);
+                    }}
+                  />
+                  <span>
+                    <strong>{isEn ? "Indoor / artificial light" : "Luz artificial"}</strong>
+                    <small>
+                      {isEn
+                        ? "Lamp or overhead light instead of window light"
+                        : "Lâmpada ou teto em vez de luz de janela"}
+                    </small>
+                  </span>
+                </label>
+              </div>
             </div>
 
             <div
-              className={`af-consent af-consent--inline${!lgpd ? " af-consent--invalid" : ""}`}
-              aria-invalid={!lgpd}
+              className={`af-consent af-consent--inline${triedStep1Continue && !lgpd ? " af-consent--invalid" : ""}${lgpd ? " af-consent--checked" : ""}`}
+              aria-invalid={triedStep1Continue && !lgpd}
             >
+              <div className="af-consent__badges" aria-hidden>
+                <span>
+                  <ShieldCheck size={13} />
+                  {isEn ? "Private photo" : "Foto privada"}
+                </span>
+                <span>{isEn ? "Never published" : "Nunca publicada"}</span>
+                <span>{isEn ? "Delete anytime" : "Exclua quando quiser"}</span>
+              </div>
               <label className="af-consent__row">
                 <input
+                  ref={consentRef}
                   type="checkbox"
                   className="af-native-checkbox"
                   checked={lgpd}
                   required
                   aria-required="true"
                   aria-describedby="af-lgpd-alert"
-                  onChange={(e) => setLgpd(e.target.checked)}
+                  onChange={(e) => {
+                    setLgpd(e.target.checked);
+                    if (e.target.checked) setTriedStep1Continue(false);
+                  }}
                 />
                 <div>
                   <p className="af-consent__title">
-                    {isEn ? "I consent to the private use of my photo for my personal color analysis." : "Consinto com o uso da minha foto para análise de colorimetria pessoal (LGPD)."}{" "}
+                    {isEn ? "I consent to the private use of my photo for my personal color analysis." : "Consinto com o uso privado da minha foto para análise de colorimetria pessoal (LGPD)."}{" "}
                     <span className="af-consent__required" aria-hidden>
                       *
                     </span>
@@ -663,14 +853,21 @@ export function AnalyzeForm() {
                   </p>
                 </div>
               </label>
-              {!lgpd ? (
+              {triedStep1Continue && !lgpd ? (
                 <p id="af-lgpd-alert" className="af-consent__alert" role="alert">
-                  Preenchimento obrigatório — marque o consentimento LGPD para
-                  continuar.
+                  {isEn
+                    ? "Please check the privacy consent box above to continue."
+                    : "Marque o consentimento de privacidade acima para avançar."}
                 </p>
               ) : (
                 <p id="af-lgpd-alert" className="sr-only">
-                  Consentimento LGPD aceito.
+                  {lgpd
+                    ? isEn
+                      ? "Privacy consent accepted."
+                      : "Consentimento LGPD aceito."
+                    : isEn
+                      ? "Privacy consent required before continuing."
+                      : "Consentimento LGPD necessário para avançar."}
                 </p>
               )}
             </div>
@@ -680,7 +877,7 @@ export function AnalyzeForm() {
             <button
               type="button"
               className="af-submit__btn"
-              disabled={!canContinueStep1}
+              disabled={!hasPhotoReady}
               onClick={() => goToStep(2)}
             >
               <span>{isEn ? "Continue to goals" : "Continuar para objetivos"}</span>
@@ -688,7 +885,13 @@ export function AnalyzeForm() {
             </button>
             {!canContinueStep1 && (
               <p className="af-submit__hint">
-                {isEn ? "Upload or capture your photo and check the consent box to continue." : "Envie ou capture sua foto e marque o consentimento LGPD para avançar."}
+                {!photoFile
+                  ? isEn
+                    ? "Upload or capture your photo to continue."
+                    : "Envie ou capture sua foto para avançar."
+                  : isEn
+                    ? "Check the private photo consent above to continue."
+                    : "Confirme o consentimento privado acima para avançar."}
               </p>
             )}
           </div>
@@ -708,7 +911,9 @@ export function AnalyzeForm() {
                 <div>
                   <p className="af-photo-summary__title">{isEn ? "Photo ready from step 01" : "Foto pronta no passo 01"}</p>
                   <p className="af-photo-summary__sub">
-                    Consentimento LGPD confirmado · você pode voltar se quiser trocar.
+                    {isEn
+                      ? "Private consent confirmed · go back anytime to swap your photo."
+                      : "Consentimento LGPD confirmado · você pode voltar se quiser trocar."}
                   </p>
                 </div>
               </div>
@@ -728,13 +933,13 @@ export function AnalyzeForm() {
             title={isEn ? "What would you like to work on?" : "O que você quer trabalhar?"}
             subtitle={isEn ? "Pick a quick suggestion or write in your own words" : "Escolha uma sugestão rápida ou escreva em suas palavras"}
           >
-            <div className="af-suggestions" aria-label="Sugestões rápidas de intenção">
+            <div className="af-suggestions" aria-label={isEn ? "Quick intention suggestions" : "Sugestões rápidas de intenção"}>
               <p className="af-suggestions__label">
                 <Sparkles size={13} aria-hidden />
-                Toque para preencher ou complementar:
+                {isEn ? "Tap to fill or combine:" : "Toque para preencher ou complementar:"}
               </p>
               <div className="af-chips">
-                {INTENTION_SUGGESTION_CHIPS.map((chip) => {
+                {suggestionChips.map((chip) => {
                   const included = trimmedIntention
                     .toLowerCase()
                     .includes(chip.toLowerCase());
@@ -761,7 +966,11 @@ export function AnalyzeForm() {
               }
               minLength={INTENTION_MIN}
               maxLength={INTENTION_MAX}
-              placeholder="Ex: Quero entender por que certas cores me deixam apagada e como usar mais cor no meu dia a dia sem parecer exagerada..."
+              placeholder={
+                isEn
+                  ? "E.g. I want to understand why some shades wash me out and how to wear more color day to day…"
+                  : "Ex: Quero entender por que certas cores me deixam apagada e como usar mais cor no meu dia a dia sem parecer exagerada..."
+              }
             />
             <p className="af-textarea__counter">
               {intention.length} / {INTENTION_MAX}
@@ -798,7 +1007,7 @@ export function AnalyzeForm() {
             subtitle={isEn ? "What context to prioritize" : "Para qual ocasião analisar"}
           >
             <div className="af-context-grid">
-              {CONTEXTS.map((ctx) => {
+              {contexts.map((ctx) => {
                 const active = context === ctx.id;
                 return (
                   <button
@@ -826,7 +1035,7 @@ export function AnalyzeForm() {
                 onClick={() => goToStep(1)}
               >
                 <ArrowLeft size={15} aria-hidden />
-                <span>Voltar</span>
+                <span>{isEn ? "Back" : "Voltar"}</span>
               </button>
               <button
                 type="button"
@@ -834,13 +1043,14 @@ export function AnalyzeForm() {
                 disabled={!canSubmit}
                 onClick={handleSubmit}
               >
-                Validar foto e gerar leitura
+                {isEn ? "Check photo & generate reading" : "Validar foto e gerar leitura"}
               </button>
             </div>
             {!canSubmit && (
               <p className="af-submit__hint">
-                Informe sua intenção (ou toque em uma sugestão), escolha ao menos
-                uma área e o contexto principal.
+                {isEn
+                  ? "Share your intention (or tap a suggestion), pick at least one focus area, and choose an occasion."
+                  : "Informe sua intenção (ou toque em uma sugestão), escolha ao menos uma área e o contexto principal."}
               </p>
             )}
           </div>

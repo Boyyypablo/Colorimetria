@@ -3,18 +3,21 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GlowingLogo } from "@/components/GlowingLogo";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import { SignatureButton } from "@/components/v3/SignatureButton";
+import { JourneyRail } from "@/components/landing/JourneyRail";
 import {
-  useExperienceChoreography,
   useSplitFocusChoreography,
 } from "@/components/landing/useLandingV3Motion";
+import { useNavCapsule } from "@/components/landing/useNavCapsule";
+import { useRevealOnScroll } from "@/components/landing/useRevealOnScroll";
 import {
   LANDING_IMAGES,
   LANDING_IMAGE_QUALITY,
+  LANDING_SEASON_SWATCHES,
   LANDING_V3_IMAGES,
 } from "@/lib/landing-images";
 import type { MarketPricingSummary } from "@/lib/payments/config";
@@ -47,6 +50,7 @@ export function LandingHome({
   const [tickerAnimated, setTickerAnimated] = useState(false);
 
   const menuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const navCapsuleRef = useRef<HTMLDivElement | null>(null);
 
   // Refs da Coreografia 1 (#servicos · Capítulo 01)
   const splitTriggerRef = useRef<HTMLDivElement | null>(null);
@@ -57,13 +61,6 @@ export function LandingHome({
   const splitCaptionRef = useRef<HTMLSpanElement | null>(null);
   const splitTitleRef = useRef<HTMLHeadingElement | null>(null);
 
-  // Refs da Coreografia 2 (#como-funciona)
-  const expTriggerRef = useRef<HTMLDivElement | null>(null);
-  const expThreadRef = useRef<HTMLDivElement | null>(null);
-  const expPhotoRef = useRef<HTMLDivElement | null>(null);
-  const expStepRefs = useRef<Array<HTMLLIElement | null>>([]);
-  const expBadgeRefs = useRef<Array<HTMLSpanElement | null>>([]);
-
   useSplitFocusChoreography({
     triggerRef: splitTriggerRef,
     hairlineRef: splitHairlineRef,
@@ -72,14 +69,6 @@ export function LandingHome({
     numberRef: splitNumberRef,
     captionRef: splitCaptionRef,
     titleRef: splitTitleRef,
-  });
-
-  useExperienceChoreography({
-    triggerRef: expTriggerRef,
-    threadRef: expThreadRef,
-    photoLayerRef: expPhotoRef,
-    stepRefs: expStepRefs,
-    badgeRefs: expBadgeRefs,
   });
 
   // Ativa animação CSS da faixa editorial apenas quando há preferência normal de movimento
@@ -144,21 +133,36 @@ export function LandingHome({
       ? "Start my color analysis"
       : "Começar minha avaliação";
 
-  const navItems = isEn
-    ? [
-        { href: "#servicos", label: "Services" },
-        { href: "#como-funciona", label: "How it works" },
-        { href: "#precos", label: "Pricing" },
-        { href: "#sobre", label: "About" },
-        { href: "#duvidas", label: "FAQ" },
-      ]
-    : [
-        { href: "#servicos", label: "Serviços" },
-        { href: "#como-funciona", label: "Como funciona" },
-        { href: "#precos", label: "Preços" },
-        { href: "#sobre", label: "Sobre" },
-        { href: "#duvidas", label: "Dúvidas" },
-      ];
+  const navItems = useMemo(
+    () =>
+      isEn
+        ? [
+            { href: "#servicos", label: "Services" },
+            { href: "#como-funciona", label: "How it works" },
+            { href: "#precos", label: "Pricing" },
+            { href: "#sobre", label: "About" },
+            { href: "/duvidas", label: "FAQ" },
+          ]
+        : [
+            { href: "#servicos", label: "Serviços" },
+            { href: "#como-funciona", label: "Como funciona" },
+            { href: "#precos", label: "Preços" },
+            { href: "#sobre", label: "Sobre" },
+            { href: "/duvidas", label: "Dúvidas" },
+          ],
+    [isEn],
+  );
+
+  const sectionNavItems = useMemo(
+    () => navItems.filter((item) => item.href.startsWith("#")),
+    [navItems],
+  );
+
+  const { activeHref, setLinkRef, selectHref } = useNavCapsule(
+    sectionNavItems,
+    navCapsuleRef,
+  );
+  useRevealOnScroll();
 
   const tickerTerms = isEn
     ? [
@@ -223,30 +227,30 @@ export function LandingHome({
   const deliverables = isEn
     ? [
         {
-          title: "A guide to your season",
-          desc: "Your palette among the 12 seasons, with shades and characteristics that explain the selection.",
+          title: "A clear dossier of your season",
+          desc: "Your palette among the 12 seasons, with temperature, depth, chroma, and contrast explained in plain language.",
         },
         {
-          title: "Makeup and wardrobe ideas",
-          desc: "Makeup suggestions, clothing colors, and combinations for your wardrobe.",
+          title: "Tools for shopping & getting dressed",
+          desc: "Side-by-side Wear × Avoid mirror, 9:16 pocket palette to save on your phone, and “Does it match?” to check garments and lipsticks in-store.",
         },
         {
-          title: "One-on-one chat with a consultant",
-          desc: "Three days of one-on-one chat to discuss questions and examples from your everyday life.",
+          title: "1-on-1 chat with a real consultant",
+          desc: "Three days (72h) of private chat to validate lighting, dyed hair, makeup, or pieces you already own.",
         },
       ]
     : [
         {
-          title: "Dossiê da sua estação",
-          desc: "Sua cartela entre as 12 estações, com os tons e características que ajudam a entender a seleção.",
+          title: "Dossiê claro da sua estação",
+          desc: "Sua cartela entre as 12 estações, com temperatura, profundidade, croma e contraste explicados sem jargão técnico.",
         },
         {
-          title: "Ideias de maquiagem e guarda-roupa",
-          desc: "Sugestões de maquiagem, cores de roupa e combinações para o guarda-roupa.",
+          title: "Ferramentas para compras e rotina",
+          desc: "Espelho Usar × Evitar, cartela de bolso 9:16 para salvar no celular e verificador “Combina comigo?” para testar roupas e batons na loja.",
         },
         {
-          title: "Chat individual com uma consultora",
-          desc: "Três dias de conversa individual para trazer dúvidas e exemplos da sua rotina.",
+          title: "Chat individual com consultora real",
+          desc: "Três dias (72h) de conversa privada para tirar dúvidas sobre luz, cabelo tingido, maquiagem e peças que você já tem.",
         },
       ];
 
@@ -262,87 +266,65 @@ export function LandingHome({
         "3 dias (72 horas) de chat individual desde a confirmação do pagamento.",
       ];
 
-  const faqRenewalAnswerPt = hasValidRenewalPrice
-    ? `O histórico fica disponível para leitura. Se quiser continuar, libere mais 3 dias (72 horas) por ${rawRenewalPrice}, em um pagamento avulso. O prazo começa quando o pagamento é confirmado.`
-    : "O histórico fica disponível para leitura. Você confere o valor da renovação no chat para liberar mais 3 dias (72 horas), com o prazo começando assim que o pagamento for confirmado.";
-
-  const faqRenewalAnswerEn = hasValidRenewalPrice
-    ? `You can still read your conversation. If you’d like to continue, add 3 days (72 hours) for ${rawRenewalPrice} with a one-time payment. The new window starts when payment is confirmed.`
-    : "You can still read your conversation. You can check the renewal price in your chat to add 3 days (72 hours), starting when payment is confirmed.";
-
-  const faqs = isEn
+  const clientStories = isEn
     ? [
         {
-          id: "photo",
-          q: "How should I take my photo? Can I replace it?",
-          a: "Send a front-facing photo in natural light, with your face visible and no filters. If the lighting or framing makes it difficult to read, you can send another photo at no cost before paying.",
+          quote:
+            "The analysis showed me my Soft Autumn palette, and it all made sense — I finally looked like myself.",
+          name: "Juliana M.",
+          place: "São Paulo",
+          season: "Soft Autumn",
         },
         {
-          id: "team",
-          q: "Who provides the analysis and supports me?",
-          a: "Glowing provides your personal color analysis and palette. In the chat, a color consultant from our team helps you understand your palette and try combinations in everyday life.",
+          quote:
+            "I used to buy makeup that washed me out. With my True Winter cartela, the shades I choose actually brighten my face.",
+          name: "Camila R.",
+          place: "Curitiba",
+          season: "True Winter",
         },
         {
-          id: "palette",
-          q: "What comes with my palette?",
-          a: "Your palette among the 12 seasons, an explanation of its characteristics, and ideas for using your colors in clothing and makeup. Find it in My palettes.",
+          quote:
+            "The chat helped me try the palette on clothes I already own. It felt personal, not like a generic color chart.",
+          name: "Fernanda L.",
+          place: "Belo Horizonte",
+          season: "Light Spring",
         },
         {
-          id: "window-start",
-          q: "When do my 3 days of chat start?",
-          a: "Your 72 hours begin when payment for your analysis is confirmed and run continuously from that moment.",
-        },
-        {
-          id: "window-end",
-          q: "What happens when the chat ends?",
-          a: faqRenewalAnswerEn,
-        },
-        {
-          id: "payment",
-          q: "How does payment work in Brazil and abroad?",
-          a: "In Brazil, you’re charged in Brazilian reais. Outside Brazil, the amount is converted to US dollars. You’ll see the total and available payment methods before you pay.",
-        },
-        {
-          id: "privacy",
-          q: "How does Glowing handle my photo and personal data?",
-          a: "Your photo stays in Glowing’s private area, accessible to your account and authorized team members. When you upload it, you’ll see the consent request for using your photo in the analysis under Brazil’s General Data Protection Law (LGPD).",
+          quote:
+            "I was skeptical about an online reading. Seeing Deep Autumn written out — and how to wear it — changed how I shop.",
+          name: "Patricia S.",
+          place: "Rio de Janeiro",
+          season: "Deep Autumn",
         },
       ]
     : [
         {
-          id: "photo",
-          q: "Como devo tirar a foto? Posso trocar depois?",
-          a: "Envie uma foto de frente, em luz natural, com o rosto visível e sem filtro. Se a luz ou o enquadramento dificultar a leitura, você pode enviar outra foto sem custo antes de pagar.",
+          quote:
+            "A análise revelou minha cartela de Outono Suave e tudo fez sentido — eu finalmente parecia eu mesma.",
+          name: "Juliana M.",
+          place: "São Paulo",
+          season: "Outono Suave",
         },
         {
-          id: "team",
-          q: "Quem faz a avaliação e me acompanha?",
-          a: "O Glowing oferece a avaliação de colorimetria e a cartela. No chat, uma consultora especialista da equipe ajuda você a entender a cartela e experimentar combinações no dia a dia.",
+          quote:
+            "Eu comprava maquiagem que me apagava. Com a cartela de Inverno Puro, as cores que escolho realmente iluminam o rosto.",
+          name: "Camila R.",
+          place: "Curitiba",
+          season: "Inverno Puro",
         },
         {
-          id: "palette",
-          q: "O que vem na minha cartela?",
-          a: "Sua cartela entre as 12 estações, uma explicação sobre suas características e ideias de como usar as cores em roupas e maquiagem. Encontre o material em Minhas cartelas.",
+          quote:
+            "O chat me ajudou a aplicar a cartela nas peças que eu já tenho. Pareceu conversa de verdade, não uma tabela genérica.",
+          name: "Fernanda L.",
+          place: "Belo Horizonte",
+          season: "Primavera Clara",
         },
         {
-          id: "window-start",
-          q: "Quando começam os 3 dias de chat?",
-          a: "As 72 horas começam assim que o pagamento da avaliação é confirmado e correm continuamente a partir desse momento.",
-        },
-        {
-          id: "window-end",
-          q: "O que acontece quando o chat encerra?",
-          a: faqRenewalAnswerPt,
-        },
-        {
-          id: "payment",
-          q: "Como funciona o pagamento no Brasil e no exterior?",
-          a: "No Brasil, a cobrança é em reais. No exterior, o valor é convertido em dólares americanos. Você confere o total e os meios de pagamento disponíveis antes de pagar.",
-        },
-        {
-          id: "privacy",
-          q: "Como o Glowing trata minha foto e meus dados?",
-          a: "Sua foto fica na área privada do Glowing, com acesso restrito à sua conta e à equipe autorizada. No envio, você vê o pedido de consentimento para o uso da foto na avaliação, conforme a LGPD.",
+          quote:
+            "Eu desconfiava de uma leitura online. Ver Outono Profundo explicado — e como vestir — mudou a forma como eu compro.",
+          name: "Patricia S.",
+          place: "Rio de Janeiro",
+          season: "Outono Profundo",
         },
       ];
 
@@ -368,15 +350,37 @@ export function LandingHome({
             aria-label={isEn ? "Primary navigation" : "Navegação principal"}
           >
             <Link href="/" className="v3-nav__brand" aria-label="Glowing">
-              <GlowingLogo size="sm" bg="light" />
+              <GlowingLogo size="sm" bg="light" showTagline={false} />
             </Link>
 
-            <div className="v3-nav__desktop">
-              {navItems.map((item) => (
-                <a key={item.href} href={item.href} className="v3-nav__link">
-                  {item.label}
-                </a>
-              ))}
+            <div className="v3-nav__desktop" ref={navCapsuleRef}>
+              {navItems.map((item, index) => {
+                const isSection = item.href.startsWith("#");
+                const sectionIndex = sectionNavItems.findIndex(
+                  (section) => section.href === item.href,
+                );
+                const isActive = isSection && activeHref === item.href;
+                if (isSection) {
+                  return (
+                    <a
+                      key={item.href}
+                      ref={(node) => setLinkRef(sectionIndex, node)}
+                      href={item.href}
+                      className="v3-nav__link"
+                      data-active={isActive ? "true" : undefined}
+                      aria-current={isActive ? "true" : undefined}
+                      onClick={() => selectHref(item.href)}
+                    >
+                      {item.label}
+                    </a>
+                  );
+                }
+                return (
+                  <Link key={item.href} href={item.href} className="v3-nav__link">
+                    {item.label}
+                  </Link>
+                );
+              })}
               <LocaleSwitcher variant="inline" />
               {loggedIn ? (
                 <Link href="/dashboard" className="v3-nav__link">
@@ -432,16 +436,27 @@ export function LandingHome({
               role="region"
               aria-label={isEn ? "Mobile menu" : "Menu mobile"}
             >
-              {navItems.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  className="v3-nav__drawer-link"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {item.label}
-                </a>
-              ))}
+              {navItems.map((item) =>
+                item.href.startsWith("#") ? (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="v3-nav__drawer-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {item.label}
+                  </a>
+                ) : (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="v3-nav__drawer-link"
+                    onClick={() => setMenuOpen(false)}
+                  >
+                    {item.label}
+                  </Link>
+                ),
+              )}
               <div className="v3-nav__drawer-actions">
                 {loggedIn ? (
                   <>
@@ -512,6 +527,14 @@ export function LandingHome({
               {isEn ? "View services" : "Ver serviços"}
             </a>
           </div>
+          <ul
+            className="v3-hero__trust"
+            aria-label={isEn ? "How Glowing works" : "Diferenciais Glowing"}
+          >
+            <li>{isEn ? "One-time · No subscription" : "Pagamento único · Sem assinatura"}</li>
+            <li>{isEn ? "Photo checked before payment" : "Foto conferida antes de pagar"}</li>
+            <li>{isEn ? "Real consultant in chat" : "Consultora real no chat"}</li>
+          </ul>
         </div>
 
         <div className="v3-hero__media">
@@ -525,7 +548,7 @@ export function LandingHome({
             fill
             priority
             quality={LANDING_IMAGE_QUALITY}
-            className="object-cover object-top"
+            className="object-cover object-center"
             sizes="(max-width: 899px) 100vw, 50vw"
           />
           <div className="v3-hero__card">
@@ -539,25 +562,15 @@ export function LandingHome({
         </div>
       </section>
 
-      {/* 4.2 Manifesto editorial em fundo ameixa-veludo com luz atmosférica e textura sutil */}
+      {/* 4.2 Manifesto — fundo taupe + painel neumórfico (#BAB0BF → #5C525D) */}
       <section
         className="v3-manifesto-band"
         data-surface="dark"
+        data-v3-reveal=""
         aria-labelledby="v3-manifesto-heading"
       >
-        <div className="v3-manifesto-band__bg" aria-hidden="true">
-          <Image
-            src={LANDING_V3_IMAGES.motionGlow1}
-            alt=""
-            fill
-            unoptimized
-            loading="eager"
-            className="object-cover object-center"
-            sizes="100vw"
-          />
-        </div>
         <div className="v3-inner v3-manifesto-band__inner">
-          <div className="v3-manifesto">
+          <div className="v3-manifesto v3-manifesto--panel">
             <div className="v3-manifesto__head">
               <p className="v3-manifesto__eyebrow">
                 {isEn ? "Editorial philosophy" : "Essência Glowing"}
@@ -737,7 +750,7 @@ export function LandingHome({
             </article>
 
             {/* Capítulo 02 — Maquiagem (retrato de beleza colorido + detalhe de tons de batom, blush e sombra) */}
-            <article className="v3-chapter v3-chapter--two">
+            <article className="v3-chapter v3-chapter--two" data-v3-reveal="">
               <div className="v3-chapter__primary">
                 <div className="v3-chapter__figure v3-chapter__figure--caption-right">
                   <span className="v3-chapter__caption">
@@ -748,13 +761,13 @@ export function LandingHome({
                       src={LANDING_V3_IMAGES.makeupEditorial}
                       alt={
                         isEn
-                          ? "Color beauty portrait highlighting rosewood lipstick, dusty-rose blush, and plum satin eyeshadow"
-                          : "Retrato de beleza em cores destacando batom rosa-malva, blush rosado e sombra acetinada ameixa"
+                          ? "Close-up beauty portrait with warm blush, muted lipstick, and a copper silk scarf"
+                          : "Retrato em close com blush quente, batom suave e lenço de seda cobre"
                       }
                       fill
                       unoptimized
                       loading="eager"
-                      className="v3-chapter__img object-top"
+                      className="v3-chapter__img object-center"
                       sizes="(max-width: 767px) 100vw, (max-width: 1199px) 50vw, 54vw"
                     />
                   </div>
@@ -792,7 +805,7 @@ export function LandingHome({
             </article>
 
             {/* Capítulo 03 — Moda e Plano personalizado (Estático) */}
-            <article className="v3-chapter v3-chapter--three">
+            <article className="v3-chapter v3-chapter--three" data-v3-reveal="">
               <div className="v3-chapter__primary">
                 <div className="v3-chapter__figure">
                   <span className="v3-chapter__caption">
@@ -800,16 +813,16 @@ export function LandingHome({
                   </span>
                   <div className="v3-chapter__frame">
                     <Image
-                      src={LANDING_V3_IMAGES.splitFocus2}
+                      src={LANDING_V3_IMAGES.modaEditorial}
                       alt={
                         isEn
-                          ? "Editorial portrait highlighting draped fabric"
-                          : "Retrato editorial com tecido drapeado em destaque"
+                          ? "Editorial portrait in a soft knit — wardrobe and personal color"
+                          : "Retrato editorial em tricô suave — guarda-roupa e colorimetria"
                       }
                       fill
                       unoptimized
                       loading="eager"
-                      className="v3-chapter__img"
+                      className="v3-chapter__img object-[center_20%]"
                       sizes="(max-width: 767px) 100vw, (max-width: 1199px) 50vw, 48vw"
                     />
                   </div>
@@ -845,17 +858,12 @@ export function LandingHome({
         </div>
       </section>
 
-      {/* 4.4 Experiência · #como-funciona (Coreografia Anime.js 2) */}
+      {/* 4.4 Experiência · #como-funciona */}
       <section
         id="como-funciona"
         className="v3-section v3-section--soft v3-experience"
         aria-labelledby="v3-experience-heading"
       >
-        <div
-          ref={expTriggerRef}
-          className="v3-experience__trigger"
-          aria-hidden="true"
-        />
         <div className="v3-inner">
           <header className="v3-experience__head">
             <div className="v3-experience__head-main">
@@ -875,69 +883,16 @@ export function LandingHome({
             </p>
           </header>
 
-          <div className="v3-experience__stage">
-            <Image
-              src={LANDING_V3_IMAGES.journeyNaturalLight}
-              alt={
-                isEn
-                  ? "Woman in natural window light comparing silk color swatches beside a color palette and phone"
-                  : "Mulher em luz natural próxima à janela comparando tecidos da cartela de cores com o celular ao lado"
-              }
-              fill
-              unoptimized
-              loading="eager"
-              className="object-cover object-center"
-              sizes="(max-width: 767px) 100vw, 90vw"
-            />
-            <div
-              ref={expPhotoRef}
-              className="v3-experience__motion-layer"
-              aria-hidden="true"
-            >
-              <Image
-                src={LANDING_V3_IMAGES.journeyNaturalLight}
-                alt=""
-                fill
-                unoptimized
-                loading="eager"
-                className="object-cover object-center"
-                sizes="(max-width: 767px) 100vw, 90vw"
-              />
-            </div>
-          </div>
-
-          <div className="v3-journey">
-            <div
-              ref={expThreadRef}
-              className="v3-journey__thread"
-              aria-hidden="true"
-            />
-            <ol className="v3-journey__list">
-              {journeySteps.map((step, index) => (
-                <li
-                  key={step.n}
-                  ref={(el) => {
-                    expStepRefs.current[index] = el;
-                  }}
-                  className="v3-journey__step"
-                >
-                  <span
-                    ref={(el) => {
-                      expBadgeRefs.current[index] = el;
-                    }}
-                    className="v3-journey__badge"
-                    aria-hidden="true"
-                  >
-                    {step.n}
-                  </span>
-                  <div className="v3-journey__content">
-                    <h3>{step.title}</h3>
-                    <p>{step.desc}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+          <JourneyRail
+            steps={journeySteps}
+            imageSrc={LANDING_V3_IMAGES.journeyNaturalLight}
+            imageAlt={
+              isEn
+                ? "Woman at a bright table with color fabric swatches and a phone in soft natural light"
+                : "Mulher à mesa com tecidos da cartela de cores e celular, em luz natural suave"
+            }
+            isEn={isEn}
+          />
 
           <div className="v3-deliverables">
             <h3 className="v3-h3">
@@ -959,6 +914,7 @@ export function LandingHome({
       <section
         id="sobre"
         className="v3-section"
+        data-v3-reveal=""
         aria-labelledby="v3-about-heading"
       >
         <div className="v3-inner">
@@ -971,20 +927,41 @@ export function LandingHome({
               </h2>
               <p className="v3-editorial-body mt-5 max-w-[44ch]">
                 {isEn
-                  ? "Bring a piece you own, a makeup question, or an occasion you’re getting ready for. Your consultant helps you explore your palette in everyday situations."
-                  : "Traga uma peça, uma dúvida de maquiagem ou uma ocasião que está chegando. Sua consultora ajuda você a explorar a cartela em situações da sua rotina."}
+                  ? "Automatic color filters often flip your season from one selfie to the next. Here, lighting is verified before you pay — and a real specialist stays in your chat for 3 days to validate nuances like olive or neutral undertones, dyed hair, and pieces you already own."
+                  : "Filtros automáticos costumam mudar sua estação a cada foto. Aqui, conferimos a luz antes de cobrar — e uma consultora real acompanha você por 3 dias no chat para validar nuances como subtom neutro ou oliva, cabelo tingido e peças que você já tem no armário."}
               </p>
+              <ul className="v3-about__points">
+                <li>
+                  {isEn
+                    ? "Free photo retake if lighting skews your undertone"
+                    : "Troca de foto grátis se a luz distorcer seu subtom"}
+                </li>
+                <li>
+                  {isEn
+                    ? "Respects all skin tones, neutral & olive nuances"
+                    : "Leitura cuidadosa para todos os tons de pele, inclusive neutros e oliva"}
+                </li>
+                <li>
+                  {isEn
+                    ? "Practical guidance for real stores and your existing wardrobe"
+                    : "Apoio prático para compras reais e para o guarda-roupa que você já usa"}
+                </li>
+              </ul>
               <p className="v3-about__signoff">Glowing</p>
             </div>
 
             <div className="v3-about__media">
               <Image
-                src={LANDING_IMAGES.about}
-                alt=""
+                src={LANDING_V3_IMAGES.consultoraChat}
+                alt={
+                  isEn
+                    ? "Woman examining a silk fabric swatch in soft natural light"
+                    : "Mulher examinando um tecido de seda em luz natural suave"
+                }
                 fill
+                unoptimized
                 loading="eager"
-                quality={LANDING_IMAGE_QUALITY}
-                className="object-cover"
+                className="object-cover object-center"
                 sizes="(max-width: 959px) 100vw, 40vw"
               />
             </div>
@@ -992,21 +969,41 @@ export function LandingHome({
         </div>
       </section>
 
-      {/* 4.5 Investimento · #precos (cartão pérola único sobre fundo suave + faixa névoa) */}
+      {/* 4.5 Investimento · #precos */}
       <section
         id="precos"
-        className="v3-section v3-section--soft"
+        className="v3-section v3-pricing"
+        data-v3-reveal=""
         aria-labelledby="v3-pricing-heading"
       >
-        <div className="v3-inner">
-          <header className="mb-10 max-w-[580px]">
-            <h2 id="v3-pricing-heading" className="v3-h2">
-              {isEn ? "Your investment" : "Seu investimento"}
+        <div className="v3-pricing__atmosphere" aria-hidden="true" />
+        <div className="v3-inner v3-pricing__inner">
+          <header className="v3-pricing__head">
+            <p className="v3-eyebrow">
+              {isEn ? "Investment" : "Investimento"}
+            </p>
+            <h2 id="v3-pricing-heading" className="v3-h2 v3-pricing__title">
+              {isEn ? (
+                <>
+                  Your colors, with clarity
+                  <em> — and guidance</em>
+                </>
+              ) : (
+                <>
+                  Suas cores, com clareza
+                  <em> — e acompanhamento</em>
+                </>
+              )}
             </h2>
+            <p className="v3-pricing__lead">
+              {isEn
+                ? "One complete analysis, your personal palette, and days of one-on-one chat — so everyday choices feel simpler."
+                : "Uma avaliação completa, sua cartela pessoal e dias de chat individual — para as escolhas do dia a dia ficarem mais simples."}
+            </p>
           </header>
 
           {!paymentsConfig.enabled ? (
-            <p className="mb-6 rounded-xl border border-[var(--v3-lavender)] bg-[var(--v3-paper)] px-4 py-3 text-sm text-[var(--v3-ink)]">
+            <p className="v3-pricing__beta" role="status">
               {isEn
                 ? "Beta access, with no charge. In this phase, the analysis and the chat open without payment."
                 : "Acesso beta sem cobrança. Nesta fase, a avaliação e o chat abrem sem pagamento."}
@@ -1015,20 +1012,47 @@ export function LandingHome({
 
           <article className="v3-offer">
             <div className="v3-offer__grid">
-              <h3 className="v3-h3 v3-offer__title">
-                {isEn
-                  ? "Complete personal color analysis"
-                  : "Avaliação completa de colorimetria"}
-              </h3>
+              <div className="v3-offer__intro">
+                <span className="v3-offer__badge">
+                  {isEn ? "Complete analysis" : "Avaliação completa"}
+                </span>
+                <h3 className="v3-offer__title">
+                  {isEn
+                    ? "Personal color analysis + consultant chat"
+                    : "Colorimetria pessoal + chat com consultora"}
+                </h3>
+                <ul className="v3-offer__list">
+                  {offerBenefits.map((benefit) => (
+                    <li key={benefit}>{benefit}</li>
+                  ))}
+                </ul>
+              </div>
 
-              <div className="v3-offer__price">
+              <div className="v3-offer__buy">
                 {hasValidAnalysisPrice ? (
                   <>
+                    <p className="v3-offer__price-label">
+                      {isEn ? "One-time" : "Pagamento único"}
+                    </p>
                     <p className="v3-offer__amount">{rawAnalysisPrice}</p>
                     <p className="v3-offer__price-meta">
                       {isEn
-                        ? `One-time payment · ${currency}`
-                        : `Pagamento único · ${currency}`}
+                        ? `Includes palette + chat · ${currency}`
+                        : `Inclui cartela + chat · ${currency}`}
+                    </p>
+                    <div className="v3-offer__cta">
+                      <SignatureButton href={primaryHref}>
+                        {offerCtaLabel}
+                      </SignatureButton>
+                    </div>
+                    <p className="v3-offer__note">
+                      {currency === "BRL"
+                        ? isEn
+                          ? "Billed in Brazilian reais. You’ll see the total and payment methods before you pay."
+                          : "Cobrança em reais. Você confere o total e os meios de pagamento antes de pagar."
+                        : isEn
+                          ? "Billed in US dollars. You’ll see the converted total before you pay."
+                          : "Cobrança em dólares. Você confere o total convertido antes de pagar."}
                     </p>
                   </>
                 ) : (
@@ -1048,106 +1072,76 @@ export function LandingHome({
                   </div>
                 )}
               </div>
-
-              <ul className="v3-offer__list">
-                {offerBenefits.map((benefit) => (
-                  <li key={benefit}>{benefit}</li>
-                ))}
-              </ul>
-
-              <div className="v3-offer__cta">
-                {hasValidAnalysisPrice ? (
-                  <SignatureButton href={primaryHref}>
-                    {offerCtaLabel}
-                  </SignatureButton>
-                ) : null}
-                <p className="v3-offer__note">
-                  {currency === "BRL"
-                    ? isEn
-                      ? "Billed in Brazilian reais. You’ll see the total and available payment methods before you pay."
-                      : "Cobrança em reais. Você confere o total e os meios de pagamento disponíveis antes de pagar."
-                    : isEn
-                      ? "Billed in US dollars. The amount follows the available exchange rate, and you’ll see the total before you pay."
-                      : "Cobrança em dólares americanos. A conversão acompanha a cotação disponível, e você confere o total antes de pagar."}
-                </p>
-              </div>
             </div>
 
             <div className="v3-offer__renewal">
+              <p className="v3-offer__renewal-label">
+                {isEn ? "After the chat ends" : "Depois do chat"}
+              </p>
               <p>
                 <strong>
                   {isEn
                     ? hasValidRenewalPrice
-                      ? `3 more days of chat · ${rawRenewalPrice}. `
+                      ? `3 more days · ${rawRenewalPrice}. `
                       : "3 more days of chat. "
                     : hasValidRenewalPrice
-                      ? `Mais 3 dias de chat · ${rawRenewalPrice}. `
+                      ? `Mais 3 dias · ${rawRenewalPrice}. `
                       : "Mais 3 dias de chat. "}
                 </strong>
                 {isEn
-                  ? "When your chat closes, you can add another 72 hours with a one-time payment. Your conversation stays available to read."
-                  : "Quando a conversa encerrar, você pode abrir mais 72 horas com um pagamento avulso. Seu histórico continua disponível para leitura."}
+                  ? "Add another 72 hours with a one-time payment. Your conversation stays available to read."
+                  : "Abra mais 72 horas com um pagamento avulso. Seu histórico continua disponível para leitura."}
               </p>
             </div>
           </article>
+
+          <ul className="v3-pricing__trust">
+            <li>
+              {isEn ? "No subscription" : "Sem assinatura"}
+            </li>
+            <li>
+              {isEn ? "Pay when the photo is ready" : "Pague com a foto pronta"}
+            </li>
+            <li>
+              {isEn ? "Free retake if lighting fails" : "Nova foto grátis se a luz falhar"}
+            </li>
+          </ul>
         </div>
       </section>
 
-      {/* 4.5 Depoimento editorial — papel, coluna estreita, sem retrato e sem estrelas */}
+      {/* 4.5 Depoimentos — grade editorial */}
       <section
-        className="v3-section"
-        aria-label={isEn ? "Client story" : "Depoimento"}
+        className="v3-section v3-stories-section"
+        aria-labelledby="v3-stories-heading"
       >
         <div className="v3-inner">
-          <figure className="v3-story">
+          <header className="v3-stories__head" data-v3-reveal="">
             <p className="v3-eyebrow">
-              {isEn ? "Client story" : "Depoimento"}
+              {isEn ? "Client stories" : "Depoimentos"}
             </p>
-            <blockquote>
+            <h2 id="v3-stories-heading" className="v3-h2">
               {isEn
-                ? "“The analysis showed me my Soft Autumn palette, and it all made sense — I finally looked like myself.”"
-                : "“A análise revelou minha cartela de Outono Suave e tudo fez sentido — eu finalmente parecia eu mesma.”"}
-            </blockquote>
-            <figcaption>Juliana M. · São Paulo</figcaption>
-          </figure>
-        </div>
-      </section>
+                ? "What clients say after finding their palette"
+                : "O que clientes contam depois da cartela"}
+            </h2>
+          </header>
 
-      {/* 4.6 FAQ · #duvidas — 7 chaves estáveis nativas em details/summary */}
-      <section
-        id="duvidas"
-        className="v3-section border-t border-[var(--v3-mist)]"
-        aria-labelledby="faq-heading"
-      >
-        <div className="v3-inner">
-          <div className="v3-faq">
-            <header className="v3-faq__head">
-              <h2 id="faq-heading" className="v3-h2">
-                {isEn
-                  ? "Questions before you begin"
-                  : "Dúvidas antes de começar"}
-              </h2>
-              <p className="v3-editorial-body mt-4">
-                {isEn
-                  ? "From your photo to the chat, here’s what to expect at each step."
-                  : "Da foto ao chat, veja o que acontece em cada etapa."}
-              </p>
-            </header>
-
-            <div className="v3-faq__list">
-              {faqs.map((item) => (
-                <details key={item.id}>
-                  <summary>
-                    <span>{item.q}</span>
-                    <span className="v3-faq__icon" aria-hidden="true">
-                      <span data-faq-plus>+</span>
-                      <span data-faq-minus>−</span>
-                    </span>
-                  </summary>
-                  <p className="v3-faq__answer">{item.a}</p>
-                </details>
-              ))}
-            </div>
+          <div className="v3-stories">
+            {clientStories.map((story) => (
+              <figure
+                key={`${story.name}-${story.season}`}
+                className="v3-story"
+                data-v3-reveal=""
+              >
+                <p className="v3-story__season">{story.season}</p>
+                <blockquote>“{story.quote}”</blockquote>
+                <figcaption>
+                  {story.name}
+                  <span aria-hidden="true"> · </span>
+                  {story.place}
+                </figcaption>
+              </figure>
+            ))}
           </div>
         </div>
       </section>
@@ -1155,6 +1149,7 @@ export function LandingHome({
       {/* Faixa final de 3 fotos com véu escuro localizado sob legendas */}
       <section
         className="v3-strip"
+        data-v3-reveal=""
         aria-label={isEn ? "Editorial gallery" : "Galeria editorial"}
       >
         {strips.map(({ img, label }) => (
@@ -1173,57 +1168,103 @@ export function LandingHome({
         ))}
       </section>
 
-      {/* Fechamento em fundo ameixa-carvão com botão assinatura */}
-      <section id="comecar" className="v3-cta" data-surface="dark">
-        <p className="v3-cta__eyebrow">
-          {isEn ? "Ready to begin?" : "Pronta para começar?"}
-        </p>
-        <h2 className="v3-cta__title">
-          {isEn ? (
-            <>
-              Let’s find it <em>together.</em>
-            </>
-          ) : (
-            <>
-              Vamos descobrir juntas <em>a sua paleta.</em>
-            </>
-          )}
-        </h2>
-        <p className="v3-cta__lead">
-          {isEn
-            ? "One photo to begin. The full analysis, your palette, and 3 days of one-on-one chat with your consultant."
-            : "Uma foto para começar. A avaliação completa, a cartela e 3 dias de chat individual com a sua consultora."}
-        </p>
-        <div className="v3-cta__actions">
-          <SignatureButton href={primaryHref}>
-            {heroPrimaryLabel}
-          </SignatureButton>
-          {!loggedIn ? (
-            <Link
-              href="/login"
-              className="v3-pill-secondary v3-pill-secondary--dark"
-            >
-              {isEn ? "I have an account" : "Já tenho conta"}
-            </Link>
-          ) : (
-            <Link
-              href="/dashboard"
-              className="v3-pill-secondary v3-pill-secondary--dark"
-            >
-              {isEn ? "My palettes" : "Minhas cartelas"}
-            </Link>
-          )}
-        </div>
-        <div className="v3-cta__meta">
-          {hasValidAnalysisPrice ? (
-            <p className="m-0">
-              {isEn
-                ? `Complete analysis · ${rawAnalysisPrice}`
-                : `Avaliação completa · ${rawAnalysisPrice}`}
+      {/* Fechamento — Specular Closing: luz pérola sobre baga + plano editorial */}
+      <section
+        id="comecar"
+        className="v3-cta"
+        data-surface="dark"
+        data-v3-reveal=""
+        aria-labelledby="v3-cta-heading"
+      >
+        <div className="v3-cta__glow" aria-hidden="true" />
+        <div className="v3-cta__grain" aria-hidden="true" />
+
+        <div className="v3-cta__layout">
+          <div className="v3-cta__copy">
+            <p className="v3-cta__eyebrow">
+              {isEn ? "Ready to begin?" : "Pronta para começar?"}
             </p>
-          ) : null}
-          <p className="m-0">{isEn ? "Private photo · LGPD" : "Foto privada · LGPD"}</p>
-          <p className="m-0">{isEn ? "12 seasons" : "12 estações"}</p>
+            <h2 id="v3-cta-heading" className="v3-cta__title">
+              {isEn ? (
+                <>
+                  Let’s find it
+                  <br />
+                  <em>together.</em>
+                </>
+              ) : (
+                <>
+                  Vamos descobrir juntas
+                  <br />
+                  <em>a sua paleta.</em>
+                </>
+              )}
+            </h2>
+            <p className="v3-cta__lead">
+              {isEn
+                ? "One photo to begin. The full analysis, your palette, and days of one-on-one chat with your consultant."
+                : "Uma foto para começar. A avaliação completa, a cartela e dias de chat individual com a sua consultora."}
+            </p>
+
+            <ul className="v3-cta__swatches" aria-hidden="true">
+              {LANDING_SEASON_SWATCHES.map((hex) => (
+                <li key={hex} style={{ background: hex }} />
+              ))}
+            </ul>
+
+            <div className="v3-cta__actions">
+              <SignatureButton href={primaryHref}>
+                {heroPrimaryLabel}
+              </SignatureButton>
+              {!loggedIn ? (
+                <Link
+                  href="/login"
+                  className="v3-pill-secondary v3-pill-secondary--dark"
+                >
+                  {isEn ? "I have an account" : "Já tenho conta"}
+                </Link>
+              ) : (
+                <Link
+                  href="/dashboard"
+                  className="v3-pill-secondary v3-pill-secondary--dark"
+                >
+                  {isEn ? "My palettes" : "Minhas cartelas"}
+                </Link>
+              )}
+            </div>
+
+            <div className="v3-cta__meta">
+              {hasValidAnalysisPrice ? (
+                <p className="m-0">
+                  {isEn
+                    ? `Complete analysis · ${rawAnalysisPrice}`
+                    : `Avaliação completa · ${rawAnalysisPrice}`}
+                </p>
+              ) : null}
+              <p className="m-0">
+                {isEn ? "Private photo · LGPD" : "Foto privada · LGPD"}
+              </p>
+              <p className="m-0">{isEn ? "12 seasons" : "12 estações"}</p>
+            </div>
+          </div>
+
+          <div className="v3-cta__media">
+            <Image
+              src={LANDING_V3_IMAGES.ctaClosing}
+              alt={
+                isEn
+                  ? "Close-up portrait with natural skin glow — Glowing color consultation"
+                  : "Retrato em close com pele iluminada — consultoria de colorimetria Glowing"
+              }
+              fill
+              unoptimized
+              className="object-cover object-center"
+              sizes="(max-width: 899px) 100vw, 46vw"
+            />
+            <div className="v3-cta__media-veil" aria-hidden="true" />
+            <p className="v3-cta__media-caption">
+              {isEn ? "Your colors, in real light" : "Suas cores, na luz real"}
+            </p>
+          </div>
         </div>
       </section>
 

@@ -1,0 +1,673 @@
+{
+  "schema": "brand-identity/sets@1",
+  "sets": [
+    {
+      "identity": {
+        "set": {
+          "id": "A",
+          "name": "Luz Specular",
+          "recommended": true,
+          "mechanism": "Estrelas de brilho em torno do nome: a Didone carrega Glowing, e estrelinhas pérola acima e abaixo espalham luz — mudança e beleza sem rastro nem lua.",
+          "expression_move": "As estrelinhas pérola são o único acento claro; o wordmark fica em baga quieta.",
+          "differs_by": "Pandami vive no laranja varejo (#da7949) e no discurso de IA; Color Style no teal de app. Aqui a voz é atelier de beleza: baga + pérola, sem laranja, sem teal e sem tipografia de startup."
+        },
+        "axes": {
+          "warm_cool": -1,
+          "premium_accessible": -1,
+          "quiet_loud": 0,
+          "friend_authority": 0
+        },
+        "type": {
+          "pairing_mode": "contrast",
+          "display": {
+            "family": "Bodoni Moda",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              400,
+              700
+            ],
+            "location": {
+              "wght": 500,
+              "opsz": 72
+            },
+            "features": [],
+            "case": "as-is",
+            "tracking": -20,
+            "fallback": "Didot, Bodoni, Georgia, serif",
+            "file": null
+          },
+          "text": {
+            "family": "Source Sans 3",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              400,
+              600
+            ],
+            "location": {
+              "wght": 400
+            },
+            "features": [
+              "tnum"
+            ],
+            "case": "as-is",
+            "tracking": 0,
+            "fallback": "system-ui, sans-serif",
+            "file": null
+          },
+          "mono": null
+        },
+        "logo": {
+          "type": "wordmark",
+          "concept": "Wordmark Glowing com estrela principal e estrelinhas de quatro pontas acima e abaixo do nome.",
+          "symbol": null,
+          "wordmark": {
+            "text": "Glowing",
+            "role": "display",
+            "location": null,
+            "tracking": -20,
+            "case": "as-is"
+          },
+          "monogram": {
+            "letters": "G"
+          },
+          "lockups": [
+            "horizontal"
+          ],
+          "colors": {
+            "star": "accent",
+            "spark": "accent",
+            "wordmark": "primary"
+          },
+          "tags": [
+            "spark"
+          ],
+          "defect": "Remover rastro de cometa (pedido do usuário); equilibrar com estrelinhas embaixo.",
+          "misuse": [
+            {
+              "do": "stretch"
+            },
+            {
+              "do": "recolour"
+            },
+            {
+              "do": "rotate"
+            },
+            {
+              "do": "effects"
+            },
+            {
+              "label": "Remover todas as estrelinhas",
+              "svg": "logo/misuse-no-sparks.svg"
+            },
+            {
+              "label": "Voltar o rastro de pontos à esquerda do G",
+              "svg": "logo/misuse-trail.svg"
+            }
+          ],
+          "clear_space": {
+            "unit": "cap-height",
+            "multiple": 1,
+            "inferred": true
+          },
+          "min_size": {
+            "px": 32,
+            "mm": 12
+          }
+        },
+        "palette_build": {
+          "strategy": null,
+          "accent": null,
+          "light_bg": "#f7f4f6",
+          "dark_bg": null,
+          "neutral_tint": null,
+          "neutral_chroma": 0.02,
+          "extra": []
+        },
+        "defaults_used": [
+          {
+            "id": "spark",
+            "why": "Usuário pediu estrelinhas de brilho no wordmark (referência + ajuste: acima e abaixo, sem rastro); brilho é atributo do brief."
+          }
+        ],
+        "rationale": [
+          {
+            "claim": "Bodoni Moda + Source Sans 3: display carrega beleza clássica; texto carrega preços e UI com tnum.",
+            "evidence": "measured",
+            "source": "fonts audit PASS (Bodoni Moda display role; Source Sans 3 text+tnum)"
+          },
+          {
+            "claim": "Primária baga longe do laranja Pandami (ΔE e setor de matiz distintos) e do teal Color Style.",
+            "evidence": "measured",
+            "source": "competitors.json primaries #da7949 / #00a173"
+          },
+          {
+            "claim": "Estrela cadente + sparkles vêm da referência do usuário e dos atributos confiança/brilho/beleza.",
+            "evidence": "judgement",
+            "source": "user reference prints + brief attributes"
+          }
+        ]
+      },
+      "palette": {
+        "schema": "brand-identity/palette@1",
+        "name": "Luz Specular",
+        "direction": "Baga profunda com brilho pérola sobre papel frio rosado.",
+        "brand": [
+          {
+            "id": "brand-1",
+            "name": "Baga",
+            "hex": "#6b2d45",
+            "source": "chosen",
+            "locked": true,
+            "usage": "wordmark, rastro, títulos",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          },
+          {
+            "id": "brand-2",
+            "name": "Pérola",
+            "hex": "#e8d5c4",
+            "source": "chosen",
+            "locked": true,
+            "usage": "estrela e estrelinhas; acentos de brilho",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          }
+        ],
+        "feels": [
+          "confiança",
+          "brilho",
+          "beleza"
+        ]
+      },
+      "symbol_svg": null,
+      "symbol_small_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><polygon id=\"star\" data-color=\"accent\" points=\"52.00,16.00 57.29,30.72 72.92,31.20 60.56,40.78 64.93,55.80 52.00,47.00 39.07,55.80 43.44,40.78 31.08,31.20 46.71,30.72\"/><polygon id=\"spark-a\" data-color=\"accent\" points=\"22.00,13.00 24.12,19.88 31.00,22.00 24.12,24.12 22.00,31.00 19.88,24.12 13.00,22.00 19.88,19.88\"/><polygon id=\"spark-b\" data-color=\"accent\" points=\"78.00,60.00 80.26,67.74 88.00,70.00 80.26,72.26 78.00,80.00 75.74,72.26 68.00,70.00 75.74,67.74\"/><polygon id=\"spark-c\" data-color=\"accent\" points=\"28.00,65.00 29.56,70.44 35.00,72.00 29.56,73.56 28.00,79.00 26.44,73.56 21.00,72.00 26.44,70.44\"/><polygon id=\"spark-d\" data-color=\"primary\" points=\"74.00,18.00 75.41,22.59 80.00,24.00 75.41,25.41 74.00,30.00 72.59,25.41 68.00,24.00 72.59,22.59\"/></svg>",
+      "wordmark_detail_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><polygon id=\"star\" data-color=\"accent\" points=\"120.00,-30.00 124.70,-16.47 139.02,-16.18 127.61,-7.53 131.76,6.18 120.00,-2.00 108.24,6.18 112.39,-7.53 100.98,-16.18 115.30,-16.47\"/><polygon id=\"spark-o\" data-color=\"accent\" points=\"172.00,-29.00 174.47,-20.47 183.00,-18.00 174.47,-15.53 172.00,-7.00 169.53,-15.53 161.00,-18.00 169.53,-20.47\"/><polygon id=\"spark-w\" data-color=\"accent\" points=\"258.00,1.00 259.63,6.37 265.00,8.00 259.63,9.63 258.00,15.00 256.37,9.63 251.00,8.00 256.37,6.37\"/><polygon id=\"spark-i\" data-color=\"accent\" points=\"328.00,-32.00 330.26,-24.26 338.00,-22.00 330.26,-19.74 328.00,-12.00 325.74,-19.74 318.00,-22.00 325.74,-24.26\"/><polygon id=\"spark-n\" data-color=\"accent\" points=\"392.00,6.00 393.41,10.59 398.00,12.00 393.41,13.41 392.00,18.00 390.59,13.41 386.00,12.00 390.59,10.59\"/><polygon id=\"spark-g-top\" data-color=\"accent\" points=\"470.00,-20.00 471.84,-13.84 478.00,-12.00 471.84,-10.16 470.00,-4.00 468.16,-10.16 462.00,-12.00 468.16,-13.84\"/><polygon id=\"spark-g-bot\" data-color=\"accent\" points=\"55.00,114.00 56.84,120.16 63.00,122.00 56.84,123.84 55.00,130.00 53.16,123.84 47.00,122.00 53.16,120.16\"/><polygon id=\"spark-lo\" data-color=\"accent\" points=\"150.00,120.00 152.26,127.74 160.00,130.00 152.26,132.26 150.00,140.00 147.74,132.26 140.00,130.00 147.74,127.74\"/><polygon id=\"spark-w-bot\" data-color=\"accent\" points=\"250.00,111.00 251.56,116.44 257.00,118.00 251.56,119.56 250.00,125.00 248.44,119.56 243.00,118.00 248.44,116.44\"/><polygon id=\"spark-in\" data-color=\"accent\" points=\"360.00,119.00 362.12,125.88 369.00,128.00 362.12,130.12 360.00,137.00 357.88,130.12 351.00,128.00 357.88,125.88\"/><polygon id=\"spark-end\" data-color=\"accent\" points=\"460.00,113.50 461.48,118.52 466.50,120.00 461.48,121.48 460.00,126.50 458.52,121.48 453.50,120.00 458.52,118.52\"/></svg>"
+    },
+    {
+      "identity": {
+        "set": {
+          "id": "B",
+          "name": "Amostra",
+          "recommended": false,
+          "mechanism": "Uma amostra de tecido com entalhe de polegar: o chip é a marca, a tipografia geométrica limpa acompanha a borda reta, e a paleta é um chip de cor sobre névoa fria.",
+          "expression_move": "A faixa inferior do chip é a única faixa de cor alta; o resto é quieto.",
+          "differs_by": "Mais produto-físico (amostra real) do que o marketplace Dafiti/Pandami e menos 'ícone de app' do que Color Style."
+        },
+        "axes": {
+          "warm_cool": 1,
+          "premium_accessible": 1,
+          "classic_contemporary": 1,
+          "quiet_loud": 0
+        },
+        "type": {
+          "pairing_mode": "single-family",
+          "display": {
+            "family": "Figtree",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              600,
+              700
+            ],
+            "location": {
+              "wght": 650
+            },
+            "features": [],
+            "case": "as-is",
+            "tracking": -10,
+            "fallback": "system-ui, sans-serif",
+            "file": null
+          },
+          "text": {
+            "family": "Figtree",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              400,
+              600
+            ],
+            "location": {
+              "wght": 400
+            },
+            "features": [
+              "tnum",
+              "ss02"
+            ],
+            "case": "as-is",
+            "tracking": 0,
+            "fallback": "system-ui, sans-serif",
+            "file": null
+          },
+          "mono": null
+        },
+        "logo": {
+          "type": "symbol+wordmark",
+          "concept": "Chip de amostra com entalhe de polegar e uma faixa de cor na base — a cartela como objeto.",
+          "symbol": "logo/symbol.svg",
+          "wordmark": {
+            "text": "Glowing",
+            "role": "display",
+            "location": null,
+            "tracking": -10,
+            "case": "as-is"
+          },
+          "monogram": null,
+          "lockups": [
+            "horizontal",
+            "stacked"
+          ],
+          "colors": {
+            "chip": "primary",
+            "stripe": "accent",
+            "wordmark": "text"
+          },
+          "tags": [
+            "abstract-geometric"
+          ],
+          "defect": "O entalhe superior lê como gola de camiseta; alargar o notch e a faixa para ler como chip de amostra.",
+          "clear_space": {
+            "unit": "cap-height",
+            "multiple": 1,
+            "inferred": true
+          },
+          "min_size": {
+            "px": 24,
+            "mm": 8
+          }
+        },
+        "palette_build": {
+          "strategy": null,
+          "accent": null,
+          "light_bg": "#f3f5f7",
+          "dark_bg": null,
+          "neutral_tint": null,
+          "neutral_chroma": 0.015,
+          "extra": []
+        },
+        "defaults_used": [],
+        "rationale": [
+          {
+            "claim": "Figtree com ss02 desambigua I/l/1; família única evita look 'serif premium genérico' da categoria beleza.",
+            "evidence": "judgement",
+            "source": "cohesion: expression move no chip; type quiet"
+          },
+          {
+            "claim": "Primária azul-ardósia (#3a4a5c) fora do laranja Pandami e do teal Color Style.",
+            "evidence": "measured",
+            "source": "competitors.json"
+          }
+        ]
+      },
+      "palette": {
+        "schema": "brand-identity/palette@1",
+        "name": "Amostra",
+        "direction": "Ardósia fria com uma faixa rosada de amostra sobre névoa.",
+        "brand": [
+          {
+            "id": "brand-1",
+            "name": "Ardósia",
+            "hex": "#3a4a5c",
+            "source": "chosen",
+            "locked": true,
+            "usage": "logo, UI, títulos",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          },
+          {
+            "id": "brand-2",
+            "name": "Amostra Rosa",
+            "hex": "#c48b8b",
+            "source": "chosen",
+            "locked": true,
+            "usage": "faixa do chip; CTAs",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          }
+        ],
+        "feels": [
+          "clara",
+          "prática",
+          "confiável"
+        ]
+      },
+      "symbol_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g id=\"chip\" data-color=\"primary\"><rect x=\"22\" y=\"18\" width=\"56\" height=\"64\" rx=\"3\"/><circle cx=\"50\" cy=\"18\" r=\"12\" data-op=\"subtract\"/></g><rect id=\"stripe\" x=\"22\" y=\"64\" width=\"56\" height=\"18\" data-color=\"accent\"/></svg>",
+      "symbol_small_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><g id=\"chip\" data-color=\"primary\"><rect x=\"20\" y=\"16\" width=\"60\" height=\"68\" rx=\"3\"/><circle cx=\"50\" cy=\"16\" r=\"14\" data-op=\"subtract\"/></g><rect id=\"stripe\" x=\"20\" y=\"62\" width=\"60\" height=\"22\" data-color=\"accent\"/></svg>",
+      "wordmark_detail_svg": null
+    },
+    {
+      "identity": {
+        "set": {
+          "id": "C",
+          "name": "Softbox",
+          "recommended": false,
+          "mechanism": "A luz do softbox de estúdio: um retângulo suave é a marca, a serif editorial segura a confiança, e a paleta é tinta escura com uma barra de luz fria.",
+          "expression_move": "A barra de luz fria é o único elemento brilhante sobre fundo escuro.",
+          "differs_by": "Vernáculo de estúdio fotográfico (confiança de consultoria presencial) contra e-commerce laranja e app verde; zero estética de dashboard."
+        },
+        "axes": {
+          "warm_cool": 2,
+          "premium_accessible": -2,
+          "quiet_loud": -1,
+          "friend_authority": 1
+        },
+        "type": {
+          "pairing_mode": "contrast",
+          "display": {
+            "family": "Newsreader",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              400,
+              600
+            ],
+            "location": {
+              "wght": 500,
+              "opsz": 72
+            },
+            "features": [],
+            "case": "as-is",
+            "tracking": -15,
+            "fallback": "Georgia, serif",
+            "file": null
+          },
+          "text": {
+            "family": "Source Sans 3",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              400,
+              600
+            ],
+            "location": {
+              "wght": 400
+            },
+            "features": [
+              "tnum"
+            ],
+            "case": "as-is",
+            "tracking": 0,
+            "fallback": "system-ui, sans-serif",
+            "file": null
+          },
+          "mono": null
+        },
+        "logo": {
+          "type": "symbol+wordmark",
+          "concept": "Softbox: retângulo arredondado com uma barra de luz horizontal — a luz controlada da avaliação.",
+          "symbol": "logo/symbol.svg",
+          "wordmark": {
+            "text": "Glowing",
+            "role": "display",
+            "location": null,
+            "tracking": -15,
+            "case": "as-is"
+          },
+          "monogram": null,
+          "lockups": [
+            "horizontal",
+            "stacked"
+          ],
+          "colors": {
+            "softbox": "primary",
+            "glow-bar": "accent",
+            "wordmark": "text"
+          },
+          "tags": [
+            "abstract-geometric"
+          ],
+          "defect": "A barra de luz é fina demais e lê como UI pill; engrossar e centralizar no softbox.",
+          "clear_space": {
+            "unit": "cap-height",
+            "multiple": 1,
+            "inferred": true
+          },
+          "min_size": {
+            "px": 24,
+            "mm": 8
+          }
+        },
+        "card": {
+          "ground": "dark"
+        },
+        "palette_build": {
+          "strategy": null,
+          "accent": null,
+          "light_bg": null,
+          "dark_bg": "#1a1820",
+          "neutral_tint": null,
+          "neutral_chroma": 0.018,
+          "extra": []
+        },
+        "defaults_used": [],
+        "rationale": [
+          {
+            "claim": "Newsreader (não Fraunces/Playfair) + tinta escura sem ouro financeiro nem navy+gold de defaults.",
+            "evidence": "judgement",
+            "source": "ai-defaults reflex: evita cream/terracotta e navy+gold"
+          },
+          {
+            "claim": "Primária #2a2433 e accent prata-fria #c9d0db: longe de #da7949 e #00a173.",
+            "evidence": "measured",
+            "source": "competitors.json"
+          }
+        ]
+      },
+      "palette": {
+        "schema": "brand-identity/palette@1",
+        "name": "Softbox",
+        "direction": "Tinta de estúdio com uma barra de luz fria.",
+        "brand": [
+          {
+            "id": "brand-1",
+            "name": "Tinta Estúdio",
+            "hex": "#2a2433",
+            "source": "chosen",
+            "locked": true,
+            "usage": "logo, fundos escuros, títulos",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          },
+          {
+            "id": "brand-2",
+            "name": "Luz Soft",
+            "hex": "#c9d0db",
+            "source": "chosen",
+            "locked": true,
+            "usage": "barra de luz; texto sobre escuro",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          }
+        ],
+        "feels": [
+          "autoridade",
+          "calma",
+          "precisão"
+        ]
+      },
+      "symbol_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect id=\"softbox\" x=\"14\" y=\"24\" width=\"72\" height=\"52\" rx=\"8\" data-color=\"primary\"/><rect id=\"glow-bar\" x=\"24\" y=\"42\" width=\"52\" height=\"16\" rx=\"4\" data-color=\"accent\"/></svg>",
+      "symbol_small_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><rect id=\"softbox\" x=\"12\" y=\"22\" width=\"76\" height=\"56\" rx=\"8\" data-color=\"primary\"/><rect id=\"glow-bar\" x=\"22\" y=\"42\" width=\"56\" height=\"18\" rx=\"4\" data-color=\"accent\"/></svg>",
+      "wordmark_detail_svg": null
+    },
+    {
+      "identity": {
+        "set": {
+          "id": "D",
+          "name": "Nome que Brilha",
+          "recommended": false,
+          "mechanism": "O brilho mora na palavra: um corte especular no O do wordmark, Literata editorial, e tinta rosa-fria sem lavanda de produto tech.",
+          "expression_move": "O detalhe tipográfico no O é o único gesto gráfico; sem símbolo separado.",
+          "differs_by": "Atelier tipográfico contra logos de app (Color Style) e marcas de marketplace; a confiança vem da letra, não de um ícone explicativo."
+        },
+        "axes": {
+          "warm_cool": 0,
+          "classic_contemporary": -1,
+          "quiet_loud": 1,
+          "playful_serious": 0
+        },
+        "type": {
+          "pairing_mode": "single-family",
+          "display": {
+            "family": "Literata",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              500,
+              700
+            ],
+            "location": {
+              "wght": 600,
+              "opsz": 72
+            },
+            "features": [],
+            "case": "as-is",
+            "tracking": -25,
+            "fallback": "Georgia, serif",
+            "file": null
+          },
+          "text": {
+            "family": "Literata",
+            "source": "google",
+            "license": "OFL-1.1",
+            "weights": [
+              400,
+              600
+            ],
+            "location": {
+              "wght": 400,
+              "opsz": 14
+            },
+            "features": [
+              "tnum"
+            ],
+            "case": "as-is",
+            "tracking": 0,
+            "fallback": "Georgia, serif",
+            "file": null
+          },
+          "mono": null
+        },
+        "logo": {
+          "type": "wordmark",
+          "concept": "Wordmark Glowing com um highlight cortado no interior do O — o brilho como detalhe tipográfico próprio.",
+          "symbol": null,
+          "wordmark": {
+            "text": "Glowing",
+            "role": "display",
+            "location": null,
+            "tracking": -25,
+            "case": "as-is"
+          },
+          "monogram": {
+            "letters": "G"
+          },
+          "lockups": [
+            "horizontal"
+          ],
+          "colors": {
+            "wordmark": "primary",
+            "highlight": "accent"
+          },
+          "tags": [],
+          "defect": "monogram era string; precisa ser {letters}. Detalhe no O: glyph 3 (G=1…o=3).",
+          "clear_space": {
+            "unit": "cap-height",
+            "multiple": 1,
+            "inferred": true
+          },
+          "min_size": {
+            "px": 28,
+            "mm": 10
+          }
+        },
+        "palette_build": {
+          "strategy": null,
+          "accent": null,
+          "light_bg": "#faf7f8",
+          "dark_bg": null,
+          "neutral_tint": null,
+          "neutral_chroma": 0.02,
+          "extra": []
+        },
+        "defaults_used": [
+          {
+            "id": "wordmark-typographic",
+            "why": "Brief pede confiança sem IA/SaaS; wordmark-only com detalhe próprio evita o padrão símbolo+círculo da categoria de apps de colorimetria."
+          }
+        ],
+        "rationale": [
+          {
+            "claim": "Literata PASS com tnum; não é Fraunces (default AI) nem Playfair atual do site.",
+            "evidence": "measured",
+            "source": "fonts audit Literata PASS"
+          },
+          {
+            "claim": "Rosa-tinta #7a4054 + highlight #f0c9b8: beleza humana, sem teal de app nem laranja Pandami.",
+            "evidence": "judgement",
+            "source": "brief attributes confiança/brilho/beleza"
+          }
+        ]
+      },
+      "palette": {
+        "schema": "brand-identity/palette@1",
+        "name": "Nome que Brilha",
+        "direction": "Tinta rosa-fria com highlight de pele clara.",
+        "brand": [
+          {
+            "id": "brand-1",
+            "name": "Tinta Rosa",
+            "hex": "#7a4054",
+            "source": "chosen",
+            "locked": true,
+            "usage": "wordmark, títulos",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          },
+          {
+            "id": "brand-2",
+            "name": "Highlight",
+            "hex": "#f0c9b8",
+            "source": "chosen",
+            "locked": true,
+            "usage": "detalhe no O; acentos suaves",
+            "print": {
+              "lab_d50": null,
+              "cmyk": null,
+              "pantone_ref": null
+            }
+          }
+        ],
+        "feels": [
+          "humana",
+          "editorial",
+          "próxima"
+        ]
+      },
+      "symbol_svg": null,
+      "symbol_small_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 100 100\"><path id=\"initial\" data-glyphs=\"G\" data-cap=\"64\" data-x=\"50\" data-baseline=\"76\" data-anchor=\"middle\" data-color=\"primary\"/><circle id=\"dot\" cx=\"62\" cy=\"38\" r=\"8\" data-color=\"accent\"/></svg>",
+      "wordmark_detail_svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><ellipse id=\"o-highlight\" cx=\"0\" cy=\"35\" rx=\"18\" ry=\"12\" data-op=\"subtract\" data-glyph=\"3\"/><circle id=\"spec\" cx=\"8\" cy=\"28\" r=\"7\" data-color=\"accent\" data-glyph=\"3\"/></svg>"
+    }
+  ]
+}

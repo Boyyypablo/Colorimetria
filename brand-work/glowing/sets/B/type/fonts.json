@@ -1,0 +1,29 @@
+{
+  "display": {
+    "family": "Figtree",
+    "file": "C:\\Users\\boyyp\\.cache\\brand-identity\\fonts\\instances\\Figtree-faca4ea3f356d933.ttf",
+    "location": {
+      "wght": 650
+    },
+    "weights": [
+      600,
+      700
+    ],
+    "features": []
+  },
+  "text": {
+    "family": "Figtree",
+    "file": "C:\\Users\\boyyp\\.cache\\brand-identity\\fonts\\instances\\Figtree-8157f11ef2f89c2b.ttf",
+    "location": {
+      "wght": 400
+    },
+    "weights": [
+      400,
+      600
+    ],
+    "features": [
+      "tnum",
+      "ss02"
+    ]
+  }
+}

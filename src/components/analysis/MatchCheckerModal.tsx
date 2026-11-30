@@ -18,6 +18,7 @@ import {
   ArrowUp,
   Camera,
   CheckCircle2,
+  MessageCircleHeart,
   RefreshCw,
   Sparkles,
   Upload,
@@ -41,6 +42,7 @@ type Props = {
   useColors: PaletteCandidate[];
   lipstickColors: PaletteCandidate[];
   avoidColors: string[];
+  onAskConsultant?: () => void;
 };
 
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -181,6 +183,7 @@ export function MatchCheckerModal({
   useColors,
   lipstickColors,
   avoidColors,
+  onAskConsultant,
 }: Props) {
   const { isEn } = useI18n();
   const [category, setCategory] = useState<MatchCategory>("clothing");
@@ -845,7 +848,7 @@ export function MatchCheckerModal({
             </div>
 
             <div className="p2-matcher__pick-panel">
-              <div className="p2-matcher__categories p2-matcher__categories--compact" role="radiogroup" aria-label="Categoria do teste">
+              <div className="p2-matcher__categories p2-matcher__categories--compact" role="radiogroup" aria-label={isEn ? "Check category" : "Categoria do teste"}>
                 <button
                   type="button"
                   role="radio"
@@ -853,7 +856,7 @@ export function MatchCheckerModal({
                   className={`p2-matcher__cat-btn${category === "clothing" ? " p2-matcher__cat-btn--on" : ""}`}
                   onClick={() => setCategory("clothing")}
                 >
-                  Roupa
+                  {isEn ? "Garment" : "Roupa"}
                 </button>
                 <button
                   type="button"
@@ -862,16 +865,17 @@ export function MatchCheckerModal({
                   className={`p2-matcher__cat-btn${category === "lipstick" ? " p2-matcher__cat-btn--on" : ""}`}
                   onClick={() => setCategory("lipstick")}
                 >
-                  Batom
+                  {isEn ? "Lipstick" : "Batom"}
                 </button>
               </div>
 
               <h3 className="p2-matcher__panel-title font-display">
-                Escolha a cor na foto
+                {isEn ? "Tap the shade on the photo" : "Escolha a cor na foto"}
               </h3>
               <p className="p2-matcher__panel-lead">
-                Toque no centro de uma área de cor uniforme, longe de bordas,
-                sombras e brilhos.
+                {isEn
+                  ? "Tap the center of an even area, away from shadows, edges, and glare."
+                  : "Toque no centro de uma área de cor uniforme, longe de bordas, sombras e brilhos."}
               </p>
 
               <div className="p2-matcher__preview-box">
@@ -884,13 +888,21 @@ export function MatchCheckerModal({
                   aria-hidden
                 />
                 <div className="p2-matcher__preview-copy">
-                  <p className="p2-matcher__preview-label">Cor escolhida</p>
+                  <p className="p2-matcher__preview-label">
+                    {isEn ? "Sampled shade" : "Cor escolhida"}
+                  </p>
                   <p className="p2-matcher__preview-hint">
                     {sample && sample.ok
-                      ? "Cor escolhida. Você pode ajustar o ponto antes de comparar."
+                      ? isEn
+                        ? "Shade locked. You can nudge the point before comparing."
+                        : "Cor escolhida. Você pode ajustar o ponto antes de comparar."
                       : !point
-                        ? "Toque na foto ou use as setas para marcar o ponto."
-                        : "Ajuste o ponto para uma área mais lisa."}
+                        ? isEn
+                          ? "Tap the photo or use the arrows to pick a point."
+                          : "Toque na foto ou use as setas para marcar o ponto."
+                        : isEn
+                          ? "Move the point to a smoother area."
+                          : "Ajuste o ponto para uma área mais lisa."}
                   </p>
                 </div>
               </div>
@@ -1035,7 +1047,7 @@ export function MatchCheckerModal({
                     className="p2-btn p2-btn--primary"
                     onClick={() => setStep("pick")}
                   >
-                    Escolher outro ponto
+                    {isEn ? "Pick another spot" : "Escolher outro ponto"}
                   </button>
                   <button
                     type="button"
@@ -1044,8 +1056,23 @@ export function MatchCheckerModal({
                       resetSession();
                     }}
                   >
-                    Testar outra cor
+                    {isEn ? "Test another item" : "Testar outra cor"}
                   </button>
+                  {onAskConsultant ? (
+                    <button
+                      type="button"
+                      className="p2-btn p2-btn--secondary"
+                      onClick={() => {
+                        handleClose();
+                        onAskConsultant();
+                      }}
+                    >
+                      <MessageCircleHeart size={15} aria-hidden />
+                      <span>
+                        {isEn ? "Ask my specialist" : "Perguntar à consultora"}
+                      </span>
+                    </button>
+                  ) : null}
                 </div>
               </>
             )}

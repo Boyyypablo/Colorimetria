@@ -1,0 +1,22 @@
+[
+  {
+    "sha256": "7961cca7bbb15a40d5ea4a8f7bc909809f967dfb15dc7f1946b9480b2edf44a6",
+    "anchors": 17,
+    "defect": ""
+  },
+  {
+    "sha256": "49fcc8ca4209ecd69184e4bceb556cabe93bc20ebd350db02f0d9a19374d2cf3",
+    "anchors": 18,
+    "defect": "Em 16px o highlight some e o crescente fica fino; engrosse o crescent e o ponto no symbol_small."
+  },
+  {
+    "sha256": "5d96d0211d3635bf7fb4d32d24e6c192a0f7da85c05d8bcb27d8c6d6176f7a79",
+    "anchors": 25,
+    "defect": "Troca da lua por desabrochar: p\u00e9talas mais grossas e p\u00e9rola maior no small para sobreviver a 16px."
+  },
+  {
+    "sha256": "dbb2dcfb44c8f8fb05cb0bc51061d07da87670e4bd6075c11bf00ebe380248fb",
+    "anchors": 16,
+    "defect": "C\u00edrculo no topo ainda lia como lua; virar fenda vertical de luz dentro do broto que abre."
+  }
+]

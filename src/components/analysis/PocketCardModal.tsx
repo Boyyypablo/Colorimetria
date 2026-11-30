@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, ExternalLink, Printer, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Download, ExternalLink, Printer, Share2, X } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   pocketCardFileName,
@@ -338,12 +338,37 @@ function renderPocketCardToCanvas(
   ctx.fillText(data.guideTips[1], 147, tip2Y, 813);
 }
 
+const subscribeNoop = () => () => {};
+
+function getCanNativeSharePng(): boolean {
+  if (
+    typeof navigator === "undefined" ||
+    typeof navigator.share !== "function" ||
+    typeof navigator.canShare !== "function"
+  ) {
+    return false;
+  }
+  try {
+    const probe = new File([new Uint8Array(1)], "probe.png", {
+      type: "image/png",
+    });
+    return navigator.canShare({ files: [probe] });
+  } catch {
+    return false;
+  }
+}
+
 export function PocketCardModal({ open, onClose, data }: Props) {
   const { isEn } = useI18n();
   const [edition, setEdition] = useState<PocketCardEdition>("stories");
   const [exporting, setExporting] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [pngUrl, setPngUrl] = useState<string | null>(null);
+  const canNativeShare = useSyncExternalStore(
+    subscribeNoop,
+    getCanNativeSharePng,
+    () => false,
+  );
   const titleRef = useRef<HTMLHeadingElement | null>(null);
 
   const previewSvg = useMemo(
@@ -400,28 +425,31 @@ export function PocketCardModal({ open, onClose, data }: Props) {
     setStatusMessage("");
   }
 
+  async function buildPngBlob(): Promise<Blob> {
+    if (document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+    const canvas = document.createElement("canvas");
+    renderPocketCardToCanvas(canvas, data, edition);
+
+    return new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error("Falha ao gerar PNG"))),
+        "image/png",
+      );
+    });
+  }
+
   async function handleExportPng() {
     setExporting(true);
     if (pngUrl) {
       URL.revokeObjectURL(pngUrl);
       setPngUrl(null);
     }
-    setStatusMessage("Preparando PNG…");
+    setStatusMessage(isEn ? "Preparing PNG…" : "Preparando PNG…");
 
     try {
-      if (document.fonts?.ready) {
-        await document.fonts.ready;
-      }
-      const canvas = document.createElement("canvas");
-      renderPocketCardToCanvas(canvas, data, edition);
-
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error("Falha ao gerar PNG"))),
-          "image/png",
-        );
-      });
-
+      const blob = await buildPngBlob();
       const url = URL.createObjectURL(blob);
       setPngUrl(url);
 
@@ -435,6 +463,35 @@ export function PocketCardModal({ open, onClose, data }: Props) {
       setStatusMessage(isEn ? "File ready to save." : "Arquivo pronto para salvar.");
     } catch {
       setStatusMessage(isEn ? "Could not prepare the image. Please try again." : "Não foi possível preparar a imagem. Tente de novo.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function handleSharePng() {
+    setExporting(true);
+    setStatusMessage(isEn ? "Preparing image to share…" : "Preparando imagem para compartilhar…");
+    try {
+      const blob = await buildPngBlob();
+      const fileName = pocketCardFileName(data.seasonName, edition);
+      const file = new File([blob], fileName, { type: "image/png" });
+      await navigator.share({
+        title: isEn
+          ? `Pocket palette · ${data.seasonName}`
+          : `Cartela de bolso · ${data.seasonName}`,
+        files: [file],
+      });
+      setStatusMessage(isEn ? "Shared." : "Compartilhada.");
+    } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        setStatusMessage("");
+      } else {
+        setStatusMessage(
+          isEn
+            ? "Could not share directly. Try Download PNG instead."
+            : "Não foi possível compartilhar direto. Use Baixar PNG.",
+        );
+      }
     } finally {
       setExporting(false);
     }
@@ -523,6 +580,17 @@ export function PocketCardModal({ open, onClose, data }: Props) {
                 <Download size={16} aria-hidden />
                 <span>{isEn ? "Download PNG" : "Baixar PNG"}</span>
               </button>
+              {canNativeShare ? (
+                <button
+                  type="button"
+                  className="p2-btn p2-btn--secondary"
+                  disabled={exporting}
+                  onClick={() => void handleSharePng()}
+                >
+                  <Share2 size={16} aria-hidden />
+                  <span>{isEn ? "Share" : "Compartilhar"}</span>
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="p2-btn p2-btn--secondary"

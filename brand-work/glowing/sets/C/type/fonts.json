@@ -1,0 +1,29 @@
+{
+  "display": {
+    "family": "Newsreader",
+    "file": "C:\\Users\\boyyp\\.cache\\brand-identity\\fonts\\instances\\Newsreader-2d473d8890df3d51.ttf",
+    "location": {
+      "wght": 500,
+      "opsz": 72
+    },
+    "weights": [
+      400,
+      600
+    ],
+    "features": []
+  },
+  "text": {
+    "family": "Source Sans 3",
+    "file": "C:\\Users\\boyyp\\.cache\\brand-identity\\fonts\\instances\\SourceSans3-14fc1abeb9ba9741.ttf",
+    "location": {
+      "wght": 400
+    },
+    "weights": [
+      400,
+      600
+    ],
+    "features": [
+      "tnum"
+    ]
+  }
+}

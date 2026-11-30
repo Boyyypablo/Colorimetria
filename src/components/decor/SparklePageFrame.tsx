@@ -3,18 +3,24 @@
 import { usePathname } from "next/navigation";
 import { SparkleDecor } from "@/components/decor/SparkleDecor";
 
-/** Sparkles legados nas rotas internas do produto (exclui rotas V3: `/`, `/login`, `/register`). */
+/** Sparkles legados — desligados nas rotas já no DS V3 (marketing + app cliente). */
 export function SparklePageFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const hide =
-    pathname === "/" || pathname === "/login" || pathname === "/register";
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/duvidas" ||
+    pathname === "/dashboard" ||
+    pathname === "/analyze" ||
+    pathname === "/conta" ||
+    pathname.startsWith("/analyses/");
 
   if (hide) return <>{children}</>;
 
   return (
     <div className="sparkle-stage sparkle-stage--app">
       {children}
-      {/* depois do conteúdo + fixed: fica visível sobre fundos opacos */}
       <SparkleDecor tone="cream" />
     </div>
   );

@@ -1,0 +1,404 @@
+{
+  "schema": "brand-identity/identity@1",
+  "brand": {
+    "name": "Glowing",
+    "tagline": "A cor certa te revela",
+    "languages": [
+      "pt",
+      "en"
+    ],
+    "doc_lang": "pt",
+    "sector": "colorimetria pessoal e consultoria de beleza",
+    "numbers": true,
+    "copy": {
+      "sentence": {
+        "pt": "Envie uma foto em luz natural e receba sua cartela entre as 12 estações, com guia de maquiagem, guarda-roupa e chat com consultora.",
+        "en": "Send a photo in natural light and receive your palette among the 12 seasons, with a makeup and wardrobe guide plus consultant chat."
+      },
+      "nav": [
+        "Serviços",
+        "Como funciona",
+        "Preços",
+        "Dúvidas"
+      ],
+      "cta": "Começar minha cartela"
+    }
+  },
+  "set": {
+    "id": "C",
+    "name": "Softbox",
+    "recommended": false,
+    "mechanism": "A luz do softbox de estúdio: um retângulo suave é a marca, a serif editorial segura a confiança, e a paleta é tinta escura com uma barra de luz fria.",
+    "expression_move": "A barra de luz fria é o único elemento brilhante sobre fundo escuro.",
+    "differs_by": "Vernáculo de estúdio fotográfico (confiança de consultoria presencial) contra e-commerce laranja e app verde; zero estética de dashboard."
+  },
+  "axes": {
+    "warm_cool": 2,
+    "premium_accessible": -2,
+    "quiet_loud": -1,
+    "friend_authority": 1
+  },
+  "components": {
+    "logo": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "type": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "palette": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    }
+  },
+  "type": {
+    "pairing_mode": "contrast",
+    "display": {
+      "family": "Newsreader",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        400,
+        600
+      ],
+      "location": {
+        "wght": 500,
+        "opsz": 72
+      },
+      "features": [],
+      "case": "as-is",
+      "tracking": -15,
+      "fallback": "Georgia, serif",
+      "file": null
+    },
+    "text": {
+      "family": "Source Sans 3",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        400,
+        600
+      ],
+      "location": {
+        "wght": 400
+      },
+      "features": [
+        "tnum"
+      ],
+      "case": "as-is",
+      "tracking": 0,
+      "fallback": "system-ui, sans-serif",
+      "file": null
+    },
+    "mono": null
+  },
+  "logo": {
+    "type": "symbol+wordmark",
+    "concept": "Softbox: retângulo arredondado com uma barra de luz horizontal — a luz controlada da avaliação.",
+    "symbol": "logo/symbol.svg",
+    "wordmark": {
+      "text": "Glowing",
+      "role": "display",
+      "location": null,
+      "tracking": -15,
+      "case": "as-is"
+    },
+    "monogram": null,
+    "lockups": [
+      "horizontal",
+      "stacked"
+    ],
+    "colors": {
+      "softbox": "primary",
+      "glow-bar": "accent",
+      "wordmark": "text"
+    },
+    "tags": [
+      "abstract-geometric"
+    ],
+    "defect": "A barra de luz é fina demais e lê como UI pill; engrossar e centralizar no softbox.",
+    "clear_space": {
+      "unit": "cap-height",
+      "multiple": 1,
+      "inferred": true
+    },
+    "min_size": {
+      "px": 24,
+      "mm": 8
+    }
+  },
+  "palette": "palette.json",
+  "defaults_used": [],
+  "rationale": [
+    {
+      "claim": "Newsreader (não Fraunces/Playfair) + tinta escura sem ouro financeiro nem navy+gold de defaults.",
+      "evidence": "judgement",
+      "source": "ai-defaults reflex: evita cream/terracotta e navy+gold"
+    },
+    {
+      "claim": "Primária #2a2433 e accent prata-fria #c9d0db: longe de #da7949 e #00a173.",
+      "evidence": "measured",
+      "source": "competitors.json"
+    }
+  ],
+  "derived": [
+    {
+      "file": "card.png",
+      "requires": [
+        "logo",
+        "type",
+        "palette"
+      ],
+      "inputs_sha256": "60f20df84950743062dc9cda49c154a741d0db4c77c7b26ef998d01ce25b65af"
+    }
+  ],
+  "audit": {
+    "schema": "brand-identity/audit@1",
+    "passed": true,
+    "counts": {
+      "gate": 0,
+      "warn": 9,
+      "info": 6
+    },
+    "findings": [
+      {
+        "id": "palette.contrast.light.accent-on-background",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 1.55,
+        "threshold": 3.0,
+        "message": "light: accent #c9d0db on background #ffffff is 1.55:1, below 3.0:1 (accent fill against the page (needs a label or border if lower); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.accent",
+          "from": "#c9d0db",
+          "to": "#7b828e",
+          "how": "use accent-600 (same scale)",
+          "ratio_after": 3.87
+        },
+        "roles": [
+          "light.accent",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.cvd.dark.protan.link-text",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 9.04,
+        "threshold": 10.0,
+        "message": "dark: link and text collapse to CIEDE2000 9.0 for protanopia (#cdd0dc vs #f3f3f5)",
+        "suggested_fix": {
+          "change": "modes.dark.text",
+          "from": "#f3f3f5",
+          "to": "#fafafc",
+          "how": "never carry meaning by colour alone (icon/label); or lighten by OKLCH L +0.02, same hue"
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.cvd.dark.deutan.link-text",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 9.3,
+        "threshold": 10.0,
+        "message": "dark: link and text collapse to CIEDE2000 9.3 for deutanopia (#cbcfdb vs #f3f3f5)",
+        "suggested_fix": {
+          "change": "modes.dark.text",
+          "from": "#f3f3f5",
+          "to": "#f8f8fa",
+          "how": "never carry meaning by colour alone (icon/label); or lighten by OKLCH L +0.02, same hue"
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.cvd.dark.tritan.link-text",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 8.93,
+        "threshold": 10.0,
+        "message": "dark: link and text collapse to CIEDE2000 8.9 for tritanopia (#c8d1d5 vs #f3f3f3)",
+        "suggested_fix": {
+          "change": "modes.dark.text",
+          "from": "#f3f3f5",
+          "to": "#fafafc",
+          "how": "never carry meaning by colour alone (icon/label); or lighten by OKLCH L +0.02, same hue"
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.contrast.light.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.25,
+        "threshold": 3.0,
+        "message": "light: border #e6e6e8 on background #ffffff is 1.25:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.border",
+          "from": "#e6e6e8",
+          "to": "#74717b",
+          "how": "use neutral-500 (same scale)",
+          "ratio_after": 4.78
+        },
+        "roles": [
+          "light.border",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.link-on-text",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.4,
+        "threshold": 3.0,
+        "message": "dark: link #c9d0db on text #f3f3f5 is 1.40:1, below 3.0:1 (underline links in dark mode (WCAG G183: without underline a link needs 3:1 against body text); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.link",
+          "from": "#c9d0db",
+          "to": "#7b828e",
+          "how": "use accent-600 (same scale)",
+          "ratio_after": 3.49
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 2.36,
+        "threshold": 3.0,
+        "message": "dark: border #56545d on background #1a1820 is 2.36:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.border",
+          "from": "#56545d",
+          "to": "#74717b",
+          "how": "use neutral-500 (same scale)",
+          "ratio_after": 3.67
+        },
+        "roles": [
+          "dark.border",
+          "dark.background"
+        ]
+      },
+      {
+        "id": "type.display.coverage.en_Latn.extended",
+        "component": "type",
+        "severity": "info",
+        "measured": "101/102",
+        "threshold": "100% auxiliary + punctuation",
+        "message": "Newsreader lacks English auxiliary/punctuation characters: ʻ",
+        "suggested_fix": "fine if the brand never writes them (loanwords, names); else another family"
+      },
+      {
+        "id": "type.display.web-weight",
+        "component": "type",
+        "severity": "info",
+        "measured": 105,
+        "threshold": null,
+        "message": "Newsreader: ~105 KB WOFF2 for the brief's characters (one variable file, all weights; estimate)",
+        "suggested_fix": null
+      },
+      {
+        "id": "type.text.web-weight",
+        "component": "type",
+        "severity": "info",
+        "measured": 40,
+        "threshold": null,
+        "message": "Source Sans 3: ~40 KB WOFF2 for the brief's characters (one variable file, all weights; estimate)",
+        "suggested_fix": null
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.55,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "full-color: accent #c9d0db on #ffffff is 1.55:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.55,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "on-light-background: accent #c9d0db on #ffffff is 1.55:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.55,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "symbol-only: accent #c9d0db on #ffffff is 1.55:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "cohesion.sets-close",
+        "component": "cohesion",
+        "severity": "warn",
+        "measured": [
+          "A–C",
+          "A–D",
+          "B–C",
+          "B–D"
+        ],
+        "threshold": "2 axes, 2 steps",
+        "message": "sets too alike on the axes: A–C, A–D, B–C, B–D differ by 2+ steps on fewer than 2 axes (heuristic)",
+        "suggested_fix": null
+      },
+      {
+        "id": "i18n.missing",
+        "component": "card",
+        "severity": "warn",
+        "measured": 39,
+        "threshold": 0,
+        "message": "no pt translation of the tool text; 39 label(s) shown in English",
+        "suggested_fix": "translate assets/i18n/en.json (keep keys and {placeholders}) to pt and save it as <work>/i18n.json with \"_lang\": \"pt\", then re-run"
+      }
+    ],
+    "defaults": {
+      "matched": []
+    }
+  },
+  "card": {
+    "ground": "dark"
+  },
+  "palette_build": {
+    "strategy": null,
+    "accent": null,
+    "light_bg": null,
+    "dark_bg": "#1a1820",
+    "neutral_tint": null,
+    "neutral_chroma": 0.018,
+    "extra": []
+  }
+}

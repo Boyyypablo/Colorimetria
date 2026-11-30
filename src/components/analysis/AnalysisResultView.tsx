@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
@@ -33,6 +40,14 @@ import { MatchCheckerModal } from "@/components/analysis/MatchCheckerModal";
 import { PaletteStudio } from "@/components/analysis/PaletteStudio";
 import { PocketCardModal } from "@/components/analysis/PocketCardModal";
 import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
+import {
+  favoritesStorageKey,
+  getFavoritesServerSnapshot,
+  getFavoritesSnapshot,
+  normalizeFavoriteId,
+  subscribeFavorites,
+  toggleStoredFavorite,
+} from "@/lib/analysis/favorites";
 import { buildPocketCardData } from "@/lib/color/pocket-card";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { formatChatWindow } from "@/lib/desk/chat-window";
@@ -177,38 +192,46 @@ function resolveGarmentKind(kind: string | undefined): GarmentKind {
 
 const TAB_META: Record<
   string,
-  { subtitle: string; icon: (active: boolean) => ReactNode }
+  { subtitlePt: string; subtitleEn: string; icon: (active: boolean) => ReactNode }
 > = {
   leitura: {
-    subtitle: "Sua estação",
+    subtitlePt: "Sua estação",
+    subtitleEn: "Your season",
     icon: () => <Sparkles size={16} aria-hidden />,
   },
   paleta: {
-    subtitle: "Espelho & cores",
+    subtitlePt: "Espelho & cores",
+    subtitleEn: "Mirror & tones",
     icon: () => <Palette size={16} aria-hidden />,
   },
   plano: {
-    subtitle: "Sob medida",
+    subtitlePt: "Sob medida",
+    subtitleEn: "Tailored plan",
     icon: () => <ClipboardList size={16} aria-hidden />,
   },
   looks: {
-    subtitle: "Roupas & make",
+    subtitlePt: "Roupas & make",
+    subtitleEn: "Clothes & make",
     icon: () => <Shirt size={16} aria-hidden />,
   },
   orientacoes: {
-    subtitle: "Guia prático",
+    subtitlePt: "Guia prático",
+    subtitleEn: "Practical guide",
     icon: () => <Compass size={16} aria-hidden />,
   },
   cuidados: {
-    subtitle: "Sua pele",
+    subtitlePt: "Sua pele",
+    subtitleEn: "Your skin",
     icon: () => <Droplets size={16} aria-hidden />,
   },
   feedback: {
-    subtitle: "Calibrar",
+    subtitlePt: "Calibrar",
+    subtitleEn: "Calibrate",
     icon: () => <Heart size={16} aria-hidden />,
   },
   consultora: {
-    subtitle: "Atendimento",
+    subtitlePt: "Atendimento",
+    subtitleEn: "1-on-1 chat",
     icon: () => <MessageCircleHeart size={16} aria-hidden />,
   },
 };
@@ -238,6 +261,9 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
   const [activeTab, setActiveTab] = useState(firstTab);
   const [direction, setDirection] = useState<1 | -1>(1);
   const [topicFilter, setTopicFilter] = useState<string>("all");
+  const [looksFilter, setLooksFilter] = useState<
+    "all" | "clothing" | "makeup" | "favorites"
+  >("all");
   const [pocketOpen, setPocketOpen] = useState(false);
   const [matcherOpen, setMatcherOpen] = useState(false);
   const [careSummary, setCareSummary] = useState<CareLiveSummary | null>(
@@ -245,6 +271,30 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
   );
   const pocketTriggerRef = useRef<HTMLButtonElement | null>(null);
   const matcherTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const tabButtonRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const looksFavKey = favoritesStorageKey(props.analysisId, "looks");
+  const favoriteLookIds = useSyncExternalStore(
+    subscribeFavorites,
+    () => getFavoritesSnapshot(looksFavKey),
+    getFavoritesServerSnapshot,
+  );
+  const favoriteLookSet = useMemo(() => new Set(favoriteLookIds), [favoriteLookIds]);
+
+  function toggleLookFavorite(lookId: string) {
+    toggleStoredFavorite(looksFavKey, lookId);
+  }
+
+  useEffect(() => {
+    const activeButton = tabButtonRefs.current[activeTab];
+    if (activeButton && typeof activeButton.scrollIntoView === "function") {
+      activeButton.scrollIntoView({
+        behavior: "smooth",
+        inline: "center",
+        block: "nearest",
+      });
+    }
+  }, [activeTab]);
 
   const careWindow = useMemo(
     () =>
@@ -268,12 +318,30 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
       props.navItems.map((item) => item.href.replace("#", "")),
     );
     const applyHash = () => {
+      const params = new URLSearchParams(window.location.search);
+      const toolParam = params.get("tool");
+      if (toolParam === "pocket" || toolParam === "matcher") {
+        if (validIds.has("paleta")) setActiveTab("paleta");
+        if (toolParam === "pocket") {
+          setPocketOpen(true);
+        } else {
+          setMatcherOpen(true);
+        }
+        params.delete("tool");
+        const nextSearch = params.toString();
+        const nextHash = window.location.hash || (validIds.has("paleta") ? "#paleta" : "");
+        window.history.replaceState(
+          null,
+          "",
+          `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${nextHash}`,
+        );
+        return;
+      }
       const hash = window.location.hash.replace(/^#/, "");
       if (hash && validIds.has(hash)) {
         setActiveTab(hash);
         return;
       }
-      const params = new URLSearchParams(window.location.search);
       if (params.has("payment_status") && validIds.has("consultora")) {
         setActiveTab("consultora");
       }
@@ -397,6 +465,9 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                 return (
                   <motion.button
                     key={tab.id}
+                    ref={(node) => {
+                      tabButtonRefs.current[tab.id] = node;
+                    }}
                     id={`tab-${tab.id}`}
                     type="button"
                     role="tab"
@@ -428,7 +499,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           {tab.id === "consultora" &&
                           showConsultoraUnreadBadge ? (
                             <span className="ar-dock__unread-pill">
-                              Nova mensagem
+                              {isEn ? "New message" : "Nova mensagem"}
                             </span>
                           ) : null}
                           {tab.id === "paleta" && previewSwatches.length > 0 ? (
@@ -444,7 +515,11 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           ) : null}
                         </span>
                         <span className="ar-dock__sub">
-                          {meta?.subtitle || `Passo 0${idx + 1}`}
+                          {meta
+                            ? isEn
+                              ? meta.subtitleEn
+                              : meta.subtitlePt
+                            : `${isEn ? "Step" : "Passo"} 0${idx + 1}`}
                         </span>
                       </span>
                     </span>
@@ -591,6 +666,69 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                       )}
                       {props.sisterNote && (
                         <p className="ar-hero__desc">{props.sisterNote}</p>
+                      )}
+
+                      {(paletteUse.length > 0 || props.isOwner) && (
+                        <div
+                          className="ar-quick-tools"
+                          aria-label={
+                            isEn ? "Use your palette now" : "Usar minha cartela agora"
+                          }
+                        >
+                          <p className="ar-quick-tools__label">
+                            {isEn ? "Use your palette right away" : "Usar sua cartela agora"}
+                          </p>
+                          <div className="ar-quick-tools__grid">
+                            {paletteUse.length > 0 ? (
+                              <button
+                                type="button"
+                                className="ar-quick-tools__btn ar-quick-tools__btn--accent"
+                                onClick={() => openTab("paleta")}
+                              >
+                                <Palette size={15} aria-hidden />
+                                <span>
+                                  {isEn ? "Color mirror" : "Provar no espelho"}
+                                </span>
+                              </button>
+                            ) : null}
+                            {pocketCardData ? (
+                              <button
+                                type="button"
+                                className="ar-quick-tools__btn"
+                                onClick={() => setPocketOpen(true)}
+                              >
+                                <Bookmark size={15} aria-hidden />
+                                <span>
+                                  {isEn ? "Pocket card 9:16" : "Cartela de bolso"}
+                                </span>
+                              </button>
+                            ) : null}
+                            {paletteUse.length > 0 ? (
+                              <button
+                                type="button"
+                                className="ar-quick-tools__btn"
+                                onClick={() => setMatcherOpen(true)}
+                              >
+                                <Pipette size={15} aria-hidden />
+                                <span>
+                                  {isEn ? "Check a shade" : "Combina comigo?"}
+                                </span>
+                              </button>
+                            ) : null}
+                            {props.isOwner ? (
+                              <button
+                                type="button"
+                                className="ar-quick-tools__btn"
+                                onClick={() => openTab("consultora")}
+                              >
+                                <MessageCircleHeart size={15} aria-hidden />
+                                <span>
+                                  {isEn ? "Specialist chat" : "Falar com consultora"}
+                                </span>
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
                       )}
 
                       {props.evaluation && (
@@ -834,6 +972,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                   </div>
 
                   <PaletteStudio
+                    analysisId={props.analysisId}
                     photoUrl={props.photoUrl}
                     seasonName={props.seasonName}
                     useColors={paletteUse}
@@ -968,119 +1107,301 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
               </motion.div>
             )}
 
-            {activeTab === "looks" && hasLooks && (
-              <motion.div
-                key="looks"
-                id="panel-looks"
-                role="tabpanel"
-                aria-labelledby="tab-looks"
-                className="ar-window ar-body"
-                initial={{ opacity: 0, x: direction * 24 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: direction * -24 }}
-                transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <section id="looks" className="ar-section">
-                  <div className="ar-section__head">
-                    <h2 className="ar-section__title">Looks e Maquiagem</h2>
-                    <span className="ar-section__label">
-                      Peças e tons da cartela
-                    </span>
-                  </div>
+            {activeTab === "looks" && hasLooks && (() => {
+              const clothingWithIds = props.looks.clothing.map((item, idx) => ({
+                item,
+                idx,
+                favId: normalizeFavoriteId(`clothing:${item.hex}:${item.label}`),
+              }));
+              const makeupGroupsWithIds = makeupLookGroups.map((group) => ({
+                ...group,
+                titleDisplay: isEn
+                  ? group.key === "lipstick"
+                    ? "Lipsticks"
+                    : group.key === "eyeshadow"
+                      ? "Eyeshadows"
+                      : "Base & skin"
+                  : group.title,
+                entries: group.items.map((item, idx) => ({
+                  item,
+                  idx,
+                  favId: normalizeFavoriteId(`${group.key}:${item.hex}:${item.label}`),
+                })),
+              }));
 
-                  <div className="ar-looks-grid">
-                    {props.looks.clothing.length > 0 && (
-                      <article className="ar-look-card ar-look-card--wardrobe">
-                        <header className="ar-look-card__head">
-                          <h3 className="ar-look-card__title">
-                            Peças-modelo na sua paleta
-                          </h3>
-                          <span className="ar-look-card__count">
-                            {props.looks.clothing.length}{" "}
-                            {props.looks.clothing.length === 1
-                              ? "peça"
-                              : "peças"}
-                          </span>
-                        </header>
-                        <div className="ar-garment-grid">
-                          {props.looks.clothing.map((item, idx) => {
-                            const kind = resolveGarmentKind(item.garment);
-                            return (
-                              <div
-                                key={`${item.hex}-${item.label}-${idx}`}
-                                className="ar-garment-card"
-                              >
-                                <GarmentPreview
-                                  kind={kind}
-                                  hex={item.hex}
-                                  label={item.label}
-                                  photoUrl={item.photoUrl}
-                                />
-                                <p className="ar-garment-card__kind">
-                                  {item.garmentLabel || GARMENT_LABEL[kind]}
-                                </p>
-                                <p className="ar-garment-card__name">
-                                  {item.label}
-                                </p>
-                                <p className="ar-garment-card__hex">
-                                  {item.hex}
-                                </p>
-                                {item.why ? (
-                                  <p className="ar-garment-card__why">
-                                    {item.why}
-                                  </p>
-                                ) : null}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </article>
-                    )}
+              const visibleClothing =
+                looksFilter === "makeup"
+                  ? []
+                  : looksFilter === "favorites"
+                    ? clothingWithIds.filter((e) => favoriteLookSet.has(e.favId))
+                    : clothingWithIds;
 
-                    {makeupLookGroups.map((group) => (
-                      <article key={group.key} className="ar-look-card">
-                        <header className="ar-look-card__head">
-                          <h3 className="ar-look-card__title">{group.title}</h3>
-                          <span className="ar-look-card__count">
-                            {group.items.length}{" "}
-                            {group.items.length === 1 ? "tom" : "tons"}
+              const visibleMakeupGroups =
+                looksFilter === "clothing"
+                  ? []
+                  : makeupGroupsWithIds
+                      .map((g) => ({
+                        ...g,
+                        entries:
+                          looksFilter === "favorites"
+                            ? g.entries.filter((e) => favoriteLookSet.has(e.favId))
+                            : g.entries,
+                      }))
+                      .filter((g) => g.entries.length > 0);
+
+              const totalLookFavs =
+                clothingWithIds.filter((e) => favoriteLookSet.has(e.favId)).length +
+                makeupGroupsWithIds.reduce(
+                  (sum, g) =>
+                    sum +
+                    g.entries.filter((e) => favoriteLookSet.has(e.favId)).length,
+                  0,
+                );
+
+              const hasAnyVisible =
+                visibleClothing.length > 0 || visibleMakeupGroups.length > 0;
+
+              return (
+                <motion.div
+                  key="looks"
+                  id="panel-looks"
+                  role="tabpanel"
+                  aria-labelledby="tab-looks"
+                  className="ar-window ar-body"
+                  initial={{ opacity: 0, x: direction * 24 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: direction * -24 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <section id="looks" className="ar-section">
+                    <div className="ar-section__head">
+                      <h2 className="ar-section__title">
+                        {isEn ? "Looks & Makeup" : "Looks e Maquiagem"}
+                      </h2>
+                      <span className="ar-section__label">
+                        {isEn ? "Pieces & shades from your palette" : "Peças e tons da cartela"}
+                      </span>
+                    </div>
+
+                    <div
+                      className="ar-topic-filters"
+                      role="group"
+                      aria-label={isEn ? "Filter looks" : "Filtrar looks e maquiagem"}
+                    >
+                      <button
+                        type="button"
+                        className={`ar-topic-filter${looksFilter === "all" ? " ar-topic-filter--on" : ""}`}
+                        aria-pressed={looksFilter === "all"}
+                        onClick={() => setLooksFilter("all")}
+                      >
+                        {isEn ? "All" : "Tudo"}
+                      </button>
+                      {props.looks.clothing.length > 0 ? (
+                        <button
+                          type="button"
+                          className={`ar-topic-filter${looksFilter === "clothing" ? " ar-topic-filter--on" : ""}`}
+                          aria-pressed={looksFilter === "clothing"}
+                          onClick={() => setLooksFilter("clothing")}
+                        >
+                          <Shirt size={13} aria-hidden />
+                          <span>
+                            {isEn ? "Wardrobe" : "Roupas"} ({props.looks.clothing.length})
                           </span>
-                        </header>
-                        <div className="ar-look-card__body">
-                          {group.items.map((item, idx) => (
-                            <div
-                              key={`${group.key}-${item.hex}-${idx}`}
-                              className="ar-look-card__row"
-                            >
-                              <span
-                                className="ar-look-card__dot"
-                                style={{ background: item.hex }}
-                                aria-hidden
-                              />
-                              <div className="ar-look-card__row-copy">
-                                <div className="ar-look-card__row-head">
-                                  <span className="ar-look-card__row-value">
-                                    {item.label}
-                                  </span>
-                                  <span className="ar-look-card__row-hex">
-                                    {item.hex}
-                                  </span>
-                                </div>
-                                {item.why ? (
-                                  <p className="ar-look-card__row-why">
-                                    {item.why}
-                                  </p>
-                                ) : null}
-                              </div>
+                        </button>
+                      ) : null}
+                      {makeupLookGroups.length > 0 ? (
+                        <button
+                          type="button"
+                          className={`ar-topic-filter${looksFilter === "makeup" ? " ar-topic-filter--on" : ""}`}
+                          aria-pressed={looksFilter === "makeup"}
+                          onClick={() => setLooksFilter("makeup")}
+                        >
+                          <Sparkles size={13} aria-hidden />
+                          <span>{isEn ? "Makeup" : "Maquiagem"}</span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className={`ar-topic-filter ar-topic-filter--fav${looksFilter === "favorites" ? " ar-topic-filter--on" : ""}`}
+                        aria-pressed={looksFilter === "favorites"}
+                        onClick={() => setLooksFilter("favorites")}
+                      >
+                        <Heart size={13} aria-hidden />
+                        <span>
+                          {isEn ? "Saved" : "Favoritas"} ({totalLookFavs})
+                        </span>
+                      </button>
+                    </div>
+
+                    {!hasAnyVisible ? (
+                      <p className="ar-palette-empty">
+                        {isEn
+                          ? "Tap the heart on any garment or makeup tone to build your personal shopping list. "
+                          : "Toque no coração em qualquer peça ou tom de maquiagem para montar sua lista pessoal de compras. "}
+                        <button
+                          type="button"
+                          className="ar-palette-empty__reset"
+                          onClick={() => setLooksFilter("all")}
+                        >
+                          {isEn ? "Show all looks" : "Ver todos os looks"}
+                        </button>
+                      </p>
+                    ) : (
+                      <div className="ar-looks-grid">
+                        {visibleClothing.length > 0 && (
+                          <article className="ar-look-card ar-look-card--wardrobe">
+                            <header className="ar-look-card__head">
+                              <h3 className="ar-look-card__title">
+                                {isEn
+                                  ? "Key garments in your palette"
+                                  : "Peças-modelo na sua paleta"}
+                              </h3>
+                              <span className="ar-look-card__count">
+                                {visibleClothing.length}{" "}
+                                {visibleClothing.length === 1
+                                  ? isEn
+                                    ? "piece"
+                                    : "peça"
+                                  : isEn
+                                    ? "pieces"
+                                    : "peças"}
+                              </span>
+                            </header>
+                            <div className="ar-garment-grid">
+                              {visibleClothing.map(({ item, idx, favId }) => {
+                                const kind = resolveGarmentKind(item.garment);
+                                const isFav = favoriteLookSet.has(favId);
+                                return (
+                                  <div
+                                    key={`${item.hex}-${item.label}-${idx}`}
+                                    className="ar-garment-card ar-garment-card--interactive"
+                                  >
+                                    <button
+                                      type="button"
+                                      className={`ar-fav-btn ar-fav-btn--corner${isFav ? " ar-fav-btn--on" : ""}`}
+                                      aria-pressed={isFav}
+                                      aria-label={
+                                        isFav
+                                          ? isEn
+                                            ? `Remove ${item.label} from saved`
+                                            : `Remover ${item.label} das favoritas`
+                                          : isEn
+                                            ? `Save ${item.label}`
+                                            : `Favoritar ${item.label}`
+                                      }
+                                      onClick={() => toggleLookFavorite(favId)}
+                                    >
+                                      <Heart
+                                        size={13}
+                                        fill={isFav ? "currentColor" : "none"}
+                                        aria-hidden
+                                      />
+                                    </button>
+                                    <GarmentPreview
+                                      kind={kind}
+                                      hex={item.hex}
+                                      label={item.label}
+                                      photoUrl={item.photoUrl}
+                                    />
+                                    <p className="ar-garment-card__kind">
+                                      {item.garmentLabel || GARMENT_LABEL[kind]}
+                                    </p>
+                                    <p className="ar-garment-card__name">
+                                      {item.label}
+                                    </p>
+                                    <p className="ar-garment-card__hex">
+                                      {item.hex}
+                                    </p>
+                                    {item.why ? (
+                                      <p className="ar-garment-card__why">
+                                        {item.why}
+                                      </p>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
                             </div>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </section>
-              </motion.div>
-            )}
+                          </article>
+                        )}
+
+                        {visibleMakeupGroups.map((group) => (
+                          <article key={group.key} className="ar-look-card">
+                            <header className="ar-look-card__head">
+                              <h3 className="ar-look-card__title">
+                                {group.titleDisplay}
+                              </h3>
+                              <span className="ar-look-card__count">
+                                {group.entries.length}{" "}
+                                {group.entries.length === 1
+                                  ? isEn
+                                    ? "shade"
+                                    : "tom"
+                                  : isEn
+                                    ? "shades"
+                                    : "tons"}
+                              </span>
+                            </header>
+                            <div className="ar-look-card__body">
+                              {group.entries.map(({ item, idx, favId }) => {
+                                const isFav = favoriteLookSet.has(favId);
+                                return (
+                                  <div
+                                    key={`${group.key}-${item.hex}-${idx}`}
+                                    className="ar-look-card__row"
+                                  >
+                                    <span
+                                      className="ar-look-card__dot"
+                                      style={{ background: item.hex }}
+                                      aria-hidden
+                                    />
+                                    <div className="ar-look-card__row-copy">
+                                      <div className="ar-look-card__row-head">
+                                        <span className="ar-look-card__row-value">
+                                          {item.label}
+                                        </span>
+                                        <span className="ar-look-card__row-hex">
+                                          {item.hex}
+                                        </span>
+                                      </div>
+                                      {item.why ? (
+                                        <p className="ar-look-card__row-why">
+                                          {item.why}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                    <button
+                                      type="button"
+                                      className={`ar-fav-btn ar-fav-btn--row${isFav ? " ar-fav-btn--on" : ""}`}
+                                      aria-pressed={isFav}
+                                      aria-label={
+                                        isFav
+                                          ? isEn
+                                            ? `Remove ${item.label} from saved`
+                                            : `Remover ${item.label} das favoritas`
+                                          : isEn
+                                            ? `Save ${item.label}`
+                                            : `Favoritar ${item.label}`
+                                      }
+                                      onClick={() => toggleLookFavorite(favId)}
+                                    >
+                                      <Heart
+                                        size={13}
+                                        fill={isFav ? "currentColor" : "none"}
+                                        aria-hidden
+                                      />
+                                    </button>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                </motion.div>
+              );
+            })()}
 
             {activeTab === "orientacoes" && props.coachingBlocks.length > 0 && (
               <motion.div
@@ -1247,6 +1568,12 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                     corrections={props.feedback.corrections}
                     aiChanges={props.feedback.aiChanges}
                     initialVotes={props.feedback.initialVotes}
+                    onOpenPocketCard={
+                      pocketCardData ? () => setPocketOpen(true) : undefined
+                    }
+                    onOpenConsultant={
+                      props.isOwner ? () => openTab("consultora") : undefined
+                    }
                   />
                 </section>
               </motion.div>
@@ -1377,6 +1704,9 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
         useColors={matcherUseColors}
         lipstickColors={props.looks.lipstick}
         avoidColors={props.avoidColors}
+        onAskConsultant={
+          props.isOwner ? () => openTab("consultora") : undefined
+        }
       />
     </div>
   );

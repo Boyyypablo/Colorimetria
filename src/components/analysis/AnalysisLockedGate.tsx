@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Lock, Sparkles } from "lucide-react";
+import { Check, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
 import { PaymentCheckout } from "@/components/payments/PaymentCheckout";
 import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
 import type { PaywallTeaser } from "@/lib/analysis/result-view-data";
+import { resolveColorName } from "@/lib/color/color-names";
 import type { MarketPricingSummary } from "@/lib/payments/config";
 
 const LOCKED_PLACEHOLDER_TONES = [
@@ -28,6 +29,8 @@ type Props = {
   mode: "needs_retake" | "payment_required";
   failedTips: string[];
   priceLabel: string;
+  renewalPriceLabel?: string;
+  goalLabels?: string[];
   markets?: {
     BRL: MarketPricingSummary;
     USD: MarketPricingSummary;
@@ -41,12 +44,18 @@ export function AnalysisLockedGate({
   mode,
   failedTips,
   priceLabel,
+  renewalPriceLabel,
+  goalLabels = [],
   markets,
   teaser,
 }: Props) {
   const router = useRouter();
   const { currency, isEn } = useI18n();
   const activePriceLabel = markets?.[currency]?.analysisPriceLabel ?? priceLabel;
+  const activeRenewalPriceLabel =
+    markets?.[currency]?.chatExtensionPriceLabel ??
+    renewalPriceLabel ??
+    "";
 
   if (mode === "needs_retake") {
     return (
@@ -116,6 +125,7 @@ export function AnalysisLockedGate({
 
   const sampleColors = teaser?.sampleColors ?? [];
   const lockedCount = teaser?.lockedCount ?? 10;
+  const visibleGoals = goalLabels.slice(0, 4);
 
   return (
     <section className="shell pay-gate" aria-labelledby="locked-heading">
@@ -143,18 +153,50 @@ export function AnalysisLockedGate({
           <p className="pay-gate__lead">
             {isEn ? (
               <>
-                Your photo was cleared. The full reading, your palette, and 3
-                days of chat with your specialist are{" "}
-                <strong>{activePriceLabel}</strong>.
+                Your photo passed our lighting check. Unlock your full reading,
+                shopping tools, and 3 days of 1-on-1 specialist chat for a
+                one-time payment of <strong>{activePriceLabel}</strong>.
               </>
             ) : (
               <>
-                A foto foi conferida. A avaliação completa, a cartela e 3 dias
-                de chat com a sua consultora saem por{" "}
+                Sua foto passou na conferência de luz. Libere a avaliação
+                completa, as ferramentas de compra e 3 dias de chat individual
+                com consultora por um pagamento único de{" "}
                 <strong>{activePriceLabel}</strong>.
               </>
             )}
           </p>
+
+          <ul
+            className="pay-gate__trust-strip"
+            aria-label={isEn ? "Purchase guarantees" : "Garantias"}
+          >
+            <li>
+              <ShieldCheck size={14} aria-hidden />
+              <span>{isEn ? "One-time · No subscription" : "Pagamento único · Sem assinatura"}</span>
+            </li>
+            <li>
+              <Check size={14} aria-hidden />
+              <span>{isEn ? "Photo verified first" : "Foto conferida antes de pagar"}</span>
+            </li>
+            <li>
+              <Check size={14} aria-hidden />
+              <span>{isEn ? "Human specialist in chat" : "Consultora humana no chat"}</span>
+            </li>
+          </ul>
+
+          {visibleGoals.length > 0 ? (
+            <div className="pay-gate__goals" aria-label={isEn ? "Prepared for your goals" : "Preparada para seus objetivos"}>
+              <span className="pay-gate__goals-label">
+                {isEn ? "Tailored for:" : "Preparada para:"}
+              </span>
+              {visibleGoals.map((goal) => (
+                <span key={goal} className="pay-gate__goal-pill">
+                  {goal}
+                </span>
+              ))}
+            </div>
+          ) : null}
 
           <div
             className="pay-teaser"
@@ -184,89 +226,130 @@ export function AnalysisLockedGate({
               </div>
             ) : null}
 
-            <div className="pay-teaser__swatches">
+            <div className="pay-teaser__grid">
               {sampleColors.map((hex, idx) => (
                 <div
                   key={`${hex}-${idx}`}
                   className="pay-teaser__swatch pay-teaser__swatch--open"
-                  style={{ background: hex }}
                   title={hex}
                 >
-                  <span className="pay-teaser__swatch-tag">
-                    {isEn ? "Sample" : "Amostra"}
+                  <span
+                    className="pay-teaser__swatch-fill"
+                    style={{ background: hex }}
+                    aria-hidden
+                  />
+                  <span className="pay-teaser__swatch-meta">
+                    <span className="pay-teaser__swatch-tag">
+                      {isEn ? "Sample" : "Amostra"}
+                    </span>
+                    <span className="pay-teaser__swatch-hex">
+                      {resolveColorName(hex)}
+                    </span>
                   </span>
                 </div>
               ))}
-              {Array.from({ length: Math.min(lockedCount, 9) }).map((_, i) => (
+              {Array.from({ length: Math.min(lockedCount, 10) }).map((_, i) => (
                 <div
                   key={`locked-${i}`}
                   className="pay-teaser__swatch pay-teaser__swatch--locked"
-                  style={{
-                    background:
-                      LOCKED_PLACEHOLDER_TONES[
-                        i % LOCKED_PLACEHOLDER_TONES.length
-                      ],
-                  }}
                   aria-label={
                     isEn
                       ? "Palette tone still covered"
                       : "Tom da cartela ainda reservado"
                   }
                 >
-                  <Lock size={13} aria-hidden />
+                  <span
+                    className="pay-teaser__swatch-blur"
+                    style={{
+                      background:
+                        LOCKED_PLACEHOLDER_TONES[
+                          i % LOCKED_PLACEHOLDER_TONES.length
+                        ],
+                    }}
+                    aria-hidden
+                  />
+                  <span className="pay-teaser__swatch-lock" aria-hidden>
+                    <Lock size={13} />
+                  </span>
                 </div>
               ))}
             </div>
 
             <p className="pay-teaser__caption">
               {isEn
-                ? `${sampleColors.length || 3} tones in view. The rest of the palette, your season, and the full plan wait to be unlocked.`
-                : `${sampleColors.length || 3} tons em amostra. O restante da cartela, a sua estação e o plano completo esperam a liberação.`}
+                ? `${sampleColors.length || 2} real tones unlocked in preview. The remaining ${lockedCount} tones, your season, shopping tools, and specialist chat open right after confirmation.`
+                : `${sampleColors.length || 2} tons reais em amostra. Os outros ${lockedCount} tons, sua estação, ferramentas de compra e o chat com a consultora abrem assim que o pagamento confirmar.`}
             </p>
           </div>
 
-          <ul className="pay-gate__list">
-            <li>
-              {isEn
-                ? "Your season among the 12 palettes"
-                : "Sua estação entre as 12 cartelas"}
-            </li>
-            <li>
-              {isEn
-                ? "Temperature, value, chroma, and contrast"
-                : "Temperatura, valor, croma e contraste"}
-            </li>
-            <li>
-              {isEn
-                ? "The full palette, with tones for near the face and tones that sit better farther away"
-                : "A cartela completa, com tons para perto do rosto e tons que ficam melhor mais longe"}
-            </li>
-            <li>
-              {isEn
-                ? "Direction for makeup, hair, clothes, and skin, with your specialist"
-                : "Orientações de maquiagem, cabelo, roupa e pele, com a consultora"}
-            </li>
-            <li>
-              {isEn
-                ? "3 days (72 hours) of 1-on-1 chat with your specialist, counted from payment confirmation"
-                : "3 dias (72 horas) de chat individual com a consultora, contados a partir da confirmação do pagamento"}
-            </li>
-          </ul>
+          <div className="pay-gate__tiers">
+            <div className="pay-gate__tier pay-gate__tier--now">
+              <div className="pay-gate__tier-head">
+                <span className="pay-gate__tier-tag">
+                  {isEn ? "Included now" : "Libera agora"}
+                </span>
+                <strong className="pay-gate__tier-price">
+                  {activePriceLabel}
+                </strong>
+              </div>
+              <ul className="pay-gate__list">
+                <li>
+                  {isEn
+                    ? "Your season among the 12 palettes + undertone, depth, chroma & contrast"
+                    : "Sua estação entre as 12 cartelas + temperatura, valor, croma e contraste"}
+                </li>
+                <li>
+                  {isEn
+                    ? "Interactive Wear × Avoid mirror, 9:16 pocket palette, and “Does it match?” shopping checker"
+                    : "Espelho interativo Usar × Evitar, cartela de bolso 9:16 e verificador “Combina comigo?”"}
+                </li>
+                <li>
+                  {isEn
+                    ? "Tailored guidance for clothes, makeup, hair, and skin"
+                    : "Orientações personalizadas de roupa, maquiagem, cabelo e pele"}
+                </li>
+                <li>
+                  {isEn
+                    ? "3 days (72h) of 1-on-1 chat with your specialist to validate doubts and pieces you own"
+                    : "3 dias (72h) de chat individual com consultora para validar dúvidas e peças do seu armário"}
+                </li>
+              </ul>
+            </div>
+
+            {activeRenewalPriceLabel ? (
+              <div className="pay-gate__tier pay-gate__tier--later">
+                <div className="pay-gate__tier-head">
+                  <span className="pay-gate__tier-tag">
+                    {isEn ? "Optional later · Never auto-renews" : "Opcional depois · Nunca renova sozinho"}
+                  </span>
+                  <strong className="pay-gate__tier-price">
+                    {activeRenewalPriceLabel}
+                  </strong>
+                </div>
+                <p className="pay-gate__tier-desc">
+                  {isEn
+                    ? "After your 3 days end, your palette and chat history stay open to read forever. Only pay again if you ever want 3 more days of live chat with your specialist."
+                    : "Depois dos 3 dias, sua cartela e o histórico do chat continuam abertos para consulta. Você só paga de novo se quiser abrir mais 72h de conversa com a consultora."}
+                </p>
+              </div>
+            ) : null}
+          </div>
 
           <PaymentCheckout
             sku="ANALYSIS"
             analysisId={analysisId}
+            compact
             title={
               isEn
-                ? `Unlock the reading and palette — ${activePriceLabel}`
-                : `Liberar avaliação e cartela — ${activePriceLabel}`
+                ? `Unlock full palette & 3-day specialist chat — ${activePriceLabel}`
+                : `Liberar avaliação, cartela e chat — ${activePriceLabel}`
             }
             onPaid={() => {
               router.refresh();
             }}
           />
 
-          <p className="pay-gate__retake-hint">
+          <p className="pay-gate__retake-link">
             {isEn
               ? "Want another photo before you pay? "
               : "Quer outra foto antes de pagar? "}

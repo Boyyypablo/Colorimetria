@@ -1,0 +1,35 @@
+{
+ "units": "symbol grid 0..100; index = position in data-glyphs (1-based)",
+ "symbol-small": [
+  {
+   "id": "initial",
+   "text": "G",
+   "location": {
+    "wght": 600,
+    "opsz": 72
+   },
+   "glyphs": [
+    {
+     "index": 1,
+     "char": "G",
+     "x0": 20.02,
+     "x1": 79.98,
+     "cap_top": 12.0,
+     "baseline": 76.0,
+     "stems": [
+      [
+       20.69,
+       33.67
+      ],
+      [
+       62.01,
+       73.23
+      ]
+     ],
+     "pen_x": 15.9,
+     "advance": 65.84
+    }
+   ]
+  }
+ ]
+}

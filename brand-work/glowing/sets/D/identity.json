@@ -1,0 +1,353 @@
+{
+  "schema": "brand-identity/identity@1",
+  "brand": {
+    "name": "Glowing",
+    "tagline": "A cor certa te revela",
+    "languages": [
+      "pt",
+      "en"
+    ],
+    "doc_lang": "pt",
+    "sector": "colorimetria pessoal e consultoria de beleza",
+    "numbers": true,
+    "copy": {
+      "sentence": {
+        "pt": "Envie uma foto em luz natural e receba sua cartela entre as 12 estações, com guia de maquiagem, guarda-roupa e chat com consultora.",
+        "en": "Send a photo in natural light and receive your palette among the 12 seasons, with a makeup and wardrobe guide plus consultant chat."
+      },
+      "nav": [
+        "Serviços",
+        "Como funciona",
+        "Preços",
+        "Dúvidas"
+      ],
+      "cta": "Começar minha cartela"
+    }
+  },
+  "set": {
+    "id": "D",
+    "name": "Nome que Brilha",
+    "recommended": false,
+    "mechanism": "O brilho mora na palavra: um corte especular no O do wordmark, Literata editorial, e tinta rosa-fria sem lavanda de produto tech.",
+    "expression_move": "O detalhe tipográfico no O é o único gesto gráfico; sem símbolo separado.",
+    "differs_by": "Atelier tipográfico contra logos de app (Color Style) e marcas de marketplace; a confiança vem da letra, não de um ícone explicativo."
+  },
+  "axes": {
+    "warm_cool": 0,
+    "classic_contemporary": -1,
+    "quiet_loud": 1,
+    "playful_serious": 0
+  },
+  "components": {
+    "logo": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "type": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "palette": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    }
+  },
+  "type": {
+    "pairing_mode": "single-family",
+    "display": {
+      "family": "Literata",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        500,
+        700
+      ],
+      "location": {
+        "wght": 600,
+        "opsz": 72
+      },
+      "features": [],
+      "case": "as-is",
+      "tracking": -25,
+      "fallback": "Georgia, serif",
+      "file": null
+    },
+    "text": {
+      "family": "Literata",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        400,
+        600
+      ],
+      "location": {
+        "wght": 400,
+        "opsz": 14
+      },
+      "features": [
+        "tnum"
+      ],
+      "case": "as-is",
+      "tracking": 0,
+      "fallback": "Georgia, serif",
+      "file": null
+    },
+    "mono": null
+  },
+  "logo": {
+    "type": "wordmark",
+    "concept": "Wordmark Glowing com um highlight cortado no interior do O — o brilho como detalhe tipográfico próprio.",
+    "symbol": null,
+    "wordmark": {
+      "text": "Glowing",
+      "role": "display",
+      "location": null,
+      "tracking": -25,
+      "case": "as-is"
+    },
+    "monogram": {
+      "letters": "G"
+    },
+    "lockups": [
+      "horizontal"
+    ],
+    "colors": {
+      "wordmark": "primary",
+      "highlight": "accent"
+    },
+    "tags": [],
+    "defect": "monogram era string; precisa ser {letters}. Detalhe no O: glyph 3 (G=1…o=3).",
+    "clear_space": {
+      "unit": "cap-height",
+      "multiple": 1,
+      "inferred": true
+    },
+    "min_size": {
+      "px": 28,
+      "mm": 10
+    }
+  },
+  "palette": "palette.json",
+  "defaults_used": [
+    {
+      "id": "wordmark-typographic",
+      "why": "Brief pede confiança sem IA/SaaS; wordmark-only com detalhe próprio evita o padrão símbolo+círculo da categoria de apps de colorimetria."
+    }
+  ],
+  "rationale": [
+    {
+      "claim": "Literata PASS com tnum; não é Fraunces (default AI) nem Playfair atual do site.",
+      "evidence": "measured",
+      "source": "fonts audit Literata PASS"
+    },
+    {
+      "claim": "Rosa-tinta #7a4054 + highlight #f0c9b8: beleza humana, sem teal de app nem laranja Pandami.",
+      "evidence": "judgement",
+      "source": "brief attributes confiança/brilho/beleza"
+    }
+  ],
+  "derived": [
+    {
+      "file": "card.png",
+      "requires": [
+        "logo",
+        "type",
+        "palette"
+      ],
+      "inputs_sha256": "732ba1495b4cd9cf338889293fc0a393331f8ddae16bd71b0f4230f52eac3819"
+    }
+  ],
+  "audit": {
+    "schema": "brand-identity/audit@1",
+    "passed": true,
+    "counts": {
+      "gate": 0,
+      "warn": 6,
+      "info": 5
+    },
+    "findings": [
+      {
+        "id": "palette.contrast.light.accent-on-background",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 1.43,
+        "threshold": 3.0,
+        "message": "light: accent #f0c9b8 on background #faf7f8 is 1.43:1, below 3.0:1 (accent fill against the page (needs a label or border if lower); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.accent",
+          "from": "#f0c9b8",
+          "to": "#a17967",
+          "how": "use accent-600 (same scale)",
+          "ratio_after": 3.62
+        },
+        "roles": [
+          "light.accent",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.light.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.36,
+        "threshold": 3.0,
+        "message": "light: border #dcd5d7 on background #faf7f8 is 1.36:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.border",
+          "from": "#dcd5d7",
+          "to": "#958e90",
+          "how": "darken by OKLCH L -0.22, same hue",
+          "ratio_after": 3.01
+        },
+        "roles": [
+          "light.border",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.link-on-text",
+        "component": "palette",
+        "severity": "info",
+        "measured": 2.65,
+        "threshold": 3.0,
+        "message": "dark: link #c78399 on text #f5f2f3 is 2.65:1, below 3.0:1 (underline links in dark mode (WCAG G183: without underline a link needs 3:1 against body text); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.link",
+          "from": "#c78399",
+          "to": "#ac657d",
+          "how": "use primary-600 (same scale)",
+          "ratio_after": 3.84
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.86,
+        "threshold": 3.0,
+        "message": "dark: border #4a3d41 on background #160c0f is 1.86:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.border",
+          "from": "#4a3d41",
+          "to": "#7b6f73",
+          "how": "use neutral-500 (same scale)",
+          "ratio_after": 3.99
+        },
+        "roles": [
+          "dark.border",
+          "dark.background"
+        ]
+      },
+      {
+        "id": "palette.structure.lightness-range",
+        "component": "palette",
+        "severity": "info",
+        "measured": [
+          34.9,
+          83.8
+        ],
+        "threshold": [
+          30,
+          85
+        ],
+        "message": "no brand/action colour is very light (L* >= 85) and none is very dark (L* <= 30); the neutrals carry the extremes, which is fine for most identities",
+        "suggested_fix": null,
+        "roles": [
+          "brand",
+          "light.primary",
+          "light.accent"
+        ]
+      },
+      {
+        "id": "type.display+text.web-weight",
+        "component": "type",
+        "severity": "info",
+        "measured": 129,
+        "threshold": null,
+        "message": "Literata: ~129 KB WOFF2 for the brief's characters (one variable file, all weights; estimate)",
+        "suggested_fix": null
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.43,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "full-color: accent #f0c9b8 on #faf7f8 is 1.43:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 1.43,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "on-light-background: accent #f0c9b8 on #faf7f8 is 1.43:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.small-size",
+        "component": "logo",
+        "severity": "warn",
+        "measured": {
+          "stroke_px2": 2.63,
+          "gap_px2": 0.68
+        },
+        "threshold": "1 px (raster erosion test, heuristic, uncalibrated)",
+        "message": "symbol-small at 16 px: features narrower than 1 px (lost 2.63 px², clogged 0.68 px²)",
+        "suggested_fix": "add or simplify symbol-small.svg: fewer, bolder parts"
+      },
+      {
+        "id": "cohesion.sets-close",
+        "component": "cohesion",
+        "severity": "warn",
+        "measured": [
+          "A–C",
+          "A–D",
+          "B–C",
+          "B–D"
+        ],
+        "threshold": "2 axes, 2 steps",
+        "message": "sets too alike on the axes: A–C, A–D, B–C, B–D differ by 2+ steps on fewer than 2 axes (heuristic)",
+        "suggested_fix": null
+      },
+      {
+        "id": "i18n.missing",
+        "component": "card",
+        "severity": "warn",
+        "measured": 38,
+        "threshold": 0,
+        "message": "no pt translation of the tool text; 38 label(s) shown in English",
+        "suggested_fix": "translate assets/i18n/en.json (keep keys and {placeholders}) to pt and save it as <work>/i18n.json with \"_lang\": \"pt\", then re-run"
+      }
+    ],
+    "defaults": {
+      "matched": []
+    }
+  },
+  "palette_build": {
+    "strategy": null,
+    "accent": null,
+    "light_bg": "#faf7f8",
+    "dark_bg": null,
+    "neutral_tint": null,
+    "neutral_chroma": 0.02,
+    "extra": []
+  }
+}

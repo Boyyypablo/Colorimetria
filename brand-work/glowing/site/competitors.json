@@ -1,0 +1,284 @@
+{
+  "schema": "brand-identity/competitors@1",
+  "measuredAt": "2026-11-30T06:02:34.917Z",
+  "note": "Measured hex values approximate public websites; roles are unconfirmed proposals.",
+  "sites": [
+    {
+      "url": "https://pandami.com.br/",
+      "host": "pandami.com.br",
+      "status": "ok",
+      "title": "Visagismo com IA | Descubra o melhor visual",
+      "siteName": "PandaMi",
+      "description": "Descubra o melhor visual com visagismo inteligente! Análise em 30 segundos, teste de 7 dias!",
+      "lang": "pt-BR",
+      "themeColor": null,
+      "darkModeSupport": false,
+      "roles": {
+        "background": "#ffffff",
+        "surface": "#ffffff",
+        "surfaceAlt": "#f4f4f5",
+        "border": "#e2e8f0",
+        "text": "#020817",
+        "textMuted": "#f1f5f9",
+        "primary": "#da7949",
+        "onPrimary": "#ffffff",
+        "accent": "#007857",
+        "onAccent": "#0f172a",
+        "link": "#4a5565",
+        "focus": "#2563eb",
+        "danger": "#ef4444"
+      },
+      "confidence": {
+        "background": 0.85,
+        "surface": 0.95,
+        "surfaceAlt": 0.4,
+        "border": 0.96,
+        "text": 0.85,
+        "textMuted": 0.7,
+        "primary": 0.9,
+        "onPrimary": 0.85,
+        "accent": 0.32,
+        "onAccent": 0.85,
+        "link": 0.87,
+        "focus": 0.7,
+        "danger": 0.45
+      },
+      "notes": [],
+      "brandColors": [
+        "#da7949",
+        "#007857"
+      ],
+      "topColors": [
+        {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.000 90)",
+          "score": 911.25,
+          "areaShare": 0.5693,
+          "roles": [
+            "background",
+            "surface",
+            "onPrimary"
+          ]
+        },
+        {
+          "hex": "#fafafa",
+          "oklch": "oklch(98.5% 0.000 90)",
+          "score": 701.55,
+          "areaShare": 0.4617,
+          "roles": []
+        },
+        {
+          "hex": "#262626",
+          "oklch": "oklch(26.9% 0.000 90)",
+          "score": 217.14,
+          "areaShare": 0.1071,
+          "roles": []
+        },
+        {
+          "hex": "#171717",
+          "oklch": "oklch(20.5% 0.000 90)",
+          "score": 167.27,
+          "areaShare": 0,
+          "roles": []
+        },
+        {
+          "hex": "#364153",
+          "oklch": "oklch(37.3% 0.034 260)",
+          "score": 102.33,
+          "areaShare": 0,
+          "roles": []
+        },
+        {
+          "hex": "#f4f4f5",
+          "oklch": "oklch(96.7% 0.001 286)",
+          "score": 74.09,
+          "areaShare": 0.0488,
+          "roles": [
+            "surfaceAlt"
+          ]
+        },
+        {
+          "hex": "#e5e7eb",
+          "oklch": "oklch(92.8% 0.006 265)",
+          "score": 99.36,
+          "areaShare": 0,
+          "roles": []
+        },
+        {
+          "hex": "#4a5565",
+          "oklch": "oklch(44.6% 0.030 258)",
+          "score": 57.72,
+          "areaShare": 0,
+          "roles": [
+            "link"
+          ]
+        }
+      ],
+      "nHues": 1,
+      "hues": [
+        46
+      ],
+      "lightnessRange": [
+        0.2,
+        1
+      ],
+      "strategy": "tokens",
+      "fonts": {
+        "heading": "Fahkwang, \"Fahkwang Fallback\", Ubuntu, \"Ubuntu Fallback\", ui-sans-serif, system-ui, sans-serif, ui-sans-serif, system-ui, sans-serif",
+        "body": "Ubuntu, \"Ubuntu Fallback\", ui-sans-serif, system-ui, sans-serif",
+        "paragraph": "Ubuntu, \"Ubuntu Fallback\", ui-sans-serif, system-ui, sans-serif",
+        "loaded": [
+          "Ubuntu 400 normal",
+          "Ubuntu 500 normal",
+          "Ubuntu 700 normal",
+          "Ubuntu Fallback normal normal",
+          "Fahkwang 500 normal",
+          "Fahkwang 700 normal"
+        ]
+      },
+      "screenshot": "competitors/pandami-com-br.png"
+    },
+    {
+      "url": "https://play.google.com/store/apps/details?id=com.standysoftware.colorstyle&hl=pt_BR",
+      "host": "play.google.com",
+      "status": "ok",
+      "title": "Colorimetria Coloração Pessoal – Apps no Google Play",
+      "siteName": null,
+      "description": "Paleta de cores pessoal, mudar cor de cabelo, maquiagem, provador para roupas",
+      "lang": "pt-BR",
+      "themeColor": null,
+      "darkModeSupport": true,
+      "roles": {
+        "background": "#ffffff",
+        "surface": "#f8f9fa",
+        "border": "#dadce0",
+        "text": "#5f6368",
+        "primary": "#00a173",
+        "onPrimary": "#202124",
+        "accent": "#0b57d0",
+        "link": "#5f6368"
+      },
+      "confidence": {
+        "background": 0.89,
+        "surface": 0.77,
+        "border": 0.83,
+        "text": 0.94,
+        "primary": 0.71,
+        "onPrimary": 0.74,
+        "accent": 0.4,
+        "link": 0.71
+      },
+      "notes": [],
+      "brandColors": [
+        "#00a173",
+        "#0b57d0"
+      ],
+      "topColors": [
+        {
+          "hex": "#ffffff",
+          "oklch": "oklch(100.0% 0.000 90)",
+          "score": 334.44,
+          "areaShare": 0.7931,
+          "roles": [
+            "background"
+          ]
+        },
+        {
+          "hex": "#5f6368",
+          "oklch": "oklch(49.8% 0.009 254)",
+          "score": 218.39,
+          "areaShare": 0,
+          "roles": [
+            "text",
+            "link"
+          ]
+        },
+        {
+          "hex": "#202124",
+          "oklch": "oklch(24.8% 0.006 271)",
+          "score": 110.86,
+          "areaShare": 0.1707,
+          "roles": [
+            "onPrimary"
+          ]
+        },
+        {
+          "hex": "#f8f9fa",
+          "oklch": "oklch(98.2% 0.002 248)",
+          "score": 20.05,
+          "areaShare": 0.0477,
+          "roles": [
+            "surface"
+          ]
+        },
+        {
+          "hex": "#e8eaed",
+          "oklch": "oklch(93.6% 0.005 258)",
+          "score": 10.52,
+          "areaShare": 0.0052,
+          "roles": []
+        },
+        {
+          "hex": "#dadce0",
+          "oklch": "oklch(89.4% 0.006 265)",
+          "score": 8.93,
+          "areaShare": 0,
+          "roles": [
+            "border"
+          ]
+        },
+        {
+          "hex": "#00a173",
+          "oklch": "oklch(62.8% 0.133 164)",
+          "score": 4.03,
+          "areaShare": 0.0016,
+          "roles": [
+            "primary"
+          ]
+        },
+        {
+          "hex": "#01875f",
+          "oklch": "oklch(55.2% 0.118 164)",
+          "score": 3.15,
+          "areaShare": 0.0013,
+          "roles": []
+        }
+      ],
+      "nHues": 4,
+      "hues": [
+        164,
+        261,
+        29,
+        84
+      ],
+      "lightnessRange": [
+        0.24,
+        1
+      ],
+      "strategy": "computed",
+      "fonts": {
+        "heading": "\"Google Sans Display\", Roboto, Arial, sans-serif",
+        "body": "\"Google Sans\", Roboto, Helvetica, Arial, sans-serif",
+        "paragraph": "\"Google Sans\", Helvetica, Arial, sans-serif",
+        "loaded": [
+          "Roboto 400 normal",
+          "Roboto 500 normal",
+          "Material Icons Extended 400 normal",
+          "Google Material Icons 400 normal",
+          "Google Sans 400 normal",
+          "Google Sans 500 normal"
+        ]
+      },
+      "screenshot": "competitors/play-google-com.png"
+    }
+  ],
+  "errors": [
+    {
+      "url": "https://www.dafiti.com.br/moda/colorimetria",
+      "host": "dafiti.com.br",
+      "status": "error",
+      "error": "net::ERR_BLOCKED_BY_CLIENT at http://www.dafiti.com.br/moda/colorimetria",
+      "blocked": false
+    }
+  ]
+}

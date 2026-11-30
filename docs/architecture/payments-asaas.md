@@ -38,7 +38,7 @@ ASAAS_ANALYSIS_PRICE_CENTS="6700"
 ASAAS_REVIEW_PRICE_CENTS="12900"
 ```
 
-Webhook: configure no Asaas apontando para `https://<host>/api/webhooks/asaas` com o token em `asaas-access-token` (header) ou `?token=`.
+Webhook: configure no Asaas apontando para `https://<host>/api/webhooks/asaas` com o token só no header `asaas-access-token`. O corpo do POST não libera o pedido: o servidor relê o pagamento na API do Asaas e só então atualiza o status, se o valor bater com o pedido.
 
 ## Riscos mitigados
 

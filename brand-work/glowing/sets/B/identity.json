@@ -1,0 +1,394 @@
+{
+  "schema": "brand-identity/identity@1",
+  "brand": {
+    "name": "Glowing",
+    "tagline": "A cor certa te revela",
+    "languages": [
+      "pt",
+      "en"
+    ],
+    "doc_lang": "pt",
+    "sector": "colorimetria pessoal e consultoria de beleza",
+    "numbers": true,
+    "copy": {
+      "sentence": {
+        "pt": "Envie uma foto em luz natural e receba sua cartela entre as 12 estações, com guia de maquiagem, guarda-roupa e chat com consultora.",
+        "en": "Send a photo in natural light and receive your palette among the 12 seasons, with a makeup and wardrobe guide plus consultant chat."
+      },
+      "nav": [
+        "Serviços",
+        "Como funciona",
+        "Preços",
+        "Dúvidas"
+      ],
+      "cta": "Começar minha cartela"
+    }
+  },
+  "set": {
+    "id": "B",
+    "name": "Amostra",
+    "recommended": false,
+    "mechanism": "Uma amostra de tecido com entalhe de polegar: o chip é a marca, a tipografia geométrica limpa acompanha a borda reta, e a paleta é um chip de cor sobre névoa fria.",
+    "expression_move": "A faixa inferior do chip é a única faixa de cor alta; o resto é quieto.",
+    "differs_by": "Mais produto-físico (amostra real) do que o marketplace Dafiti/Pandami e menos 'ícone de app' do que Color Style."
+  },
+  "axes": {
+    "warm_cool": 1,
+    "premium_accessible": 1,
+    "classic_contemporary": 1,
+    "quiet_loud": 0
+  },
+  "components": {
+    "logo": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "type": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    },
+    "palette": {
+      "mode": "new",
+      "status": "proposed",
+      "source": null,
+      "sha256": null
+    }
+  },
+  "type": {
+    "pairing_mode": "single-family",
+    "display": {
+      "family": "Figtree",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        600,
+        700
+      ],
+      "location": {
+        "wght": 650
+      },
+      "features": [],
+      "case": "as-is",
+      "tracking": -10,
+      "fallback": "system-ui, sans-serif",
+      "file": null
+    },
+    "text": {
+      "family": "Figtree",
+      "source": "google",
+      "license": "OFL-1.1",
+      "weights": [
+        400,
+        600
+      ],
+      "location": {
+        "wght": 400
+      },
+      "features": [
+        "tnum",
+        "ss02"
+      ],
+      "case": "as-is",
+      "tracking": 0,
+      "fallback": "system-ui, sans-serif",
+      "file": null
+    },
+    "mono": null
+  },
+  "logo": {
+    "type": "symbol+wordmark",
+    "concept": "Chip de amostra com entalhe de polegar e uma faixa de cor na base — a cartela como objeto.",
+    "symbol": "logo/symbol.svg",
+    "wordmark": {
+      "text": "Glowing",
+      "role": "display",
+      "location": null,
+      "tracking": -10,
+      "case": "as-is"
+    },
+    "monogram": null,
+    "lockups": [
+      "horizontal",
+      "stacked"
+    ],
+    "colors": {
+      "chip": "primary",
+      "stripe": "accent",
+      "wordmark": "text"
+    },
+    "tags": [
+      "abstract-geometric"
+    ],
+    "defect": "O entalhe superior lê como gola de camiseta; alargar o notch e a faixa para ler como chip de amostra.",
+    "clear_space": {
+      "unit": "cap-height",
+      "multiple": 1,
+      "inferred": true
+    },
+    "min_size": {
+      "px": 24,
+      "mm": 8
+    }
+  },
+  "palette": "palette.json",
+  "defaults_used": [],
+  "rationale": [
+    {
+      "claim": "Figtree com ss02 desambigua I/l/1; família única evita look 'serif premium genérico' da categoria beleza.",
+      "evidence": "judgement",
+      "source": "cohesion: expression move no chip; type quiet"
+    },
+    {
+      "claim": "Primária azul-ardósia (#3a4a5c) fora do laranja Pandami e do teal Color Style.",
+      "evidence": "measured",
+      "source": "competitors.json"
+    }
+  ],
+  "derived": [
+    {
+      "file": "card.png",
+      "requires": [
+        "logo",
+        "type",
+        "palette"
+      ],
+      "inputs_sha256": "d452e33fb0e0c7b973eb4df1c32111a622ff79e21de98c1ca5f0888df29307a8"
+    }
+  ],
+  "audit": {
+    "schema": "brand-identity/audit@1",
+    "passed": true,
+    "counts": {
+      "gate": 0,
+      "warn": 7,
+      "info": 9
+    },
+    "findings": [
+      {
+        "id": "palette.contrast.light.accent-on-background",
+        "component": "palette",
+        "severity": "warn",
+        "measured": 2.59,
+        "threshold": 3.0,
+        "message": "light: accent #c48b8b on background #f3f5f7 is 2.59:1, below 3.0:1 (accent fill against the page (needs a label or border if lower); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.accent",
+          "from": "#c48b8b",
+          "to": "#aa6c6c",
+          "how": "use accent-600 (same scale)",
+          "ratio_after": 3.79
+        },
+        "roles": [
+          "light.accent",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.light.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.36,
+        "threshold": 3.0,
+        "message": "light: border #d0d4d9 on background #f3f5f7 is 1.36:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.light.border",
+          "from": "#d0d4d9",
+          "to": "#8a8d92",
+          "how": "darken by OKLCH L -0.22, same hue",
+          "ratio_after": 3.05
+        },
+        "roles": [
+          "light.border",
+          "light.background"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.link-on-text",
+        "component": "palette",
+        "severity": "info",
+        "measured": 2.51,
+        "threshold": 3.0,
+        "message": "dark: link #889db5 on text #f2f3f5 is 2.51:1, below 3.0:1 (underline links in dark mode (WCAG G183: without underline a link needs 3:1 against body text); WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.link",
+          "from": "#889db5",
+          "to": "#6d8198",
+          "how": "use primary-600 (same scale)",
+          "ratio_after": 3.61
+        },
+        "roles": [
+          "dark.link",
+          "dark.text"
+        ]
+      },
+      {
+        "id": "palette.contrast.dark.border-on-background",
+        "component": "palette",
+        "severity": "info",
+        "measured": 1.88,
+        "threshold": 3.0,
+        "message": "dark: border #3b4249 on background #0b1015 is 1.88:1, below 3.0:1 (borders: dividers are exempt, input outlines need 3:1; WCAG 2, no rounding)",
+        "suggested_fix": {
+          "change": "modes.dark.border",
+          "from": "#3b4249",
+          "to": "#6e747a",
+          "how": "use neutral-500 (same scale)",
+          "ratio_after": 4.04
+        },
+        "roles": [
+          "dark.border",
+          "dark.background"
+        ]
+      },
+      {
+        "id": "palette.structure.lightness-range",
+        "component": "palette",
+        "severity": "info",
+        "measured": [
+          30.8,
+          63.4
+        ],
+        "threshold": [
+          30,
+          85
+        ],
+        "message": "no brand/action colour is very light (L* >= 85) and none is very dark (L* <= 30); the neutrals carry the extremes, which is fine for most identities",
+        "suggested_fix": null,
+        "roles": [
+          "brand",
+          "light.primary",
+          "light.accent"
+        ]
+      },
+      {
+        "id": "type.display+text.coverage.pt_Latn.extended",
+        "component": "type",
+        "severity": "info",
+        "measured": "73/79",
+        "threshold": "100% auxiliary + punctuation",
+        "message": "Figtree lacks Portuguese auxiliary/punctuation characters: Ĕ Ĭ Ŏ ĕ ĭ ŏ",
+        "suggested_fix": "fine if the brand never writes them (loanwords, names); else another family"
+      },
+      {
+        "id": "type.display+text.coverage.en_Latn.extended",
+        "component": "type",
+        "severity": "info",
+        "measured": "95/102",
+        "threshold": "100% auxiliary + punctuation",
+        "message": "Figtree lacks English auxiliary/punctuation characters: Ĕ Ĭ Ŏ ĕ ĭ ŏ ʻ",
+        "suggested_fix": "fine if the brand never writes them (loanwords, names); else another family"
+      },
+      {
+        "id": "type.display+text.confusables",
+        "component": "type",
+        "severity": "warn",
+        "measured": 0.95,
+        "threshold": "0.9 (heuristic, uncalibrated)",
+        "message": "Figtree: I/l look alike at small sizes (IoU 0.95 at 48 px)",
+        "suggested_fix": "try ss01 'Single-storey a', ss02 'Disambiguation'"
+      },
+      {
+        "id": "type.display+text.web-weight",
+        "component": "type",
+        "severity": "info",
+        "measured": 17,
+        "threshold": null,
+        "message": "Figtree: ~17 KB WOFF2 for the brief's characters (one variable file, all weights; estimate)",
+        "suggested_fix": null
+      },
+      {
+        "id": "logo.ids",
+        "component": "logo",
+        "severity": "info",
+        "measured": null,
+        "threshold": null,
+        "message": "symbol.svg: 2 element(s) without an id",
+        "suggested_fix": "give every primitive a semantic id so edits change one element per round"
+      },
+      {
+        "id": "logo.ids",
+        "component": "logo",
+        "severity": "info",
+        "measured": null,
+        "threshold": null,
+        "message": "symbol-small.svg: 2 element(s) without an id",
+        "suggested_fix": "give every primitive a semantic id so edits change one element per round"
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 2.59,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "full-color: accent #c48b8b on #f3f5f7 is 2.59:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 2.59,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "on-light-background: accent #c48b8b on #f3f5f7 is 2.59:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "logo.contrast",
+        "component": "logo",
+        "severity": "warn",
+        "measured": 2.59,
+        "threshold": ">= 3.0:1 (WCAG 2.2 SC 1.4.11, practice)",
+        "message": "symbol-only: accent #c48b8b on #f3f5f7 is 2.59:1",
+        "suggested_fix": "use a one-colour version on this ground, or declare logo.device tile|outline",
+        "roles": [
+          "accent"
+        ]
+      },
+      {
+        "id": "cohesion.sets-close",
+        "component": "cohesion",
+        "severity": "warn",
+        "measured": [
+          "A–C",
+          "A–D",
+          "B–C",
+          "B–D"
+        ],
+        "threshold": "2 axes, 2 steps",
+        "message": "sets too alike on the axes: A–C, A–D, B–C, B–D differ by 2+ steps on fewer than 2 axes (heuristic)",
+        "suggested_fix": null
+      },
+      {
+        "id": "i18n.missing",
+        "component": "card",
+        "severity": "warn",
+        "measured": 39,
+        "threshold": 0,
+        "message": "no pt translation of the tool text; 39 label(s) shown in English",
+        "suggested_fix": "translate assets/i18n/en.json (keep keys and {placeholders}) to pt and save it as <work>/i18n.json with \"_lang\": \"pt\", then re-run"
+      }
+    ],
+    "defaults": {
+      "matched": []
+    }
+  },
+  "palette_build": {
+    "strategy": null,
+    "accent": null,
+    "light_bg": "#f3f5f7",
+    "dark_bg": null,
+    "neutral_tint": null,
+    "neutral_chroma": 0.015,
+    "extra": []
+  }
+}

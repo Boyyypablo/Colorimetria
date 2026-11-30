@@ -18,6 +18,7 @@ export type AsaasPayment = {
   value?: number;
   dueDate?: string;
   customer?: string;
+  externalReference?: string | null;
 };
 
 export type AsaasPixQrCode = {
@@ -153,6 +154,15 @@ export async function getAsaasPixQrCode(
   paymentId: string,
 ): Promise<AsaasPixQrCode> {
   return asaasFetch<AsaasPixQrCode>(`/payments/${paymentId}/pixQrCode`);
+}
+
+/** Valor em reais do Asaas bate com o centavos gravado no pedido. */
+export function asaasAmountMatches(
+  orderAmountCents: number,
+  valueReais: number | undefined,
+): boolean {
+  if (typeof valueReais !== "number" || !Number.isFinite(valueReais)) return false;
+  return Math.round(valueReais * 100) === orderAmountCents;
 }
 
 export function isAsaasPaidStatus(status: string): boolean {
