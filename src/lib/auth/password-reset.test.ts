@@ -36,6 +36,21 @@ const { codes, users, sent, prisma } = vi.hoisted(() => {
     return true;
   }
 
+  type Tx = {
+    user: {
+      update: (args: {
+        where: { id: string };
+        data: Partial<UserRow>;
+      }) => Promise<UserRow>;
+    };
+    emailVerificationCode: {
+      updateMany: (args: {
+        where: Record<string, unknown>;
+        data: Partial<CodeRow>;
+      }) => Promise<{ count: number }>;
+    };
+  };
+
   const prisma = {
     user: {
       findUnique: async ({ where }: { where: { email: string } }) =>
@@ -106,7 +121,7 @@ const { codes, users, sent, prisma } = vi.hoisted(() => {
         if (index >= 0) codes.splice(index, 1);
       },
     },
-    $transaction: async (fn: (tx: typeof prisma) => Promise<unknown>) => fn(prisma),
+    $transaction: async (fn: (tx: Tx) => Promise<unknown>) => fn(prisma as Tx),
   };
 
   return { codes, users, sent, prisma };
