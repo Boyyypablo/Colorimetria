@@ -30,14 +30,38 @@ O advisor “RLS Enabled No Policy” é **esperado** (é o modo “deny all” 
 O MCP não devolve a senha do role `postgres`. No dashboard:
 
 1. [Database Settings](https://supabase.com/dashboard/project/ismrqprvcfgrwhkyriox/settings/database)
-2. Copie a **URI** (Connection string → URI) modo **Direct** (porta 5432) ou **Session pooler**
-3. Cole em `.env` / `.env.production` como `DATABASE_URL="postgresql://..."`
+2. Copie a URI do **Session pooler** (host `aws-0-sa-east-1.pooler.supabase.com`, porta **5432**, usuário `postgres.[ref]`)
+3. Cole em `.env` e nas env da Vercel como `DATABASE_URL`
 
-Formato típico (direct):
+Formato esperado:
 
 ```text
-postgresql://postgres:[SUA-SENHA]@db.ismrqprvcfgrwhkyriox.supabase.co:5432/postgres?sslmode=require
+postgresql://postgres.[REF]:[SENHA]@aws-0-sa-east-1.pooler.supabase.com:5432/postgres?sslmode=require
 ```
+
+A URI **direct** (`db.ismrqprvcfgrwhkyriox.supabase.co:5432`) também conecta, mas o código **não** a reescreve para o pooler. Em serverless, prefira a URI do Session pooler para o runtime cair no Transaction pooler (abaixo).
+
+## Runtime vs migration (EMAXCONNSESSION)
+
+O Session pooler na porta 5432 limita a sessão (erro `EMAXCONNSESSION` quando o Prisma abre conexões demais na Vercel). `normalizeRuntimeDatabaseUrl` em `src/lib/db/database-url.ts` (cópia igual em `glowing-desk/src/lib/db/database-url.ts`) só mexe em host que termina com `.pooler.supabase.com`:
+
+| URL crua | O que o Prisma Client usa |
+|----------|---------------------------|
+| pooler, porta 5432 | porta **6543** + `pgbouncer=true` |
+| pooler, porta 6543 | mantém 6543 + `pgbouncer=true` |
+| sem `connection_limit` | acrescenta `connection_limit=1` |
+| sem `pool_timeout` | acrescenta `pool_timeout=20` |
+| host direct, localhost ou `postgres` do Compose | inalterada |
+
+`connection_limit` e `pool_timeout` já presentes na URI são preservados.
+
+`src/lib/db/prisma.ts` guarda um `PrismaClient` em `globalThis` em todo ambiente, inclusive produção, para o container quente não abrir outro pool.
+
+`prisma migrate` **não** passa por essa normalização. `scripts/vercel-build.mjs` roda `migrate deploy` com `DIRECT_URL` se existir; senão, com a `DATABASE_URL` crua. Por isso a variável de runtime deve continuar na **5432**. Se alguém gravar a 6543 em `DATABASE_URL`, defina `DIRECT_URL` na sessão/direct (5432) antes do próximo deploy — transaction mode não serve para migration.
+
+O `glowing-desk` não tem pasta `prisma/migrations` e o build dele só faz `prisma generate` + `next build`. Quem aplica o schema é o app principal.
+
+Aliases lidos se `DATABASE_URL` estiver vazia (`resolveRawDatabaseUrl`): `POSTGRES_PRISMA_URL`, `DATABASE_URL_UNPOOLED`, `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `DIRECT_URL`. O banner de falha do build ainda pede um banco Neon; isso é texto antigo. Basta a URI do Supabase.
 
 ## Checklist dashboard (recomendado)
 

@@ -10,7 +10,9 @@ Colorimetria / face / ML: seguir `docs/architecture/colorimetry-ml.md` (provider
 
 Banco online: **Supabase Postgres (free)** — Data API fechada, só Prisma no servidor. Guia: `docs/architecture/supabase.md`.
 
-Pagamentos (Asaas, flag `PAYMENTS_ENABLED`): `docs/architecture/payments-asaas.md` — SKUs ANALYSIS R$67 / REVIEW R$129.
+Pagamentos: Stripe por padrão (`docs/architecture/payments-stripe.md`); Asaas só com `PAYMENT_PROVIDER=asaas` (`docs/architecture/payments-asaas.md`). Flag `PAYMENTS_ENABLED`. SKUs ANALYSIS R$67 / REVIEW R$129.
+
+Cadastro com OTP: `docs/architecture/email-verification.md`. Pooler Supabase (5432 no env, 6543 no runtime): `docs/architecture/supabase.md`. Painel da equipe: `glowing-desk/README.md` — `/consultant` no app principal fica 404 sem `ENABLE_EMBEDDED_CONSULTANT_DESK=true`.
 
 ## Autonomia total (Jarvis = este agente)
 

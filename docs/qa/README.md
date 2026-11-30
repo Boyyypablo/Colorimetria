@@ -22,9 +22,9 @@
 | `/dashboard` | USER+ | Lista de análises |
 | `/analyze` | USER+ | Upload + consentimento biométrico |
 | `/analyses/[id]` | dona ou staff | Resultado, VTO, pedir revisão |
-| `/consultant` | CONSULTANT / ADMIN | Fila de revisão |
+| `/consultant` | CONSULTANT / ADMIN | 404 no app das clientes, salvo `ENABLE_EMBEDDED_CONSULTANT_DESK=true`. Painel real: `glowing-desk` em `http://localhost:3001` |
 
-Contas seed **só no Postgres local** (após `npm run db:seed`; bloqueadas em produção):
+Contas seed **só com host loopback** (ou `ALLOW_DEMO_SEED=true` fora de `NODE_ENV=production`). `ALLOW_DEMO_SEED=false` bloqueia sempre. Depois de `npm run db:seed`:
 
 - `usuaria@colometria.app` / `teste123@@` — USER  
 - `consultora@colometria.app` / `teste123@@` — CONSULTANT  
@@ -33,14 +33,14 @@ Contas seed **só no Postgres local** (após `npm run db:seed`; bloqueadas em pr
 ## Dev server
 
 ```bash
-npm run db:up
+# DATABASE_URL = Session Pooler Supabase (:5432). npm run db:up encerra com erro.
 npm install
 npx prisma migrate dev
 npm run db:seed
 npm run dev
 ```
 
-App: `http://localhost:3000` · Postgres: `localhost:5433`.
+App: `http://localhost:3000`. Postgres: Supabase via `DATABASE_URL` (runtime reescreve pooler para `:6543`). Desk: `cd glowing-desk && npm run dev` na porta 3001.
 
 Pré-condição de execução: suite automatizada verde (`npm test`) + build de paridade com auth real (sem mocks).
 
