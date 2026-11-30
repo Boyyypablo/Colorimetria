@@ -17,6 +17,7 @@ import {
   resolveColorName,
   type PaletteFilterId,
 } from "@/lib/color/color-names";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
 
 type PaletteSwatch = {
@@ -43,6 +44,7 @@ export function PaletteStudio({
   useColors,
   avoidColors,
 }: Props) {
+  const { isEn } = useI18n();
   const [mirrorMode, setMirrorMode] = useState<"single" | "compare">("single");
   const [singleFocus, setSingleFocus] = useState<"use" | "avoid">("use");
   const [activeUseIndex, setActiveUseIndex] = useState(0);
@@ -171,7 +173,7 @@ export function PaletteStudio({
         <div
           className="ar-mirror-mode"
           role="group"
-          aria-label="Modo do espelho de cores"
+          aria-label={isEn ? "Color mirror mode" : "Modo do espelho de cores"}
         >
           <button
             type="button"
@@ -180,7 +182,7 @@ export function PaletteStudio({
             onClick={() => setMirrorMode("single")}
           >
             <Square size={14} aria-hidden />
-            <span>Espelho simples</span>
+            <span>{isEn ? "Single mirror" : "Espelho simples"}</span>
           </button>
           <button
             type="button"
@@ -189,7 +191,7 @@ export function PaletteStudio({
             onClick={() => setMirrorMode("compare")}
           >
             <Columns2 size={14} aria-hidden />
-            <span>Comparar Lado a Lado (Usar × Evitar)</span>
+            <span>{isEn ? "Side by Side (Wear × Avoid)" : "Comparar Lado a Lado (Usar × Evitar)"}</span>
           </button>
         </div>
       )}
@@ -204,7 +206,7 @@ export function PaletteStudio({
             style={{ ["--drape" as string]: currentUse.hex }}
           >
             <span className="ar-drape__pill ar-drape__pill--use">
-              <Sparkles size={13} aria-hidden /> Usar
+              <Sparkles size={13} aria-hidden /> {isEn ? "Wear" : "Usar"}
               {seasonName ? ` · ${seasonName}` : ""}
             </span>
 
@@ -243,7 +245,7 @@ export function PaletteStudio({
                   >
                     {copiedHex === currentUse.hex ? (
                       <>
-                        <Check size={12} aria-hidden /> Copiado!
+                        <Check size={12} aria-hidden /> {isEn ? "Copied!" : "Copiado!"}
                       </>
                     ) : (
                       <>
@@ -262,7 +264,7 @@ export function PaletteStudio({
                 onClick={cycleNextUse}
               >
                 <RefreshCw size={14} aria-hidden />
-                Trocar cor para usar
+                {isEn ? "Try another palette tone" : "Trocar cor para usar"}
               </button>
             </div>
           </article>
@@ -272,7 +274,7 @@ export function PaletteStudio({
             style={{ ["--drape" as string]: currentAvoidHex }}
           >
             <span className="ar-drape__pill ar-drape__pill--avoid">
-              <Ban size={13} aria-hidden /> Evitar perto do rosto
+              <Ban size={13} aria-hidden /> {isEn ? "Keep away from face" : "Evitar perto do rosto"}
             </span>
 
             <div className="ar-drape__stage">
@@ -310,7 +312,7 @@ export function PaletteStudio({
                   >
                     {copiedHex === currentAvoidHex ? (
                       <>
-                        <Check size={12} aria-hidden /> Copiado!
+                        <Check size={12} aria-hidden /> {isEn ? "Copied!" : "Copiado!"}
                       </>
                     ) : (
                       <>
@@ -367,12 +369,12 @@ export function PaletteStudio({
             >
               {singleSelected.kind === "use" ? (
                 <>
-                  <Sparkles size={13} aria-hidden /> Na sua paleta
+                  <Sparkles size={13} aria-hidden /> {isEn ? "In your palette" : "Na sua paleta"}
                   {seasonName ? ` · ${seasonName}` : ""}
                 </>
               ) : (
                 <>
-                  <Ban size={13} aria-hidden /> Melhor longe do rosto
+                  <Ban size={13} aria-hidden /> {isEn ? "Better away from the face" : "Melhor longe do rosto"}
                 </>
               )}
             </span>
@@ -407,8 +409,7 @@ export function PaletteStudio({
             <p className="ar-drape__why">{singleSelected.why}</p>
 
             <p className="ar-drape__tip">
-              Toque em qualquer cor abaixo — ou ative o modo Comparar Lado a
-              Lado — para ver como cada tom reage perto do seu rosto.
+              {isEn ? "Tap any tone below — or switch to Side by Side — to see how each shade interacts near your face." : "Toque em qualquer cor abaixo — ou ative o modo Comparar Lado a Lado — para ver como cada tom reage perto do seu rosto."}
             </p>
 
             <div className="ar-drape__actions">
@@ -418,7 +419,7 @@ export function PaletteStudio({
                 onClick={cycleNextUse}
               >
                 <RefreshCw size={15} aria-hidden />
-                Testar próxima cor
+                {isEn ? "Try next tone" : "Testar próxima cor"}
               </button>
               <button
                 type="button"
@@ -427,11 +428,11 @@ export function PaletteStudio({
               >
                 {copiedHex === singleSelected.hex ? (
                   <>
-                    <Check size={15} aria-hidden /> Copiado!
+                    <Check size={15} aria-hidden /> {isEn ? "Copied!" : "Copiado!"}
                   </>
                 ) : (
                   <>
-                    <Copy size={15} aria-hidden /> Copiar {singleSelected.hex}
+                    <Copy size={15} aria-hidden /> {isEn ? "Copy" : "Copiar"} {singleSelected.hex}
                   </>
                 )}
               </button>
@@ -443,11 +444,15 @@ export function PaletteStudio({
       {/* Cores para usar */}
       <div className="ar-palette-group">
         <div className="ar-palette-group__head">
-          <p className="ar-subhead">Cores para usar</p>
+          <p className="ar-subhead">{isEn ? "Tones to wear" : "Cores para usar"}</p>
           <span className="ar-palette-group__hint">
             {effectiveMode === "compare"
-              ? "Clique para atualizar o lado “Usar” no espelho"
-              : "Clique em um cartão para provar no espelho"}
+              ? isEn
+                ? "Click to update the Wear side in the mirror"
+                : "Clique para atualizar o lado “Usar” no espelho"
+              : isEn
+                ? "Click a swatch to drape in the mirror"
+                : "Clique em um cartão para provar no espelho"}
           </span>
         </div>
 
@@ -532,7 +537,7 @@ export function PaletteStudio({
                     >
                       {copiedHex === c.hex ? (
                         <>
-                          <Check size={12} aria-hidden /> Copiado!
+                          <Check size={12} aria-hidden /> {isEn ? "Copied!" : "Copiado!"}
                         </>
                       ) : (
                         <>

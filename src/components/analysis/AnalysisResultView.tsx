@@ -34,6 +34,7 @@ import { PaletteStudio } from "@/components/analysis/PaletteStudio";
 import { PocketCardModal } from "@/components/analysis/PocketCardModal";
 import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
 import { buildPocketCardData } from "@/lib/color/pocket-card";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { formatChatWindow } from "@/lib/desk/chat-window";
 import type { ConsultantPlan } from "@/lib/ai/consultant-plan-schema";
 import {
@@ -228,6 +229,7 @@ function guidanceIcon(title: string): ReactNode {
 }
 
 export function AnalysisResultView(props: AnalysisResultViewProps) {
+  const { locale, isEn } = useI18n();
   const tabs = props.navItems.map((item) => ({
     id: item.href.replace("#", ""),
     label: item.label,
@@ -248,8 +250,9 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
     () =>
       formatChatWindow(careSummary?.access, {
         now: careSummary?.serverNow ? new Date(careSummary.serverNow) : undefined,
+        locale,
       }),
-    [careSummary],
+    [careSummary, locale],
   );
   const showConsultoraUnreadBadge =
     props.isOwner &&
@@ -504,7 +507,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                         <div className="ar-hero__media-meta">
                           {props.undertoneLabel ? (
                             <p className="ar-hero__media-meta-row">
-                              <span>Subtom</span>
+                              <span>{isEn ? "Undertone" : "Subtom"}</span>
                               <strong>{props.undertoneLabel}</strong>
                             </p>
                           ) : null}
@@ -525,17 +528,15 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
 
                     <div className="ar-hero__copy">
                       <div className="ar-hero__intro">
-                        <p className="ar-hero__eyebrow">Sua estação de cor</p>
+                        <p className="ar-hero__eyebrow">{isEn ? "Your color season" : "Sua estação de cor"}</p>
                         <h1 className="ar-hero__season">
-                          {props.seasonName || "Em processamento"}
+                          {props.seasonName || (isEn ? "In progress" : "Em processamento")}
                         </h1>
                       </div>
 
                       {props.statusKey === "NEEDS_REVIEW" && (
                         <p className="ar-hero__provisional">
-                          Leitura em andamento — pedimos uma foto com melhor luz
-                          ou a validação da nossa consultora para finalizar sua
-                          cartela.
+                          {isEn ? "Reading in progress — we may ask for a photo in clearer light or confirmation from your specialist to finalize your palette." : "Leitura em andamento — pedimos uma foto com melhor luz ou a validação da nossa consultora para finalizar sua cartela."}
                         </p>
                       )}
 
@@ -543,15 +544,17 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                         <div className="p2-care-strip" role="status">
                           <span className="p2-care-strip__text">
                             {careSummary?.hasUnreadFromConsultant
-                              ? "Nova mensagem da consultora"
-                              : `${careWindow.remainingLabel} · ${careWindow.deadlineLabel || "Seu acompanhamento incluso termina em breve."}`}
+                              ? isEn
+                                ? "New message from your specialist"
+                                : "Nova mensagem da consultora"
+                              : `${careWindow.remainingLabel} · ${careWindow.deadlineLabel || (isEn ? "There’s still time to chat with your consultant." : "Ainda dá tempo de conversar com sua consultora.")}`}
                           </span>
                           <button
                             type="button"
                             className="p2-care-strip__cta"
                             onClick={() => openTab("consultora")}
                           >
-                            Ver atendimento
+                            {isEn ? "Open chat" : "Ver atendimento"}
                           </button>
                         </div>
                       ) : null}
@@ -565,10 +568,16 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                       ) : (
                         <p className="ar-hero__meta-note">
                           {props.statusKey === "APPROVED"
-                            ? "Validada pela sua consultora"
+                            ? isEn
+                              ? "Confirmed by your specialist"
+                              : "Validada pela sua consultora"
                             : props.statusKey === "READY"
-                              ? "Cartela preparada pela equipe Glowing"
-                              : "Em análise pela equipe Glowing"}
+                              ? isEn
+                                ? "Palette prepared by the Glowing team"
+                                : "Cartela preparada pela equipe Glowing"
+                              : isEn
+                                ? "Under review by the Glowing team"
+                                : "Em análise pela equipe Glowing"}
                         </p>
                       )}
 
@@ -586,7 +595,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
 
                       {props.evaluation && (
                         <div id="leitura" className="ar-why">
-                          <p className="ar-why__label">Por que esta cartela</p>
+                          <p className="ar-why__label">{isEn ? "Why this palette" : "Por que esta cartela"}</p>
                           <p className="ar-why__text">{props.evaluation.why}</p>
                           <ul className="ar-why__axes">
                             {props.evaluation.axes.map((axis) => (
@@ -764,9 +773,9 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
               >
                 <section id="paleta" className="ar-section">
                   <div className="ar-section__head">
-                    <h2 className="ar-section__title">Paleta de cores</h2>
+                    <h2 className="ar-section__title">{isEn ? "Color palette" : "Paleta de cores"}</h2>
                     <span className="ar-section__label">
-                      Estúdio interativo
+                      {isEn ? "Interactive studio" : "Estúdio interativo"}
                     </span>
                   </div>
 
@@ -777,12 +786,16 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           <Bookmark size={18} />
                         </span>
                         <h3 className="p2-tool-card__title font-display">
-                          Cartela de bolso
+                          {isEn ? "Pocket palette" : "Cartela de bolso"}
                         </h3>
                         <p className="p2-tool-card__desc">
                           {pocketCardData
-                            ? "Leve suas cores favoritas para as compras e para o dia a dia."
-                            : "Sua cartela de bolso aparece aqui quando suas cores estiverem disponíveis."}
+                            ? isEn
+                              ? "Take your favorite tones with you when shopping or getting dressed."
+                              : "Leve suas cores favoritas para as compras e para o dia a dia."
+                            : isEn
+                              ? "Your pocket palette appears here once your colors are ready."
+                              : "Sua cartela de bolso aparece aqui quando suas cores estiverem disponíveis."}
                         </p>
                       </div>
                       {pocketCardData ? (
@@ -792,7 +805,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           className="p2-btn p2-btn--primary"
                           onClick={() => setPocketOpen(true)}
                         >
-                          Abrir cartela de bolso
+                          {isEn ? "Open pocket palette" : "Abrir cartela de bolso"}
                         </button>
                       ) : null}
                     </article>
@@ -803,11 +816,10 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           <Pipette size={18} />
                         </span>
                         <h3 className="p2-tool-card__title font-display">
-                          Combina comigo?
+                          {isEn ? "Does it match?" : "Combina comigo?"}
                         </h3>
                         <p className="p2-tool-card__desc">
-                          Compare a cor de uma roupa ou de um batom com a sua
-                          cartela.
+                          {isEn ? "Compare the tone of a garment or lipstick against your palette." : "Compare a cor de uma roupa ou de um batom com a sua cartela."}
                         </p>
                       </div>
                       <button
@@ -816,7 +828,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                         className="p2-btn p2-btn--secondary"
                         onClick={() => setMatcherOpen(true)}
                       >
-                        Testar uma cor
+                        {isEn ? "Test a tone" : "Testar uma cor"}
                       </button>
                     </article>
                   </div>
@@ -845,9 +857,9 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
               >
                 <section id="plano" className="ar-section">
                   <div className="ar-section__head">
-                    <h2 className="ar-section__title">Plano personalizado</h2>
+                    <h2 className="ar-section__title">{isEn ? "Personal plan" : "Plano personalizado"}</h2>
                     <span className="ar-section__label">
-                      Alinhado à sua intenção
+                      {isEn ? "Aligned with your intention" : "Alinhado à sua intenção"}
                     </span>
                   </div>
 
@@ -1219,7 +1231,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                 >
                   <div className="ar-section__head">
                     <h2 id="feedback-heading" className="ar-section__title">
-                      Sua opinião
+                      {isEn ? "Your feedback" : "Sua opinião"}
                     </h2>
                     <span className="ar-section__label">
                       Calibra as próximas leituras
@@ -1270,7 +1282,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
           </AnimatePresence>
 
           {tabs.length > 1 && (
-            <div className="ar-pager" aria-label="Navegação entre seções">
+            <div className="ar-pager" aria-label={isEn ? "Section navigation" : "Navegação entre seções"}>
               <div>
                 {prevTab ? (
                   <button

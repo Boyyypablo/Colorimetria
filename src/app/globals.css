@@ -497,7 +497,7 @@ a {
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--lp-terracotta);
+  color: var(--lp-terracotta-deep);
 }
 
 .lp-h2 {
@@ -536,13 +536,13 @@ a {
 }
 
 .lp-btn--terracotta {
-  background: var(--lp-terracotta);
-  color: #fff;
+  background: var(--lp-terracotta-deep);
+  color: var(--lp-cream);
 }
 
 .lp-btn--terracotta:hover {
-  background: var(--lp-terracotta-deep);
-  color: #fff;
+  background: #773d25;
+  color: var(--lp-cream);
 }
 
 .lp-btn--espresso {
@@ -594,8 +594,9 @@ a {
   justify-content: space-between;
   height: 68px;
   padding: 0 var(--lp-gutter);
-  background: transparent;
-  border-bottom: 1px solid transparent;
+  background: rgba(250, 247, 240, 0.96);
+  border-bottom: 1px solid var(--lp-linen);
+  backdrop-filter: blur(12px);
   transition:
     background 0.35s ease,
     border-color 0.35s ease,
@@ -603,8 +604,8 @@ a {
 }
 
 .lp-nav--scrolled {
-  background: rgba(250, 247, 240, 0.96);
-  border-bottom-color: var(--lp-linen);
+  background: rgba(250, 247, 240, 0.98);
+  border-bottom-color: #dacebb;
   backdrop-filter: blur(12px);
 }
 
@@ -612,12 +613,13 @@ a {
   display: flex;
   align-items: center;
   text-decoration: none;
+  flex-shrink: 0;
 }
 
 .lp-nav-desktop {
   display: none;
   align-items: center;
-  gap: var(--space-8);
+  gap: clamp(1rem, 1.75vw, 1.75rem);
 }
 
 @media (min-width: 960px) {
@@ -627,17 +629,19 @@ a {
 }
 
 .lp-nav-link {
-  font-size: 0.85rem;
-  letter-spacing: 0.06em;
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--lp-espresso);
-  opacity: 0.7;
+  opacity: 0.82;
   text-decoration: none;
+  white-space: nowrap;
   background: none;
   border: 0;
   cursor: pointer;
   padding: 0;
-  transition: opacity 0.2s;
+  transition: opacity 0.2s, color 0.2s;
 }
 
 .lp-nav-link:hover {
@@ -657,8 +661,15 @@ a {
   cursor: pointer;
 }
 
+.lp-nav-mobile-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 @media (min-width: 960px) {
-  .lp-nav-burger {
+  .lp-nav-burger,
+  .lp-nav-mobile-actions {
     display: none;
   }
 }
@@ -732,11 +743,11 @@ a {
 }
 
 .lp-hero__lead {
-  max-width: 380px;
-  margin-bottom: var(--space-12);
+  max-width: 390px;
+  margin-bottom: var(--space-8);
   font-size: 1.05rem;
-  font-weight: 300;
-  line-height: 1.75;
+  font-weight: 400;
+  line-height: 1.7;
   color: #5a4a3a;
 }
 
@@ -1205,6 +1216,656 @@ a {
   font-size: 0.85rem;
   line-height: 1.55;
   color: #8a7a6a;
+}
+
+
+/* Landing V2 Editorial (.lp-mid) */
+.landing .lp-mid {
+  --lp-v2-muted: #655548;
+  --lp-v2-sage-paper: #e6ebe3;
+  --lp-v2-sage-ink: #365242;
+  --lp-v2-rule: #dacebb;
+  --lp-v2-edge: #8a7660;
+  --lp-v2-hover: #773d25;
+  --lp-v2-gutter: clamp(1.25rem, 5vw, 5rem);
+  --lp-v2-flow: clamp(3.5rem, 8vw, 7rem);
+  --lp-v2-header-height: 68px;
+  color: var(--lp-espresso);
+  background: var(--lp-cream);
+}
+
+.lp-mid .lp-v2-inner {
+  width: min(75rem, calc(100% - 2 * var(--lp-v2-gutter)));
+  margin-inline: auto;
+}
+
+.lp-mid .lp-v2-section {
+  padding-block: var(--lp-v2-flow);
+  background: var(--lp-cream);
+  scroll-margin-block-start: calc(var(--lp-v2-header-height, 68px) + 1.25rem);
+}
+
+.lp-mid .lp-v2-section--linen {
+  background: var(--lp-linen);
+}
+
+.lp-mid .lp-v2-section--sage {
+  background: var(--lp-v2-sage-paper);
+}
+
+.lp-mid .lp-v2-section--bordered {
+  border-block-start: 1px solid var(--lp-v2-rule);
+}
+
+.lp-mid .lp-v2-h2 {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2.125rem, 3.8vw, 3.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-h3 {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.2vw, 2rem);
+  line-height: 1.15;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-lead {
+  margin: 1rem 0 0;
+  max-width: 60ch;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid .lp-v2-head {
+  padding-inline-start: 1.25rem;
+  border-inline-start: 2px solid var(--lp-terracotta);
+  margin-block-end: clamp(2.25rem, 4.5vw, 3.75rem);
+}
+
+@media (min-width: 64rem) {
+  .lp-mid .lp-v2-head {
+    padding-inline-start: 1.75rem;
+  }
+}
+
+/* 3.1 Manifesto (faixa sage clara) */
+.lp-mid .lp-v2-manifesto-block {
+  max-width: 48.75rem;
+  padding-inline-start: 1.25rem;
+  border-inline-start: 2px solid var(--lp-terracotta);
+}
+
+@media (min-width: 64rem) {
+  .lp-mid .lp-v2-manifesto-block {
+    padding-inline-start: 2rem;
+  }
+}
+
+.lp-mid .lp-v2-manifesto-text {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.5rem, 2.7vw, 2.35rem);
+  line-height: 1.28;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-manifesto-sign {
+  margin: 1.25rem 0 0;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--lp-v2-sage-ink);
+}
+
+/* 3.2 Serviços — vitrine editorial assimétrica */
+.lp-mid .lp-v2-services,
+.lp-mid .lp-v2-spread,
+.lp-mid .lp-v2-faq {
+  display: grid;
+  gap: clamp(1.5rem, 3vw, 2.25rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lp-mid .lp-v2-service {
+  display: flex;
+  flex-direction: column;
+}
+
+.lp-mid .lp-v2-service__media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--lp-linen);
+}
+
+.lp-mid .lp-v2-service__media img {
+  object-fit: cover;
+}
+
+.lp-mid .lp-v2-service__body {
+  margin-block-start: 1rem;
+  padding-block-start: 0.9rem;
+  border-block-start: 1px solid var(--lp-v2-rule);
+}
+
+.lp-mid .lp-v2-service__title {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.4rem, 1.9vw, 1.75rem);
+  line-height: 1.18;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-service__desc {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid .lp-v2-services-foot {
+  margin-block-start: clamp(2rem, 4vw, 3rem);
+}
+
+.lp-mid .lp-v2-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-block-size: 2.75rem;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--lp-terracotta-deep);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.3em;
+  transition: color 0.2s ease;
+}
+
+.lp-mid .lp-v2-link:hover {
+  color: var(--lp-v2-hover);
+}
+
+/* 3.3 Experiência — jornada + o que você recebe */
+.lp-mid .lp-v2-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-inline-start: 1px solid var(--lp-v2-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.lp-mid .lp-v2-step {
+  padding-inline-start: 1.35rem;
+  position: relative;
+}
+
+.lp-mid .lp-v2-step::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 0.45rem;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--lp-terracotta);
+}
+
+.lp-mid .lp-v2-step__num {
+  display: block;
+  margin-block-end: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: var(--lp-terracotta-deep);
+}
+
+.lp-mid .lp-v2-step__title {
+  margin: 0 0 0.35rem;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: 1.35rem;
+  line-height: 1.22;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-step__desc {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid .lp-v2-deliverables {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.lp-mid .lp-v2-deliverables__media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--lp-cream);
+}
+
+.lp-mid .lp-v2-deliverables__media img {
+  object-fit: cover;
+}
+
+.lp-mid .lp-v2-deliverables__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lp-mid .lp-v2-deliverables__item {
+  padding-block: 1rem;
+  border-block-start: 1px solid var(--lp-v2-rule);
+}
+
+.lp-mid .lp-v2-deliverables__item:last-child {
+  border-block-end: 1px solid var(--lp-v2-rule);
+}
+
+.lp-mid .lp-v2-deliverables__item strong {
+  display: block;
+  margin-block-end: 0.25rem;
+  font-weight: 500;
+  font-size: 1.05rem;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-deliverables__item p {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 0.975rem;
+  line-height: 1.58;
+  color: var(--lp-v2-muted);
+}
+
+/* 3.4 A consultora (#sobre) — DOM: texto antes da foto; desktop: foto esquerda 5 cols + gap 1 + texto direita 6 cols */
+.lp-mid .lp-v2-about {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1.75rem, 3.5vw, 2.5rem);
+  align-items: center;
+}
+
+.lp-mid .lp-v2-about__copy {
+  padding-inline-start: 1.25rem;
+  border-inline-start: 2px solid var(--lp-terracotta);
+}
+
+.lp-mid .lp-v2-about__body {
+  margin: 1.25rem 0 0;
+  max-width: 58ch;
+  font-size: clamp(1rem, 1.2vw, 1.125rem);
+  line-height: 1.65;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid .lp-v2-about__media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--lp-linen);
+}
+
+.lp-mid .lp-v2-about__media img {
+  object-fit: cover;
+}
+
+/* 3.5 Investimento (#precos) — card único creme em fundo linho */
+.lp-mid .lp-v2-offer {
+  max-width: 65rem;
+  background: var(--lp-cream);
+  border: 1px solid var(--lp-v2-rule);
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+.lp-mid .lp-v2-offer-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas:
+    "title"
+    "price"
+    "list"
+    "cta";
+  gap: 1.5rem;
+}
+
+.lp-mid .lp-v2-offer-title {
+  grid-area: title;
+}
+
+.lp-mid .lp-v2-offer-list {
+  grid-area: list;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.lp-mid .lp-v2-offer-list li {
+  position: relative;
+  padding-inline-start: 1.25rem;
+  font-size: 1rem;
+  line-height: 1.58;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-offer-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--lp-terracotta);
+}
+
+.lp-mid .lp-v2-offer-price {
+  grid-area: price;
+}
+
+.lp-mid .lp-v2-offer-cta {
+  grid-area: cta;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.lp-mid .lp-v2-amount {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 600;
+  font-size: clamp(2.5rem, 4vw, 3.25rem);
+  line-height: 1.05;
+  color: var(--lp-espresso);
+  white-space: nowrap;
+}
+
+.lp-mid .lp-v2-price-label {
+  margin: 0.45rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid .lp-v2-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 3rem;
+  padding: 0.85rem 1.75rem;
+  border-radius: 2px;
+  border: 0;
+  background: var(--lp-terracotta-deep);
+  color: var(--lp-cream);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.lp-mid .lp-v2-action:hover {
+  background: var(--lp-v2-hover);
+  color: var(--lp-cream);
+}
+
+.lp-mid .lp-v2-billing-note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid .lp-v2-renewal {
+  margin-block-start: 1.75rem;
+  padding: 1.15rem 1.35rem;
+  background: var(--lp-linen);
+  border-inline-start: 2px solid var(--lp-terracotta);
+}
+
+.lp-mid .lp-v2-renewal p {
+  margin: 0;
+  max-width: 64ch;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-renewal strong {
+  font-weight: 600;
+}
+
+.lp-mid .lp-v2-offer-error {
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--lp-v2-edge);
+  background: var(--lp-linen);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.lp-mid .lp-v2-offer-error p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--lp-espresso);
+}
+
+/* 3.6 Depoimento editorial (creme, centralizado, sem estrelas) */
+.lp-mid .lp-v2-story {
+  max-width: 43.125rem;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.lp-mid .lp-v2-story__label {
+  margin: 0 0 1.25rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lp-terracotta-deep);
+}
+
+.lp-mid .lp-v2-story blockquote {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(1.625rem, 3vw, 2.6875rem);
+  line-height: 1.28;
+  color: var(--lp-espresso);
+}
+
+.lp-mid .lp-v2-story figcaption {
+  margin-block-start: 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--lp-v2-muted);
+}
+
+/* 3.7 Dúvidas (#duvidas) — FAQ nativo acessível */
+.lp-mid #duvidas .lp-v2-faq-list {
+  border-block-start: 1px solid var(--lp-v2-rule);
+  border-block-end: 1px solid var(--lp-v2-rule);
+}
+
+.lp-mid #duvidas summary {
+  min-block-size: 3.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1.5rem;
+  align-items: start;
+  align-content: center;
+  gap: 1rem;
+  padding: 0.95rem 0.4rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--lp-espresso);
+}
+
+.lp-mid #duvidas summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-mid #duvidas details + details {
+  border-block-start: 1px solid var(--lp-v2-rule);
+}
+
+.lp-mid #duvidas [data-faq-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.1rem;
+  font-size: 1.25rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--lp-terracotta-deep);
+}
+
+.lp-mid #duvidas details[open] [data-faq-plus] {
+  display: none;
+}
+
+.lp-mid #duvidas details:not([open]) [data-faq-minus] {
+  display: none;
+}
+
+.lp-mid #duvidas .lp-v2-faq-answer {
+  max-width: 62ch;
+  margin: 0;
+  padding: 0.2rem 1.75rem 1.2rem 0.4rem;
+  font-size: 1rem;
+  line-height: 1.62;
+  color: var(--lp-v2-muted);
+}
+
+.lp-mid :is(a, button, summary):focus-visible {
+  outline: 2px solid var(--lp-terracotta-deep);
+  outline-offset: 3px;
+  scroll-margin-block: 5.5rem 1rem;
+}
+
+/* Breakpoints Tablet (720px / 45rem) e Desktop (1024px / 64rem) */
+@media (min-width: 45rem) {
+  .lp-mid .lp-v2-services {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+
+  .lp-mid .lp-v2-offer-grid {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 0.9fr);
+    grid-template-areas:
+      "title price"
+      "list cta";
+    column-gap: 2.5rem;
+    row-gap: 1.25rem;
+    align-items: start;
+  }
+
+  .lp-mid .lp-v2-offer-price,
+  .lp-mid .lp-v2-offer-cta {
+    padding-inline-start: 2rem;
+    border-inline-start: 1px solid var(--lp-v2-rule);
+  }
+}
+
+@media (min-width: 64rem) {
+  .lp-mid .lp-v2-services {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  .lp-mid .lp-v2-service {
+    grid-column: span 5;
+  }
+
+  .lp-mid .lp-v2-service:nth-child(4n + 1),
+  .lp-mid .lp-v2-service:nth-child(4n + 4) {
+    grid-column: span 7;
+  }
+
+  .lp-mid .lp-v2-service:nth-child(4n + 2) .lp-v2-service__media,
+  .lp-mid .lp-v2-service:nth-child(4n + 3) .lp-v2-service__media {
+    aspect-ratio: 5 / 4;
+  }
+
+  .lp-mid .lp-v2-service:nth-child(4n + 2),
+  .lp-mid .lp-v2-service:nth-child(4n + 3) {
+    margin-block-start: 2rem;
+  }
+
+  .lp-mid .lp-v2-spread {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 3rem;
+    align-items: start;
+  }
+
+  .lp-mid .lp-v2-about {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 1.5rem;
+  }
+
+  .lp-mid .lp-v2-about__media {
+    grid-column: 1 / span 5;
+    grid-row: 1;
+  }
+
+  .lp-mid .lp-v2-about__copy {
+    grid-column: 7 / span 6;
+    grid-row: 1;
+    padding-inline-start: 1.75rem;
+  }
+
+  .lp-mid .lp-v2-faq {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 3rem;
+    align-items: start;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .lp-mid .lp-v2-service img {
+    transition: transform 220ms ease;
+  }
+
+  .lp-mid .lp-v2-service:hover img {
+    transform: scale(1.03);
+  }
 }
 
 .lp-cta {

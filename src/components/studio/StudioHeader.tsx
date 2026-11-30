@@ -1,32 +1,34 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { auth, signOut } from "@/lib/auth";
+import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
+import { getServerMarket } from "@/lib/i18n/server";
 
 type Props = {
-  /** Se ausente, não renderiza o link de voltar. */
   backHref?: string;
   backLabel?: string;
   title?: string;
-  /** Conteúdo extra à esquerda do usuário — ex.: pill de status. */
   rightSlot?: ReactNode;
 };
 
-/** Cabeçalho sticky do estúdio (nova análise / resultado), estilo Figma. */
+/** Cabeçalho sticky do estúdio (nova análise / resultado). */
 export async function StudioHeader({
   backHref,
-  backLabel = "Início",
+  backLabel,
   title,
   rightSlot,
 }: Props) {
-  const session = await auth();
+  const [session, market] = await Promise.all([auth(), getServerMarket()]);
+  const isEn = market.locale === "en";
   const displayName = session?.user?.name || session?.user?.email || "";
+  const resolvedBackLabel = backLabel ?? (isEn ? "Home" : "Início");
 
   return (
     <header className="studio-header">
       <div className="studio-header__left">
         {backHref && (
           <Link href={backHref} className="studio-header__back">
-            ← {backLabel}
+            ← {resolvedBackLabel}
           </Link>
         )}
         <span
@@ -38,6 +40,7 @@ export async function StudioHeader({
 
       <div className="studio-header__right">
         {rightSlot}
+        <LocaleSwitcher />
         {session?.user && (
           <>
             <div className="studio-header__avatar" aria-hidden>
@@ -51,7 +54,7 @@ export async function StudioHeader({
               }}
             >
               <button type="submit" className="studio-header__signout">
-                Sair
+                {isEn ? "Sign out" : "Sair"}
               </button>
             </form>
           </>

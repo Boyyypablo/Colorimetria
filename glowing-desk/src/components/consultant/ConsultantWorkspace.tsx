@@ -42,8 +42,8 @@ import {
 } from "@/lib/desk/attachments";
 import {
   filterAndSortConsultantQueue,
-  formatChatWindow,
   formatDayDividerLabel,
+  formatDeskAccessChip,
   formatRelativeWait,
   type ConsultantQueueFilter,
   type ConsultantQueueItem,
@@ -1005,34 +1005,26 @@ export function ConsultantWorkspace({
 
   const selectedWindowBadge = useMemo(() => {
     if (!selectedThread) return null;
-    if (selectedThread.accessReason === "paid") {
-      return { label: "Consultoria individual ativa", tone: "active" as const };
-    }
-    if (selectedThread.accessReason === "expired") {
-      return {
-        label: "Acompanhamento incluso encerrado",
-        tone: "muted" as const,
-      };
-    }
-    if (selectedThread.accessReason === "analysis_unpaid") {
-      return { label: "Cartela em liberação", tone: "muted" as const };
-    }
     if (selectedThread.accessReason === "payments_off") {
       return { label: "Atendimento disponível", tone: "active" as const };
     }
-    const w = formatChatWindow(
+    const chip = formatDeskAccessChip(
       {
-        canSend: true,
-        reason: "trial",
+        accessReason: selectedThread.accessReason,
         trialEndsAt: selectedThread.trialEndsAt,
-        daysLeft: 0,
       },
-      { now: nowDate },
+      { now: nowDate, locale: "pt" },
     );
+    if (chip.tone === "none" || !chip.fullLabel) return null;
     return {
-      label: w.remainingLabel || "Atendimento disponível",
-      title: w.deadlineLabel || undefined,
-      tone: w.urgent ? ("urgent" as const) : ("neutral" as const),
+      label: chip.fullLabel,
+      title: chip.deadlineLabel || undefined,
+      tone:
+        chip.tone === "urgent"
+          ? ("urgent" as const)
+          : chip.tone === "expired"
+            ? ("muted" as const)
+            : ("active" as const),
     };
   }, [selectedThread, nowDate]);
 
@@ -1308,6 +1300,44 @@ export function ConsultantWorkspace({
                               {item.seasonName || "Cartela em andamento"} ·{" "}
                               {item.assignedConsultantName || "Sem responsável"}
                             </p>
+
+                            {(() => {
+                              const chip = formatDeskAccessChip(
+                                {
+                                  accessReason: item.accessReason,
+                                  trialEndsAt: item.trialEndsAt,
+                                },
+                                { now: nowDate, locale: "pt" },
+                              );
+                              if (chip.tone === "none" || !chip.fullLabel) {
+                                return null;
+                              }
+                              const toneStyle =
+                                chip.tone === "urgent"
+                                  ? "border-[#dba898] bg-[#f7e7e0] text-[#1a1208]"
+                                  : chip.tone === "expired"
+                                    ? "border-[#dfd4c3] bg-[#ede6d8] text-[#5c4d3e]"
+                                    : "border-[#c4d3c8] bg-[#eef4f0] text-[#2a4431]";
+                              return (
+                                <div className="mt-1">
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[12px] font-medium leading-tight ${toneStyle}`}
+                                    aria-label={chip.fullLabel}
+                                    title={chip.deadlineLabel || chip.fullLabel}
+                                  >
+                                    {chip.tone === "urgent" ? (
+                                      <Clock size={11} aria-hidden />
+                                    ) : null}
+                                    <span className="hidden sm:inline">
+                                      {chip.fullLabel}
+                                    </span>
+                                    <span className="sm:hidden">
+                                      {chip.compactLabel}
+                                    </span>
+                                  </span>
+                                </div>
+                              );
+                            })()}
 
                             {item.lastMessagePreview ? (
                               <p className="p2-desk__row-preview">

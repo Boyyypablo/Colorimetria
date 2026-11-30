@@ -1,144 +1,240 @@
 "use client";
 
-import Link from "next/link";
-import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { FormEvent, useState } from "react";
-
-import { cn } from "@/lib/utils";
+import { FormEvent, useRef, useState } from "react";
 import { sanitizeCallbackUrl } from "@/lib/auth/callback-url";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { LANDING_IMAGES, LANDING_IMAGE_QUALITY } from "@/lib/landing-images";
-import { GlowingLogo } from "@/components/GlowingLogo";
+import { useI18n } from "@/components/i18n/I18nProvider";
+import { SignatureButton } from "@/components/v3/SignatureButton";
+import { V3AuthShell } from "@/components/v3/V3AuthShell";
 
-export function LoginForm({
-  className,
-  ...props
-}: React.ComponentProps<"div">) {
+function LockIcon() {
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 16 16"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect
+        x="3.2"
+        y="7.2"
+        width="9.6"
+        height="6.8"
+        rx="1.8"
+        stroke="currentColor"
+        strokeWidth="1.4"
+      />
+      <path
+        d="M5.4 7.2V5.2C5.4 3.76 6.56 2.6 8 2.6C9.44 2.6 10.6 3.76 10.6 5.2V7.2"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function LoginForm() {
   const searchParams = useSearchParams();
-  const [error, setError] = useState<string | null>(null);
+  const { isEn } = useI18n();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [errorCode, setErrorCode] = useState<
+    null | "invalid" | "connection"
+  >(null);
   const [loading, setLoading] = useState(false);
+
+  const emailRef = useRef<HTMLInputElement | null>(null);
+  const passwordRef = useRef<HTMLInputElement | null>(null);
+
+  const errorMessage =
+    errorCode === "invalid"
+      ? isEn
+        ? "Invalid email or password."
+        : "E-mail ou senha inválidos."
+      : errorCode === "connection"
+        ? isEn
+          ? "Connection error. Please try again."
+          : "Falha de conexão. Tente novamente."
+        : null;
+
+  function togglePasswordVisibility() {
+    const input = passwordRef.current;
+    const start = input?.selectionStart ?? null;
+    const end = input?.selectionEnd ?? null;
+    setShowPassword((prev) => !prev);
+    requestAnimationFrame(() => {
+      if (!input) return;
+      input.focus();
+      if (start !== null && end !== null) {
+        try {
+          input.setSelectionRange(start, end);
+        } catch {
+          // ignore on unsupported inputs
+        }
+      }
+    });
+  }
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     e.stopPropagation();
+    if (loading) return;
+
+    if (!email.trim() || !password) {
+      setErrorCode("invalid");
+      if (!email.trim()) {
+        emailRef.current?.focus();
+      } else {
+        passwordRef.current?.focus();
+      }
+      return;
+    }
+
     setLoading(true);
-    setError(null);
+    setErrorCode(null);
     try {
-      const fd = new FormData(e.currentTarget);
       const res = await signIn("credentials", {
-        email: String(fd.get("email")),
-        password: String(fd.get("password")),
+        email: email.trim(),
+        password,
         redirect: false,
       });
       if (res?.error || res?.ok === false) {
-        setError("E-mail ou senha inválidos.");
+        setErrorCode("invalid");
         return;
       }
       const nextUrl = sanitizeCallbackUrl(searchParams.get("callbackUrl"));
       window.location.assign(nextUrl);
     } catch {
-      setError("Falha de conexão. Tente novamente.");
+      setErrorCode("connection");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className={cn("flex flex-col gap-6", className)} {...props}>
-      <Card className="overflow-hidden p-0">
-        <CardContent className="grid p-0 md:grid-cols-2">
-          <form
-            className="p-6 md:p-8"
-            method="post"
-            action="/login"
-            onSubmit={onSubmit}
-            noValidate
+    <V3AuthShell
+      title={isEn ? "Log in" : "Entrar"}
+      subtitle={
+        isEn
+          ? "Log in to see your analyses and palettes."
+          : "Entre para ver suas análises e cartelas."
+      }
+      switchHref="/register"
+      switchLabel={isEn ? "Sign up" : "Criar conta"}
+    >
+      <form
+        className="flex flex-col gap-5"
+        method="post"
+        action="/login"
+        onSubmit={onSubmit}
+        noValidate
+      >
+        <div className="v3-field">
+          <label htmlFor="email" className="v3-field__label">
+            {isEn ? "Email" : "E-mail"}
+          </label>
+          <div
+            className="v3-pill-input"
+            data-invalid={errorCode === "invalid" ? "true" : undefined}
           >
-            <FieldGroup>
-              <div className="flex flex-col items-center gap-2 text-center">
-                <Link href="/" className="mb-1">
-                  <GlowingLogo
-                    size="md"
-                    bg="light"
-                    className="glowing-logo--center"
-                  />
-                </Link>
-                <h1 className="font-display text-2xl font-medium">
-                  Bem-vinda de volta
-                </h1>
-                <p className="text-balance text-muted-foreground">
-                  Entre para ver suas análises e cartelas
-                </p>
-              </div>
-              <Field>
-                <FieldLabel htmlFor="email">E-mail</FieldLabel>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="voce@email.com"
-                  required
-                  autoComplete="email"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="password">Senha</FieldLabel>
-                <Input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  minLength={6}
-                  autoComplete="current-password"
-                />
-              </Field>
-              {error ? (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              ) : null}
-              <Field>
-                <Button type="submit" className="w-full" disabled={loading} size="lg">
-                  {loading ? "Entrando…" : "Entrar"}
-                </Button>
-              </Field>
-              <FieldDescription className="text-center">
-                Não tem conta?{" "}
-                <Link href="/register" className="underline underline-offset-2">
-                  Criar conta
-                </Link>
-              </FieldDescription>
-            </FieldGroup>
-          </form>
-          <div className="relative hidden min-h-[420px] bg-muted md:block">
-            <Image
-              src={LANDING_IMAGES.about}
-              alt="Retrato com luz natural — colorimetria pessoal"
-              fill
-              quality={LANDING_IMAGE_QUALITY}
-              className="object-cover"
-              sizes="(max-width: 768px) 0px, 50vw"
-              priority
+            <span className="v3-pill-input__icon" aria-hidden="true">
+              @
+            </span>
+            <input
+              ref={emailRef}
+              id="email"
+              name="email"
+              type="email"
+              required
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={isEn ? "you@email.com" : "voce@email.com"}
+              aria-invalid={errorCode === "invalid" || undefined}
+              aria-describedby={errorMessage ? "login-error" : undefined}
+              className="v3-pill-input__control"
             />
           </div>
-        </CardContent>
-      </Card>
-      <FieldDescription className="px-6 text-center">
-        Ao continuar, você concorda com o tratamento de dados conforme a LGPD.{" "}
-        <Link href="/" className="underline underline-offset-2">
-          Voltar ao início
-        </Link>
-      </FieldDescription>
-    </div>
+        </div>
+
+        <div className="v3-field">
+          <label htmlFor="password" className="v3-field__label">
+            {isEn ? "Password" : "Senha"}
+          </label>
+          <div
+            className="v3-pill-input v3-pill-input--has-toggle"
+            data-invalid={errorCode === "invalid" ? "true" : undefined}
+          >
+            <span className="v3-pill-input__icon" aria-hidden="true">
+              <LockIcon />
+            </span>
+            <input
+              ref={passwordRef}
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              required
+              minLength={6}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={errorCode === "invalid" || undefined}
+              aria-describedby={errorMessage ? "login-error" : undefined}
+              className="v3-pill-input__control"
+            />
+            <button
+              type="button"
+              className="v3-pill-toggle"
+              aria-label={
+                showPassword
+                  ? isEn
+                    ? "Hide password"
+                    : "Ocultar senha"
+                  : isEn
+                    ? "Show password"
+                    : "Mostrar senha"
+              }
+              aria-pressed={showPassword}
+              onClick={togglePasswordVisibility}
+            >
+              {showPassword
+                ? isEn
+                  ? "Hide"
+                  : "Ocultar"
+                : isEn
+                  ? "Show"
+                  : "Mostrar"}
+            </button>
+          </div>
+        </div>
+
+        {errorMessage ? (
+          <p id="login-error" className="v3-field__error" role="alert">
+            {errorMessage}
+          </p>
+        ) : null}
+
+        <div className="v3-auth-submit-row">
+          <SignatureButton
+            type="submit"
+            disabled={loading}
+            reserveLabel={isEn ? "Logging in…" : "Entrando…"}
+          >
+            {loading
+              ? isEn
+                ? "Logging in…"
+                : "Entrando…"
+              : isEn
+                ? "Log in"
+                : "Entrar"}
+          </SignatureButton>
+        </div>
+      </form>
+    </V3AuthShell>
   );
 }

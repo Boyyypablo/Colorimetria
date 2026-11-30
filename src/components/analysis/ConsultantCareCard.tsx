@@ -10,8 +10,8 @@ import {
 } from "react";
 import { Calendar, Clock, MessageCircleHeart, Send } from "lucide-react";
 import { SafeMessageContent } from "@/components/desk/SafeMessageContent";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { PaymentCheckout } from "@/components/payments/PaymentCheckout";
-import { RequestReviewButton } from "@/components/ReviewActions";
 import type { ChatAccess } from "@/lib/desk/chat-access";
 import {
   deriveClientConversationState,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/desk/chat-window";
 import type { ClientChatMessage } from "@/lib/desk/client-chat";
 import { PUBLIC_COMPOSER_PRIVACY_HINT } from "@/lib/desk/pii-filter";
+import type { AppLocale } from "@/lib/i18n/locale";
 
 export type CareLiveSummary = {
   hasUnreadFromConsultant: boolean;
@@ -33,18 +34,18 @@ type Props = {
   seasonName?: string | null;
   consultantName?: string | null;
   consultantNote?: { author: string | null; date: string; text: string } | null;
-  canRequestReview: boolean;
-  alreadyInReview: boolean;
+  canRequestReview?: boolean;
+  alreadyInReview?: boolean;
   reviewPriceLabel: string;
-  paymentsEnabled: boolean;
+  paymentsEnabled?: boolean;
   initialSummary?: CareLiveSummary | null;
   onSummaryChange?: (summary: CareLiveSummary) => void;
 };
 
-function formatMessageTime(iso: string): string {
+function formatMessageTime(iso: string, locale: AppLocale): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString("pt-BR", {
+  return date.toLocaleString(locale === "en" ? "en-US" : "pt-BR", {
     day: "2-digit",
     month: "short",
     hour: "2-digit",
@@ -53,10 +54,17 @@ function formatMessageTime(iso: string): string {
 }
 
 function makeIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (
+    typeof crypto !== "undefined" &&
+    typeof crypto.randomUUID === "function"
+  ) {
     return crypto.randomUUID();
   }
   return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function draftStorageKey(analysisId: string): string {
+  return `glowing:chat-draft:${analysisId}`;
 }
 
 export function ConsultantCareCard({
@@ -65,13 +73,11 @@ export function ConsultantCareCard({
   seasonName,
   consultantName,
   consultantNote,
-  canRequestReview,
-  alreadyInReview,
   reviewPriceLabel,
-  paymentsEnabled,
   initialSummary,
   onSummaryChange,
 }: Props) {
+  const { locale, isEn } = useI18n();
   const [messages, setMessages] = useState<ClientChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -81,17 +87,29 @@ export function ConsultantCareCard({
   const [assignedName, setAssignedName] = useState<string | null>(
     consultantName ?? null,
   );
-  const [serverNow, setServerNow] = useState<string | null>(
-    initialSummary?.serverNow ?? null,
-  );
+  // Diferença entre relógio do servidor e relógio local para o contador acompanhar o servidor
+  const [serverOffsetMs, setServerOffsetMs] = useState<number>(() => {
+    if (!initialSummary?.serverNow) return 0;
+    const ms = new Date(initialSummary.serverNow).getTime();
+    return Number.isFinite(ms) ? ms - Date.now() : 0;
+  });
+  const [nowTickMs, setNowTickMs] = useState<number>(() => Date.now());
   const [clientLastSeenId, setClientLastSeenId] = useState<string | null>(null);
   const [visitUnreadMarkerId, setVisitUnreadMarkerId] = useState<string | null>(
     null,
   );
-  const [body, setBody] = useState("");
+  const [body, setBody] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return window.sessionStorage.getItem(draftStorageKey(analysisId)) || "";
+    } catch {
+      return "";
+    }
+  });
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
+  const [renewedNotice, setRenewedNotice] = useState(false);
   const [clientTimeZone, setClientTimeZone] = useState<string | undefined>(
     undefined,
   );
@@ -100,6 +118,34 @@ export function ConsultantCareCard({
   const markerCapturedRef = useRef(false);
   const historyRef = useRef<HTMLDivElement | null>(null);
   const prevMsgCountRef = useRef(0);
+
+  // Detecta o fuso horário local do navegador após hidratação
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (tz) setClientTimeZone(tz);
+      } catch {
+        // mantém fallback padrão
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  // Persiste o rascunho na sessão para nunca perdê-lo se a janela vencer durante a escrita
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const key = draftStorageKey(analysisId);
+      if (body.trim()) {
+        window.sessionStorage.setItem(key, body);
+      } else {
+        window.sessionStorage.removeItem(key);
+      }
+    } catch {
+      // ignora restrição de storage
+    }
+  }, [analysisId, body]);
 
   const isHistoryNearBottom = useCallback(() => {
     const el = historyRef.current;
@@ -125,13 +171,31 @@ export function ConsultantCareCard({
     [messages, clientLastSeenId],
   );
 
+  const effectiveServerNow = useMemo(
+    () => new Date(nowTickMs + serverOffsetMs),
+    [nowTickMs, serverOffsetMs],
+  );
+
   const windowDisplay = useMemo(
     () =>
-      formatChatWindow(access, {
-        now: serverNow ? new Date(serverNow) : undefined,
-        timeZone: clientTimeZone,
-      }),
-    [access, serverNow, clientTimeZone],
+      access
+        ? formatChatWindow(access, {
+            now: effectiveServerNow,
+            timeZone: clientTimeZone,
+            locale,
+          })
+        : {
+            showCounter: false,
+            urgent: false,
+            expired: false,
+            remainingMs: null,
+            compactRemaining: null,
+            remainingLabel: null,
+            deadlineLabel: null,
+            warningText: null,
+            activePlanBadge: null,
+          },
+    [access, effectiveServerNow, clientTimeZone, locale],
   );
 
   const fetchChat = useCallback(async () => {
@@ -151,36 +215,30 @@ export function ConsultantCareCard({
         serverNow?: string;
       };
 
-      try {
-        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        if (tz) setClientTimeZone(tz);
-      } catch {
-        /* mantém fallback Brasília */
-      }
+      const shouldStick =
+        prevMsgCountRef.current === 0 || isHistoryNearBottom();
+      const grew = data.messages.length > prevMsgCountRef.current;
+      prevMsgCountRef.current = data.messages.length;
 
-      const wasAtBottom = isHistoryNearBottom();
-      const nextMsgs = data.messages || [];
-      const prevCount = prevMsgCountRef.current;
-      prevMsgCountRef.current = nextMsgs.length;
-
-      setMessages(nextMsgs);
+      setMessages(data.messages);
+      setLoadError(false);
       if (data.access) setAccess(data.access);
-      if (data.assignedConsultantName) {
+      if (data.assignedConsultantName !== undefined) {
         setAssignedName(data.assignedConsultantName);
       }
-      if (data.serverNow) setServerNow(data.serverNow);
-      setClientLastSeenId(data.clientLastSeenMessageId ?? null);
-      setLoadError(false);
-
-      if (!markerCapturedRef.current && data.firstUnreadMessageId) {
-        setVisitUnreadMarkerId(data.firstUnreadMessageId);
-        markerCapturedRef.current = true;
+      if (data.serverNow) {
+        const ms = new Date(data.serverNow).getTime();
+        if (Number.isFinite(ms)) {
+          setServerOffsetMs(ms - Date.now());
+          setNowTickMs(Date.now());
+        }
       }
-
-      if (prevCount === 0 && nextMsgs.length > 0) {
-        window.requestAnimationFrame(() => scrollHistoryToBottom("auto"));
-      } else if (nextMsgs.length > prevCount && wasAtBottom) {
-        window.requestAnimationFrame(() => scrollHistoryToBottom("smooth"));
+      if (data.clientLastSeenMessageId !== undefined) {
+        setClientLastSeenId(data.clientLastSeenMessageId);
+      }
+      if (!markerCapturedRef.current && data.firstUnreadMessageId) {
+        markerCapturedRef.current = true;
+        setVisitUnreadMarkerId(data.firstUnreadMessageId);
       }
 
       onSummaryChange?.({
@@ -189,12 +247,23 @@ export function ConsultantCareCard({
         access: data.access ?? null,
         serverNow: data.serverNow ?? null,
       });
+
+      if (grew && shouldStick) {
+        window.requestAnimationFrame(() => {
+          scrollHistoryToBottom("auto");
+        });
+      }
     } catch {
       setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [analysisId, isHistoryNearBottom, onSummaryChange, scrollHistoryToBottom]);
+  }, [
+    analysisId,
+    isHistoryNearBottom,
+    onSummaryChange,
+    scrollHistoryToBottom,
+  ]);
 
   useEffect(() => {
     const raf = window.requestAnimationFrame(() => {
@@ -203,10 +272,36 @@ export function ConsultantCareCard({
     return () => window.cancelAnimationFrame(raf);
   }, [fetchChat]);
 
+  // Atualiza contador a cada minuto e exatamente no instante da expiração
+  useEffect(() => {
+    const endsIso = access?.expiresAt ?? access?.trialEndsAt;
+    if (!endsIso || access?.reason !== "trial") return;
+
+    const minuteTimer = window.setInterval(() => {
+      setNowTickMs(Date.now());
+    }, 60_000);
+
+    const endsMs = new Date(endsIso).getTime();
+    const delayMs = endsMs - (Date.now() + serverOffsetMs) + 250;
+    let expiryTimer: number | null = null;
+    if (delayMs > 0 && delayMs < 7 * 24 * 60 * 60 * 1000) {
+      expiryTimer = window.setTimeout(() => {
+        setNowTickMs(Date.now());
+        void fetchChat();
+      }, delayMs);
+    }
+
+    return () => {
+      window.clearInterval(minuteTimer);
+      if (expiryTimer !== null) window.clearTimeout(expiryTimer);
+    };
+  }, [access?.expiresAt, access?.trialEndsAt, access?.reason, serverOffsetMs, fetchChat]);
+
   // Atualiza ao focar a página, recuperar a conexão e em polling leve quando ativa
   useEffect(() => {
     const onRefresh = () => {
       if (document.visibilityState === "visible") {
+        setNowTickMs(Date.now());
         void fetchChat();
       }
     };
@@ -251,7 +346,7 @@ export function ConsultantCareCard({
             hasUnreadFromConsultant: false,
             awaitingReply: derived.awaitingReply,
             access,
-            serverNow,
+            serverNow: effectiveServerNow.toISOString(),
           });
         }
       })
@@ -266,7 +361,7 @@ export function ConsultantCareCard({
     derived.hasUnreadFromConsultant,
     derived.awaitingReply,
     access,
-    serverNow,
+    effectiveServerNow,
     onSummaryChange,
   ]);
 
@@ -288,6 +383,7 @@ export function ConsultantCareCard({
       });
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
+        code?: string;
         access?: ChatAccess;
         messages?: ClientChatMessage[];
         awaitingReply?: boolean;
@@ -296,11 +392,21 @@ export function ConsultantCareCard({
       };
 
       if (data.access) setAccess(data.access);
-      if (data.serverNow) setServerNow(data.serverNow);
+      if (data.serverNow) {
+        const ms = new Date(data.serverNow).getTime();
+        if (Number.isFinite(ms)) {
+          setServerOffsetMs(ms - Date.now());
+          setNowTickMs(Date.now());
+        }
+      }
 
       if (!res.ok) {
+        // Se venceu durante a escrita (402), o rascunho permanece salvo em sessionStorage
         throw new Error(
-          data.error || "Sua mensagem ficou no campo. Tente enviar de novo.",
+          data.error ||
+            (isEn
+              ? "Your message stayed in the box. Please try sending again."
+              : "Sua mensagem ficou no campo. Tente enviar de novo."),
         );
       }
 
@@ -310,11 +416,12 @@ export function ConsultantCareCard({
       }
       setBody("");
       setPendingKey(null);
+      setRenewedNotice(false);
       onSummaryChange?.({
         hasUnreadFromConsultant: Boolean(data.hasUnreadFromConsultant),
         awaitingReply: true,
         access: data.access ?? access,
-        serverNow: data.serverNow ?? serverNow,
+        serverNow: data.serverNow ?? effectiveServerNow.toISOString(),
       });
       window.requestAnimationFrame(() => {
         scrollHistoryToBottom("smooth");
@@ -323,7 +430,9 @@ export function ConsultantCareCard({
       setSendError(
         err instanceof Error && err.message
           ? err.message
-          : "Sua mensagem ficou no campo. Tente enviar de novo.",
+          : isEn
+            ? "Your message stayed in the box. Please try sending again."
+            : "Sua mensagem ficou no campo. Tente enviar de novo.",
       );
     } finally {
       setSending(false);
@@ -331,10 +440,18 @@ export function ConsultantCareCard({
   }
 
   const displayConsultant =
-    assignedName?.trim() || consultantNote?.author?.trim() || "sua consultora";
+    assignedName?.trim() ||
+    consultantNote?.author?.trim() ||
+    (isEn ? "your specialist" : "sua consultora");
   const showUnreadBadge =
     derived.hasUnreadFromConsultant || Boolean(visitUnreadMarkerId);
-  const canSend = access ? access.canSend : true;
+  const isExpired =
+    Boolean(access && !access.canSend && access.reason === "expired") ||
+    windowDisplay.expired;
+  const isUnpaid = Boolean(
+    access && !access.canSend && access.reason === "analysis_unpaid",
+  );
+  const canSend = !isExpired && !isUnpaid && (access ? access.canSend : true);
 
   return (
     <section
@@ -347,14 +464,25 @@ export function ConsultantCareCard({
           <div className="p2-care__title-group">
             <p className="p2-care__eyebrow">
               <MessageCircleHeart size={15} aria-hidden />
-              <span>Atendimento reservado</span>
+              <span>
+                {isEn ? "Personal Specialist Guidance" : "Atendimento reservado"}
+              </span>
             </p>
             <h2 id="care-heading" className="p2-care__title font-display">
-              Atendimento da consultora
+              {isEn ? "Chat with your specialist" : "Chat com a consultora"}
             </h2>
             <p className="p2-care__who">
-              Acompanhamento com <strong>{displayConsultant}</strong>
-              {seasonName ? ` · ${seasonName}` : ""}
+              {isEn ? (
+                <>
+                  1-on-1 guidance with <strong>{displayConsultant}</strong>
+                  {seasonName ? ` · ${seasonName}` : ""}
+                </>
+              ) : (
+                <>
+                  Acompanhamento com <strong>{displayConsultant}</strong>
+                  {seasonName ? ` · ${seasonName}` : ""}
+                </>
+              )}
             </p>
           </div>
 
@@ -366,12 +494,12 @@ export function ConsultantCareCard({
             ) : null}
             {showUnreadBadge ? (
               <span className="p2-care__badge p2-care__badge--new">
-                Nova mensagem da consultora
+                {isEn ? "New message from specialist" : "Nova mensagem da consultora"}
               </span>
             ) : null}
             {derived.awaitingReply ? (
               <span className="p2-care__badge p2-care__badge--waiting">
-                Aguardando resposta
+                {isEn ? "Awaiting reply" : "Aguardando resposta"}
               </span>
             ) : null}
           </div>
@@ -379,6 +507,8 @@ export function ConsultantCareCard({
 
         {windowDisplay.showCounter ? (
           <div
+            role="status"
+            aria-live="polite"
             className={`p2-care__window${windowDisplay.urgent ? " p2-care__window--urgent" : ""}${windowDisplay.expired ? " p2-care__window--expired" : ""}`}
           >
             <div className="p2-care__window-pill">
@@ -390,6 +520,9 @@ export function ConsultantCareCard({
               <div className="p2-care__window-copy">
                 <strong className="p2-care__window-main">
                   {windowDisplay.remainingLabel}
+                  {windowDisplay.urgent && windowDisplay.warningText
+                    ? ` · ${windowDisplay.warningText}`
+                    : ""}
                 </strong>
                 {windowDisplay.deadlineLabel ? (
                   <span className="p2-care__window-sub">
@@ -398,28 +531,41 @@ export function ConsultantCareCard({
                 ) : null}
               </div>
             </div>
-            {windowDisplay.warningText ? (
-              <p className="p2-care__window-note">{windowDisplay.warningText}</p>
-            ) : null}
           </div>
+        ) : null}
+
+        {renewedNotice && canSend ? (
+          <p
+            className="rounded-lg border border-[#b9cbbd] bg-[#eff5f0] px-4 py-3 text-sm text-[#24402a]"
+            role="status"
+          >
+            {isEn
+              ? "Your chat is open for 3 more days. What you already said stays in this thread."
+              : "Mais 3 dias de chat liberados. O que vocês já conversaram continua neste fio."}
+          </p>
         ) : null}
 
         {derived.awaitingReply ? (
           <p className="p2-care__state-note">
-            Sua mensagem está com a equipe. Você pode acompanhar a resposta por
-            aqui.
+            {isEn
+              ? "Your message is with the team. A reply during business hours."
+              : "Sua mensagem está com a equipe. Resposta em horário comercial."}
           </p>
         ) : null}
 
         {loadError ? (
           <div className="p2-care__error-box" role="alert">
-            <span>Não conseguimos abrir sua conversa. Tente de novo.</span>
+            <span>
+              {isEn
+                ? "We couldn't load your conversation. Please try again."
+                : "Não conseguimos abrir sua conversa. Tente de novo."}
+            </span>
             <button
               type="button"
               className="p2-btn p2-btn--secondary"
               onClick={() => void fetchChat()}
             >
-              Tentar de novo
+              {isEn ? "Try again" : "Tentar de novo"}
             </button>
           </div>
         ) : null}
@@ -428,14 +574,21 @@ export function ConsultantCareCard({
           ref={historyRef}
           className="p2-care__history"
           role="log"
-          aria-label="Histórico da conversa com a consultora"
+          aria-label={
+            isEn
+              ? "Conversation history with your specialist"
+              : "Histórico da conversa com a consultora"
+          }
         >
           {loading && messages.length === 0 ? (
-            <p className="p2-care__empty">Abrindo sua conversa…</p>
+            <p className="p2-care__empty">
+              {isEn ? "Opening your conversation…" : "Abrindo sua conversa…"}
+            </p>
           ) : messages.length === 0 ? (
             <p className="p2-care__empty">
-              Que tal começar pela sua dúvida? Você pode perguntar sobre roupas,
-              maquiagem ou como usar sua cartela.
+              {isEn
+                ? "Start with your question. Ask about clothes, makeup, or how to wear your palette."
+                : "Que tal começar pela sua dúvida? Você pode perguntar sobre roupas, maquiagem ou como usar sua cartela."}
             </p>
           ) : (
             messages.map((msg) => {
@@ -444,7 +597,7 @@ export function ConsultantCareCard({
                 <div key={msg.id} className="p2-care__msg-group">
                   {showMarker ? (
                     <div className="p2-care__unread-divider">
-                      <span>Novas mensagens</span>
+                      <span>{isEn ? "New messages" : "Novas mensagens"}</span>
                     </div>
                   ) : null}
                   <article
@@ -453,14 +606,16 @@ export function ConsultantCareCard({
                     <header className="p2-care__bubble-meta">
                       <span className="p2-care__bubble-author">
                         {msg.role === "user"
-                          ? "Você"
+                          ? isEn
+                            ? "You"
+                            : "Você"
                           : msg.authorName || displayConsultant}
                       </span>
                       <time
                         dateTime={msg.createdAt}
                         className="p2-care__bubble-time"
                       >
-                        {formatMessageTime(msg.createdAt)}
+                        {formatMessageTime(msg.createdAt, locale)}
                       </time>
                     </header>
                     <SafeMessageContent
@@ -474,25 +629,44 @@ export function ConsultantCareCard({
           )}
         </div>
 
-        {!canSend && access?.reason === "expired" ? (
+        {isExpired ? (
           <div className="p2-care__expired-cta">
-            <p className="p2-care__expired-text">
-              Seus 7 dias de acompanhamento incluso terminaram. Você pode reler
-              suas mensagens aqui.
+            <p className="font-display text-lg text-[#1a1208]">
+              {isEn
+                ? "These 3 days have come to an end"
+                : "Estes 3 dias chegaram ao fim"}
             </p>
+            <p className="p2-care__expired-text">
+              {isEn
+                ? "Your 3 days of chat have ended. You can still read your conversation."
+                : "Seus 3 dias de chat terminaram. Você ainda pode reler a conversa."}
+            </p>
+            {body.trim() ? (
+              <p className="text-xs text-[#6a5a4a]">
+                {isEn
+                  ? "Your unsent draft was saved on this device and will reappear once you renew."
+                  : "Seu rascunho não enviado ficou salvo neste navegador e reaparecerá assim que você renovar."}
+              </p>
+            ) : null}
             <PaymentCheckout
-              sku="REVIEW"
+              sku="CHAT_EXTENSION"
               analysisId={analysisId}
-              title={`Continuar com consultoria individual — ${reviewPriceLabel}`}
+              title={
+                isEn
+                  ? `3 more days of chat`
+                  : `Mais 3 dias de chat — ${reviewPriceLabel}`
+              }
               onPaid={() => {
+                setRenewedNotice(true);
                 void fetchChat();
               }}
             />
           </div>
-        ) : !canSend && access?.reason === "analysis_unpaid" ? (
+        ) : isUnpaid ? (
           <p className="p2-care__empty">
-            Libere sua cartela primeiro para ativar os 7 dias de acompanhamento
-            com a consultora.
+            {isEn
+              ? "Unlock the reading to open 3 days of chat with your specialist."
+              : "Libere a avaliação para abrir os 3 dias de chat com a sua consultora."}
           </p>
         ) : (
           <form className="p2-care__composer" onSubmit={onSubmit}>
@@ -500,7 +674,7 @@ export function ConsultantCareCard({
               htmlFor={`care-input-${analysisId}`}
               className="p2-care__label"
             >
-              Mensagem para a consultora
+              {isEn ? "Message to your specialist" : "Mensagem para a sua consultora"}
             </label>
             <textarea
               id={`care-input-${analysisId}`}
@@ -513,11 +687,17 @@ export function ConsultantCareCard({
               rows={3}
               maxLength={2000}
               disabled={loading || sending}
-              placeholder="Ex.: Qual batom da cartela fica mais discreto no dia a dia?"
+              placeholder={
+                isEn
+                  ? "e.g., Which lipstick in my palette works best for everyday?"
+                  : "Ex.: Qual batom da cartela fica mais discreto no dia a dia?"
+              }
               required
             />
             <p className="p2-care__privacy-hint">
-              {PUBLIC_COMPOSER_PRIVACY_HINT}
+              {isEn
+                ? "For your safety, keep the whole conversation here — no phone numbers, emails, or external handles."
+                : PUBLIC_COMPOSER_PRIVACY_HINT}
             </p>
             {sendError ? (
               <p className="p2-care__send-error" role="alert">
@@ -525,35 +705,25 @@ export function ConsultantCareCard({
               </p>
             ) : null}
             <div className="p2-care__composer-foot">
-              <span className="p2-care__char-count">
-                {body.length} / 2000
-              </span>
+              <span className="p2-care__char-count">{body.length} / 2000</span>
               <button
                 type="submit"
-                className="p2-btn p2-btn--primary"
+                className="p2-btn p2-btn--primary min-h-[44px]"
                 disabled={loading || sending || !body.trim()}
               >
                 <Send size={15} aria-hidden />
-                <span>{sending ? "Enviando…" : "Enviar à consultora"}</span>
+                <span>
+                  {sending
+                    ? isEn
+                      ? "Sending…"
+                      : "Enviando…"
+                    : isEn
+                      ? "Send to specialist"
+                      : "Enviar à consultora"}
+                </span>
               </button>
             </div>
           </form>
-        )}
-
-        {(canRequestReview || alreadyInReview) && (
-          <div className="p2-care__review-box">
-            <div>
-              <p className="p2-care__review-kicker">Consultoria individual</p>
-              <p className="p2-care__review-text">
-                {alreadyInReview
-                  ? "Seu pedido de validação individual já está com a equipe Glowing."
-                  : `Quer validação individual da sua foto e ajustes finos na cartela? ${reviewPriceLabel}${!paymentsEnabled ? " (gratuita no beta)" : ""}.`}
-              </p>
-            </div>
-            {canRequestReview ? (
-              <RequestReviewButton analysisId={analysisId} />
-            ) : null}
-          </div>
         )}
       </div>
 
@@ -561,7 +731,7 @@ export function ConsultantCareCard({
         <article className="ar-note p2-care__note">
           <div className="ar-note__head">
             <p className="ar-note__author">
-              Nota da consultora
+              {isEn ? "Specialist note" : "Nota da consultora"}
               {consultantNote.author ? ` · ${consultantNote.author}` : ""}
             </p>
             <p className="ar-note__date">{consultantNote.date}</p>

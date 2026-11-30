@@ -6,6 +6,7 @@ import {
   type SendVerificationEmailInput,
   type SendVerificationEmailResult,
 } from "@/lib/email/mailer";
+import type { AppLocale } from "@/lib/i18n/locale";
 
 export const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
 export const VERIFICATION_COOLDOWN_MS = 60 * 1000;
@@ -87,6 +88,7 @@ export async function requestEmailVerificationCode(input: {
   email: string;
   name?: string | null;
   ip?: string | null;
+  locale?: AppLocale;
   now?: Date;
   sendEmail?: (
     params: SendVerificationEmailInput,
@@ -94,6 +96,7 @@ export async function requestEmailVerificationCode(input: {
 }): Promise<RequestCodeOutcome> {
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
+  const isEn = input.locale === "en";
 
   const existingUser = await prisma.user.findUnique({
     where: { email },
@@ -103,7 +106,9 @@ export async function requestEmailVerificationCode(input: {
     return {
       ok: false,
       status: 409,
-      error: "Já existe uma conta com este e-mail. Faça login.",
+      error: isEn
+        ? "An account with this email already exists. Please sign in."
+        : "Já existe uma conta com este e-mail. Faça login.",
     };
   }
 
@@ -123,7 +128,9 @@ export async function requestEmailVerificationCode(input: {
       return {
         ok: false,
         status: 429,
-        error: `Aguarde ${retryAfterSec}s antes de solicitar um novo código.`,
+        error: isEn
+          ? `Please wait ${retryAfterSec}s before requesting a new code.`
+          : `Aguarde ${retryAfterSec}s antes de solicitar um novo código.`,
         retryAfterSec,
       };
     }
@@ -141,8 +148,9 @@ export async function requestEmailVerificationCode(input: {
     return {
       ok: false,
       status: 429,
-      error:
-        "Limite de envios atingido para este e-mail. Tente novamente mais tarde.",
+      error: isEn
+        ? "Too many verification codes requested for this email. Try again later."
+        : "Limite de envios atingido para este e-mail. Tente novamente mais tarde.",
       retryAfterSec: 600,
     };
   }
@@ -152,7 +160,6 @@ export async function requestEmailVerificationCode(input: {
   const expiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MS);
   const ipHash = hashIpAddress(input.ip);
 
-  // Invalida códigos anteriores não consumidos deste e-mail antes de criar o novo
   await prisma.emailVerificationCode.updateMany({
     where: { email, consumedAt: null },
     data: { consumedAt: now },
@@ -176,6 +183,7 @@ export async function requestEmailVerificationCode(input: {
       to: email,
       code,
       recipientName: input.name,
+      locale: input.locale ?? "pt",
     });
 
     return {
@@ -185,7 +193,6 @@ export async function requestEmailVerificationCode(input: {
       devPreview: sendResult.devPreview,
     };
   } catch (err) {
-    // Remove o código criado para não travar o cooldown caso o provedor falhe
     await prisma.emailVerificationCode
       .delete({ where: { id: created.id } })
       .catch(() => {});
@@ -201,7 +208,9 @@ export async function requestEmailVerificationCode(input: {
     return {
       ok: false,
       status: 503,
-      error: "Envio de e-mail temporariamente indisponível.",
+      error: isEn
+        ? "Email delivery is temporarily unavailable."
+        : "Envio de e-mail temporariamente indisponível.",
     };
   }
 }
@@ -210,24 +219,24 @@ export type VerifyCodeOutcome =
   | { ok: true; codeId: string }
   | { ok: false; status: number; error: string };
 
-/**
- * Valida o último código ativo para o e-mail, aplicando expiração e limite de 5 tentativas.
- * O consumo final (`consumedAt`) deve ser executado atomicamente na transação de criação da conta.
- */
 export async function verifyEmailVerificationCode(input: {
   email: string;
   code: string;
+  locale?: AppLocale;
   now?: Date;
 }): Promise<VerifyCodeOutcome> {
   const now = input.now ?? new Date();
   const email = normalizeEmail(input.email);
   const cleanCode = input.code.trim();
+  const isEn = input.locale === "en";
 
   if (!/^\d{6}$/.test(cleanCode)) {
     return {
       ok: false,
       status: 400,
-      error: "Informe o código de 6 dígitos enviado ao seu e-mail.",
+      error: isEn
+        ? "Enter the 6-digit code sent to your email."
+        : "Informe o código de 6 dígitos enviado ao seu e-mail.",
     };
   }
 
@@ -244,7 +253,9 @@ export async function verifyEmailVerificationCode(input: {
     return {
       ok: false,
       status: 400,
-      error: "Código expirado ou inválido. Solicite um novo código.",
+      error: isEn
+        ? "Code expired or invalid. Please request a new code."
+        : "Código expirado ou inválido. Solicite um novo código.",
     };
   }
 
@@ -256,35 +267,40 @@ export async function verifyEmailVerificationCode(input: {
     return {
       ok: false,
       status: 429,
-      error: "Muitas tentativas incorretas. Solicite um novo código.",
+      error: isEn
+        ? "Too many incorrect attempts. Please request a new code."
+        : "Muitas tentativas incorretas. Solicite um novo código.",
     };
   }
 
-  const matches = verifyVerificationCodeHash(email, cleanCode, record.codeHash);
-  if (!matches) {
+  const valid = verifyVerificationCodeHash(email, cleanCode, record.codeHash);
+  if (!valid) {
     const nextAttempts = record.attempts + 1;
-    const exhausted = nextAttempts >= VERIFICATION_MAX_ATTEMPTS;
     await prisma.emailVerificationCode.update({
       where: { id: record.id },
       data: {
         attempts: nextAttempts,
-        ...(exhausted ? { consumedAt: now } : {}),
+        ...(nextAttempts >= VERIFICATION_MAX_ATTEMPTS
+          ? { consumedAt: now }
+          : {}),
       },
     });
-
-    if (exhausted) {
+    const remaining = Math.max(0, VERIFICATION_MAX_ATTEMPTS - nextAttempts);
+    if (remaining === 0) {
       return {
         ok: false,
         status: 429,
-        error: "Muitas tentativas incorretas. Solicite um novo código.",
+        error: isEn
+          ? "Too many incorrect attempts. Please request a new code."
+          : "Muitas tentativas incorretas. Solicite um novo código.",
       };
     }
-
-    const left = VERIFICATION_MAX_ATTEMPTS - nextAttempts;
     return {
       ok: false,
       status: 400,
-      error: `Código incorreto. Você ainda tem ${left} ${left === 1 ? "tentativa" : "tentativas"}.`,
+      error: isEn
+        ? `Invalid code. ${remaining} ${remaining === 1 ? "attempt" : "attempts"} remaining.`
+        : `Código incorreto. Restam ${remaining} ${remaining === 1 ? "tentativa" : "tentativas"}.`,
     };
   }
 

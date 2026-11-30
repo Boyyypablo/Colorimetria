@@ -129,4 +129,20 @@ describe("email mailer", () => {
       status: 503,
     } satisfies Partial<EmailProviderError>);
   });
+
+  it("gera e-mail OTP em inglês quando locale='en' respeitando copy oficial", () => {
+    const content = buildVerificationEmailContent({
+      code: "739104",
+      recipientName: "Clara Reed",
+      locale: "en",
+    });
+
+    expect(content.subject).toBe("Your verification code — Glowing");
+    expect(content.html).toContain('lang="en-US"');
+    expect(content.html).toContain("Hello, Clara.");
+    expect(content.html).toContain("739104");
+    expect(content.text).toContain("The Glowing team");
+    const combined = `${content.subject} ${content.html} ${content.text}`;
+    expect(combined).not.toMatch(/\bai\b|algorithm|\brobot\b|human review|right color|wrong color/i);
+  });
 });

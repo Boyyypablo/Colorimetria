@@ -1,5 +1,6 @@
 import type { PaymentSku } from "@prisma/client";
 import Stripe from "stripe";
+import type { AppCurrency, AppLocale } from "@/lib/i18n/locale";
 import {
   stripePriceIdForSku,
   stripeSecretKey,
@@ -29,29 +30,52 @@ export function getStripeClient(): Stripe {
   return cachedClient.client;
 }
 
-export function skuCheckoutCopy(sku: PaymentSku): {
+export function skuCheckoutCopy(
+  sku: PaymentSku,
+  locale: AppLocale = "pt",
+): {
   name: string;
   description: string;
 } {
   if (sku === "ANALYSIS") {
+    if (locale === "en") {
+      return {
+        name: "Full color reading and palette — Glowing",
+        description:
+          "Complete color analysis, your personal 12-season palette, and 3 days (72 hours) of one-on-one chat with a color consultant.",
+      };
+    }
     return {
-      name: "Análise de Colorimetria Pessoal — Glowing",
+      name: "Avaliação completa e cartela — Glowing",
       description:
-        "Cartela completa nas 12 estações, guia personalizado de roupas e maquiagem e 7 dias de atendimento com consultora.",
+        "Avaliação completa, sua cartela pessoal nas 12 estações e 3 dias (72 horas) de chat individual com uma consultora especialista.",
+    };
+  }
+
+  if (locale === "en") {
+    return {
+      name: "3 more days of chat — Glowing",
+      description:
+        "One-time renewal adding 3 more days (72 hours) of one-on-one chat with your color consultant.",
     };
   }
   return {
-    name: "Consultoria individual — Glowing",
+    name: "Mais 3 dias de chat — Glowing",
     description:
-      "Atendimento individual com consultora especialista e acompanhamento contínuo da sua cartela.",
+      "Renovação avulsa de mais 3 dias (72 horas) de chat individual com sua consultora de colorimetria.",
   };
 }
 
 export function buildCheckoutLineItems(
   sku: PaymentSku,
   amountCents: number,
+  options?: { currency?: AppCurrency; locale?: AppLocale },
 ): Stripe.Checkout.SessionCreateParams.LineItem[] {
-  const configuredPriceId = stripePriceIdForSku(sku);
+  const currency: AppCurrency = options?.currency ?? "BRL";
+  const locale: AppLocale =
+    options?.locale ?? (currency === "USD" ? "en" : "pt");
+
+  const configuredPriceId = stripePriceIdForSku(sku, currency);
   if (configuredPriceId) {
     return [
       {
@@ -61,11 +85,11 @@ export function buildCheckoutLineItems(
     ];
   }
 
-  const copy = skuCheckoutCopy(sku);
+  const copy = skuCheckoutCopy(sku, locale);
   return [
     {
       price_data: {
-        currency: "brl",
+        currency: currency.toLowerCase(),
         unit_amount: amountCents,
         product_data: {
           name: copy.name,
@@ -87,7 +111,9 @@ export function buildCheckoutReturnUrls(input: {
   const path = input.analysisId
     ? `/analyses/${encodeURIComponent(input.analysisId)}`
     : "/analyze";
-  const hash = input.analysisId && input.sku === "REVIEW" ? "#consultora" : "";
+  const isChatRenewal =
+    input.sku === "CHAT_EXTENSION" || input.sku === "REVIEW";
+  const hash = input.analysisId && isChatRenewal ? "#consultora" : "";
   const encodedOrderId = encodeURIComponent(input.orderId);
 
   return {
@@ -102,19 +128,25 @@ export type CreateStripeSessionInput = {
   userEmail: string;
   sku: PaymentSku;
   amountCents: number;
+  currency?: AppCurrency;
+  locale?: AppLocale;
   analysisId?: string | null;
   baseUrl: string;
 };
 
 /**
- * Monta parâmetros do Stripe Hosted Checkout seguindo o blueprint oficial:
+ * Monta parâmetros do Stripe Hosted Checkout:
  * - mode: "payment"
  * - Dynamic Payment Methods (omite payment_method_types para o Dashboard controlar Cartão, Pix, Link etc.)
- * - locale pt-BR + metadata estruturado + return URLs com {CHECKOUT_SESSION_ID}
+ * - Multi-moeda (brl + pt-BR ou usd + en) + metadata estruturado + return URLs com {CHECKOUT_SESSION_ID}
  */
 export function buildCheckoutSessionParams(
   input: CreateStripeSessionInput,
 ): Stripe.Checkout.SessionCreateParams {
+  const currency: AppCurrency = input.currency ?? "BRL";
+  const locale: AppLocale =
+    input.locale ?? (currency === "USD" ? "en" : "pt");
+
   const { successUrl, cancelUrl } = buildCheckoutReturnUrls({
     baseUrl: input.baseUrl,
     sku: input.sku,
@@ -127,14 +159,19 @@ export function buildCheckoutSessionParams(
     userId: input.userId,
     analysisId: input.analysisId ?? "",
     kind: input.sku,
+    currency,
+    locale,
   };
 
   return {
     mode: "payment",
-    locale: "pt-BR",
+    locale: locale === "en" ? "en" : "pt-BR",
     customer_email: input.userEmail || undefined,
     client_reference_id: input.orderId,
-    line_items: buildCheckoutLineItems(input.sku, input.amountCents),
+    line_items: buildCheckoutLineItems(input.sku, input.amountCents, {
+      currency,
+      locale,
+    }),
     metadata,
     payment_intent_data: {
       metadata,

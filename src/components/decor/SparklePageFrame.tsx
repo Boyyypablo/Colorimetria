@@ -3,10 +3,11 @@
 import { usePathname } from "next/navigation";
 import { SparkleDecor } from "@/components/decor/SparkleDecor";
 
-/** Sparkles em todas as rotas, exceto a página inicial (`/`). */
+/** Sparkles legados nas rotas internas do produto (exclui rotas V3: `/`, `/login`, `/register`). */
 export function SparklePageFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const hide = pathname === "/";
+  const hide =
+    pathname === "/" || pathname === "/login" || pathname === "/register";
 
   if (hide) return <>{children}</>;
 

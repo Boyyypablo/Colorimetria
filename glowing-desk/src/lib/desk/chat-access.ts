@@ -1,7 +1,10 @@
 import { prisma } from "@/lib/db/prisma";
 import { paymentsEnabled } from "@/lib/security/config";
 
-export const CHAT_TRIAL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Janela padrão de chat individual com a consultora: 3 dias (72 horas). */
+export const CHAT_WINDOW_MS = 72 * 60 * 60 * 1000;
+/** Alias mantido por compatibilidade com imports anteriores. */
+export const CHAT_TRIAL_MS = CHAT_WINDOW_MS;
 
 export type ChatAccessReason =
   | "trial"
@@ -13,115 +16,173 @@ export type ChatAccessReason =
 export type ChatAccess = {
   canSend: boolean;
   reason: ChatAccessReason;
+  /** ISO timestamp exato do fim da janela atual (mantido também em trialEndsAt por compatibilidade). */
+  expiresAt?: string | null;
   trialEndsAt: string | null;
   daysLeft: number;
+  extensionsCount?: number;
 };
+
+/**
+ * Cálculo determinístico da expiração da janela de chat:
+ * - Começa em `expiresAt = analysisOrder.paidAt + 72h`.
+ * - Para cada pedido de renovação (`CHAT_EXTENSION`) PAID daquela analysisId ordenado
+ *   por `paidAt` crescente:
+ *   `expiresAt = max(expiresAtAnterior, extensionOrder.paidAt) + 72h`.
+ */
+export function computeChatWindowExpiresAt(input: {
+  analysisPaidAt: Date | null;
+  extensionPaidAts?: Date[];
+}): Date | null {
+  const validExtensions = [...(input.extensionPaidAts ?? [])]
+    .filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()))
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  let expiresAt: Date | null =
+    input.analysisPaidAt && !Number.isNaN(input.analysisPaidAt.getTime())
+      ? new Date(input.analysisPaidAt.getTime() + CHAT_WINDOW_MS)
+      : null;
+
+  for (const extPaidAt of validExtensions) {
+    const baseMs = expiresAt
+      ? Math.max(expiresAt.getTime(), extPaidAt.getTime())
+      : extPaidAt.getTime();
+    expiresAt = new Date(baseMs + CHAT_WINDOW_MS);
+  }
+
+  return expiresAt;
+}
 
 export function describeChatAccess(input: {
   analysisPaidAt: Date | null;
-  reviewPaid: boolean;
+  extensionPaidAts?: Date[];
+  /** Compras antigas do SKU legado REVIEW preservam acesso sem data de expiração. */
+  reviewPaid?: boolean;
   paymentsOn: boolean;
   now?: Date;
 }): ChatAccess {
   const now = input.now ?? new Date();
+  const extensionsCount = (input.extensionPaidAts ?? []).filter(
+    (d) => d instanceof Date && !Number.isNaN(d.getTime()),
+  ).length;
 
   if (!input.paymentsOn) {
     return {
       canSend: true,
       reason: "payments_off",
+      expiresAt: null,
       trialEndsAt: null,
       daysLeft: 0,
+      extensionsCount,
     };
   }
 
   if (input.reviewPaid) {
-    const ends = input.analysisPaidAt
-      ? new Date(input.analysisPaidAt.getTime() + CHAT_TRIAL_MS)
-      : null;
     return {
       canSend: true,
       reason: "paid",
-      trialEndsAt: ends ? ends.toISOString() : null,
+      expiresAt: null,
+      trialEndsAt: null,
       daysLeft: 0,
+      extensionsCount,
     };
   }
 
-  if (!input.analysisPaidAt) {
+  const expiresAt = computeChatWindowExpiresAt({
+    analysisPaidAt: input.analysisPaidAt,
+    extensionPaidAts: input.extensionPaidAts,
+  });
+
+  if (!expiresAt) {
     return {
       canSend: false,
       reason: "analysis_unpaid",
+      expiresAt: null,
       trialEndsAt: null,
       daysLeft: 0,
+      extensionsCount: 0,
     };
   }
 
-  const ends = new Date(input.analysisPaidAt.getTime() + CHAT_TRIAL_MS);
-  const remaining = ends.getTime() - now.getTime();
-  const inTrial = remaining > 0;
-  const daysLeft = inTrial
-    ? Math.max(1, Math.ceil(remaining / (24 * 60 * 60 * 1000)))
-    : 0;
+  const remaining = expiresAt.getTime() - now.getTime();
+  const iso = expiresAt.toISOString();
 
-  if (inTrial) {
+  if (remaining > 0) {
+    const daysLeft = Math.max(1, Math.ceil(remaining / (24 * 60 * 60 * 1000)));
     return {
       canSend: true,
       reason: "trial",
-      trialEndsAt: ends.toISOString(),
+      expiresAt: iso,
+      trialEndsAt: iso,
       daysLeft,
+      extensionsCount,
     };
   }
 
   return {
     canSend: false,
     reason: "expired",
-    trialEndsAt: ends.toISOString(),
+    expiresAt: iso,
+    trialEndsAt: iso,
     daysLeft: 0,
+    extensionsCount,
   };
 }
 
 export async function resolveChatAccess(
   userId: string,
   analysisId?: string,
+  now?: Date,
 ): Promise<ChatAccess> {
   const paymentsOn = paymentsEnabled();
   if (!paymentsOn) {
     return describeChatAccess({
       analysisPaidAt: null,
+      extensionPaidAts: [],
       reviewPaid: false,
       paymentsOn: false,
+      now,
     });
   }
 
-  const [reviewOrder, analysisOrder] = await Promise.all([
-    prisma.paymentOrder.findFirst({
-      where: {
-        userId,
-        sku: "REVIEW",
-        status: "PAID",
-        ...(analysisId ? { analysisId } : {}),
-      },
-      orderBy: { paidAt: "desc" },
-      select: { id: true },
-    }),
-    prisma.paymentOrder.findFirst({
-      where: {
-        userId,
-        sku: "ANALYSIS",
-        status: "PAID",
-        ...(analysisId ? { analysisId } : {}),
-      },
-      orderBy: { paidAt: "desc" },
-      select: { paidAt: true, updatedAt: true },
-    }),
-  ]);
+  const orders = await prisma.paymentOrder.findMany({
+    where: {
+      userId,
+      status: "PAID",
+      sku: { in: ["ANALYSIS", "CHAT_EXTENSION", "REVIEW"] },
+      ...(analysisId ? { analysisId } : {}),
+    },
+    orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
+    select: {
+      sku: true,
+      paidAt: true,
+      updatedAt: true,
+    },
+  });
 
-  const analysisPaidAt = analysisOrder
-    ? analysisOrder.paidAt ?? analysisOrder.updatedAt
-    : null;
+  let reviewPaid = false;
+  let analysisPaidAt: Date | null = null;
+  const extensionPaidAts: Date[] = [];
+
+  for (const order of orders) {
+    const stamp = order.paidAt ?? order.updatedAt;
+    if (order.sku === "REVIEW") {
+      reviewPaid = true;
+    } else if (order.sku === "ANALYSIS") {
+      // Usa o pagamento da análise (se houver mais de um, o mais recente).
+      if (!analysisPaidAt || stamp.getTime() > analysisPaidAt.getTime()) {
+        analysisPaidAt = stamp;
+      }
+    } else if (order.sku === "CHAT_EXTENSION") {
+      extensionPaidAts.push(stamp);
+    }
+  }
 
   return describeChatAccess({
     analysisPaidAt,
-    reviewPaid: Boolean(reviewOrder),
+    extensionPaidAts,
+    reviewPaid,
     paymentsOn,
+    now,
   });
 }

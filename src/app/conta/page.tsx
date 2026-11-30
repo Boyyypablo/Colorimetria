@@ -1,15 +1,17 @@
 import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { auth } from "@/lib/auth";
+import { getServerMarket } from "@/lib/i18n/server";
 import { paymentsEnabled } from "@/lib/payments/config";
 import { listUserPaymentHistory } from "@/lib/payments/orders";
 import { PaymentHistorySection } from "@/components/payments/PaymentHistorySection";
 import { ContaForm } from "./ContaForm";
 
 export default async function ContaPage() {
-  const session = await auth();
+  const [session, market] = await Promise.all([auth(), getServerMarket()]);
   if (!session?.user?.id) redirect("/login");
 
+  const isEn = market.locale === "en";
   const orders = await listUserPaymentHistory(session.user.id);
 
   return (
@@ -19,12 +21,15 @@ export default async function ContaPage() {
         <div className="card mx-auto w-full max-w-lg space-y-5">
           <div>
             <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
-              Sua conta
+              {isEn ? "Your account" : "Sua conta"}
             </p>
-            <h1 className="font-display text-3xl">Meu perfil</h1>
+            <h1 className="font-display text-3xl">
+              {isEn ? "My profile" : "Meu perfil"}
+            </h1>
             <p className="mt-1 text-sm text-[var(--muted)]">
-              A consultora vê nome, idade, cidade e o que você busca — nunca a
-              senha.
+              {isEn
+                ? "Your specialist sees your name, age, city, and what you're looking for — never your password."
+                : "A consultora vê nome, idade, cidade e o que você busca — nunca a senha."}
             </p>
           </div>
           <ContaForm />
@@ -33,6 +38,7 @@ export default async function ContaPage() {
         <PaymentHistorySection
           orders={orders}
           paymentsOn={paymentsEnabled()}
+          locale={market.locale}
         />
       </section>
     </main>

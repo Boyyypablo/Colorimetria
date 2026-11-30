@@ -62,10 +62,11 @@ enum DeskSessionStage {
   VERIFIED
 }
 
-/// Produto cobrado via Asaas (lançamento).
+/// Produto cobrado (ANALYSIS = avaliação + 72h de chat; CHAT_EXTENSION = +72h de chat; REVIEW = legado).
 enum PaymentSku {
   ANALYSIS
   REVIEW
+  CHAT_EXTENSION
 }
 
 enum PaymentOrderStatus {

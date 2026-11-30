@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import type { AppLocale } from "@/lib/i18n/locale";
 
 export class EmailProviderError extends Error {
   status: number;
@@ -14,6 +15,7 @@ export type SendVerificationEmailInput = {
   to: string;
   code: string;
   recipientName?: string | null;
+  locale?: AppLocale;
 };
 
 export type SendVerificationEmailResult = {
@@ -34,33 +36,57 @@ function escapeHtml(value: string): string {
 export function buildVerificationEmailContent(input: {
   code: string;
   recipientName?: string | null;
+  locale?: AppLocale;
 }): { subject: string; html: string; text: string } {
+  const isEn = input.locale === "en";
   const firstName = input.recipientName?.trim().split(/\s+/)[0] || "";
-  const greeting = firstName ? `Olá, ${firstName}!` : "Olá!";
+  const greeting = isEn
+    ? firstName
+      ? `Hello, ${firstName}.`
+      : "Hello."
+    : firstName
+      ? `Olá, ${firstName}!`
+      : "Olá!";
   const safeGreeting = escapeHtml(greeting);
   const safeCode = escapeHtml(input.code);
 
-  const subject = "Seu código de verificação — Glowing";
+  const subject = isEn
+    ? "Your verification code — Glowing"
+    : "Seu código de verificação — Glowing";
+
+  const bodyCopy = isEn
+    ? "Use the 6-digit code below to confirm your email and finish creating your Glowing account."
+    : "Use o código de 6 dígitos abaixo para confirmar seu e-mail e concluir seu cadastro na Glowing.";
+  const expiryCopy = isEn
+    ? "This code lasts 10 minutes and can be used only once."
+    : "Este código vale por 10 minutos e só pode ser usado uma vez.";
+  const ignoreCopy = isEn
+    ? "If you did not ask to create this account, you can ignore this email."
+    : "Se você não pediu este cadastro, pode ignorar este e-mail.";
+  const signoff = isEn ? "The Glowing team" : "Equipe Glowing";
+  const footer = isEn
+    ? "Glowing · Personal color and 1-on-1 color consultation"
+    : "Glowing · Colorimetria pessoal e consultoria individual";
 
   const text = [
     greeting,
     "",
-    "Use o código abaixo para confirmar seu e-mail e finalizar seu cadastro na Glowing:",
+    bodyCopy,
     "",
     input.code,
     "",
-    "Este código expira em 10 minutos.",
-    "Se você não solicitou este cadastro, basta ignorar este e-mail.",
+    expiryCopy,
+    ignoreCopy,
     "",
-    "Equipe Glowing",
+    signoff,
   ].join("\n");
 
   const html = `<!doctype html>
-<html lang="pt-BR">
+<html lang="${isEn ? "en-US" : "pt-BR"}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>${subject}</title>
+    <title>${escapeHtml(subject)}</title>
   </head>
   <body style="margin:0;padding:0;background-color:#faf7f0;font-family:Georgia,'Times New Roman',serif;color:#1a1208;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#faf7f0;padding:32px 16px;">
@@ -76,7 +102,7 @@ export function buildVerificationEmailContent(input: {
               <td style="padding-top:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.6;color:#3f3225;">
                 <p style="margin:0 0 12px 0;font-size:17px;color:#1a1208;">${safeGreeting}</p>
                 <p style="margin:0 0 22px 0;">
-                  Use o código de 6 dígitos abaixo para confirmar seu e-mail e concluir o cadastro na sua conta Glowing:
+                  ${escapeHtml(bodyCopy)}
                 </p>
                 <div style="margin:0 0 22px 0;padding:18px 20px;background-color:#faf5ec;border:1px solid #e4d8c3;border-radius:6px;text-align:center;">
                   <span style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:700;letter-spacing:0.28em;color:#1a1208;">
@@ -84,16 +110,16 @@ export function buildVerificationEmailContent(input: {
                   </span>
                 </div>
                 <p style="margin:0 0 10px 0;font-size:13px;color:#6a5a4a;">
-                  Este código é válido por <strong>10 minutos</strong> e só pode ser usado uma vez.
+                  ${escapeHtml(expiryCopy)}
                 </p>
                 <p style="margin:0;font-size:13px;color:#8a7a6a;">
-                  Se você não solicitou este cadastro, pode ignorar este e-mail com segurança.
+                  ${escapeHtml(ignoreCopy)}
                 </p>
               </td>
             </tr>
             <tr>
               <td style="padding-top:24px;margin-top:24px;border-top:1px solid #ede6d8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;color:#9a8a7a;">
-                Glowing · Colorimetria pessoal e consultoria individual
+                ${escapeHtml(footer)}
               </td>
             </tr>
           </table>
@@ -109,9 +135,11 @@ export function buildVerificationEmailContent(input: {
 export async function sendVerificationCodeEmail(
   input: SendVerificationEmailInput,
 ): Promise<SendVerificationEmailResult> {
+  const isEn = input.locale === "en";
   const { subject, html, text } = buildVerificationEmailContent({
     code: input.code,
     recipientName: input.recipientName,
+    locale: input.locale,
   });
 
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
@@ -136,7 +164,9 @@ export async function sendVerificationCodeEmail(
 
     if (!response.ok) {
       throw new EmailProviderError(
-        "Não foi possível enviar o e-mail de verificação agora. Tente novamente em instantes.",
+        isEn
+          ? "We couldn't send the verification email right now. Please try again shortly."
+          : "Não foi possível enviar o e-mail de verificação agora. Tente novamente em instantes.",
         502,
       );
     }
@@ -173,7 +203,9 @@ export async function sendVerificationCodeEmail(
       });
     } catch {
       throw new EmailProviderError(
-        "Não foi possível enviar o e-mail de verificação agora. Tente novamente em instantes.",
+        isEn
+          ? "We couldn't send the verification email right now. Please try again shortly."
+          : "Não foi possível enviar o e-mail de verificação agora. Tente novamente em instantes.",
         502,
       );
     }
@@ -183,13 +215,15 @@ export async function sendVerificationCodeEmail(
 
   if (process.env.NODE_ENV !== "production") {
     console.info(
-      `[DEV EMAIL OTP] para=${input.to} codigo=${input.code} expira=10min`,
+      `[DEV EMAIL OTP] para=${input.to} locale=${input.locale ?? "pt"} codigo=${input.code} expira=10min`,
     );
     return { ok: true, provider: "dev", devPreview: true };
   }
 
   throw new EmailProviderError(
-    "Envio de e-mail temporariamente indisponível.",
+    isEn
+      ? "Email delivery is temporarily unavailable."
+      : "Envio de e-mail temporariamente indisponível.",
     503,
   );
 }

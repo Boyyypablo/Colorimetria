@@ -11,17 +11,11 @@ import {
 import { prisma } from "@/lib/db/prisma";
 import { resolveChatAccess } from "@/lib/desk/chat-access";
 import { getClientChatState } from "@/lib/desk/client-chat";
+import { getServerMarket } from "@/lib/i18n/server";
 import { resolveAnalysisAccess } from "@/lib/payments/access";
-import { publicPaymentsConfig } from "@/lib/payments/config";
+import { resolvePublicPaymentsConfig } from "@/lib/payments/config";
 
 type Params = { params: Promise<{ id: string }> };
-
-const statusLabelUser: Record<string, string> = {
-  PENDING: "Em preparação",
-  READY: "Pronta",
-  NEEDS_REVIEW: "Em análise",
-  APPROVED: "Validada",
-};
 
 const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
   PENDING: { color: "#b8a040", bg: "#fdf8e8" },
@@ -32,8 +26,23 @@ const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
 };
 
 export default async function AnalysisPage({ params }: Params) {
-  const session = await auth();
+  const [session, market] = await Promise.all([auth(), getServerMarket()]);
   if (!session?.user?.id) redirect("/login");
+  const isEn = market.locale === "en";
+
+  const statusLabelUser: Record<string, string> = isEn
+    ? {
+        PENDING: "Preparing",
+        READY: "Ready",
+        NEEDS_REVIEW: "In review",
+        APPROVED: "Confirmed",
+      }
+    : {
+        PENDING: "Em preparação",
+        READY: "Pronta",
+        NEEDS_REVIEW: "Em análise",
+        APPROVED: "Validada",
+      };
 
   const { id } = await params;
   const analysis = await prisma.analysis.findUnique({
@@ -60,11 +69,16 @@ export default async function AnalysisPage({ params }: Params) {
     ? false
     : isStaffRole(await getFreshUserRole(session.user.id));
 
-  // Equipe valida em página separada — não na mesma do resultado da usuária.
   if (isStaff && !isOwner) {
     redirect(`/consultant/reviews/${id}`);
   }
   if (!isOwner) redirect("/dashboard");
+
+  const paymentsCfg = await resolvePublicPaymentsConfig({
+    locale: market.locale,
+    currency: market.currency,
+    country: market.country,
+  });
 
   const access = await resolveAnalysisAccess({
     analysisId: analysis.id,
@@ -73,14 +87,17 @@ export default async function AnalysisPage({ params }: Params) {
   });
 
   if (access.state !== "unlocked") {
-    const paymentsCfg = publicPaymentsConfig();
     const quality = analysis.photoQuality as {
       failedTips?: string[];
     } | null;
     const lockedLabel =
       access.state === "needs_retake"
-        ? "Ajustar foto"
-        : "Aguardando liberação";
+        ? isEn
+          ? "Adjust photo"
+          : "Ajustar foto"
+        : isEn
+          ? "Ready to unlock"
+          : "Aguardando liberação";
 
     const teaser =
       access.state === "payment_required"
@@ -95,8 +112,8 @@ export default async function AnalysisPage({ params }: Params) {
       <main className="studio">
         <StudioHeader
           backHref="/dashboard"
-          backLabel="Minhas cartelas"
-          title="Sua leitura"
+          backLabel={isEn ? "My palettes" : "Minhas cartelas"}
+          title={isEn ? "Your reading" : "Sua leitura"}
           rightSlot={
             <div
               className="studio-header__status"
@@ -121,6 +138,7 @@ export default async function AnalysisPage({ params }: Params) {
           mode={access.state}
           failedTips={quality?.failedTips || []}
           priceLabel={paymentsCfg.analysisPriceLabel}
+          markets={paymentsCfg.markets}
           teaser={teaser}
         />
       </main>
@@ -136,6 +154,9 @@ export default async function AnalysisPage({ params }: Params) {
     analysis,
     isOwner: true,
     mode: "user",
+    locale: market.locale,
+    currency: market.currency,
+    reviewPriceLabelOverride: paymentsCfg.chatExtensionPriceLabel,
     initialCare: {
       hasUnreadFromConsultant: chatState.hasUnreadFromConsultant,
       awaitingReply: chatState.awaitingReply,
@@ -150,10 +171,13 @@ export default async function AnalysisPage({ params }: Params) {
     <main className="studio">
       <StudioHeader
         backHref="/dashboard"
-        backLabel="Minhas cartelas"
-        title="Sua leitura"
+        backLabel={isEn ? "My palettes" : "Minhas cartelas"}
+        title={isEn ? "Your palette" : "Sua cartela"}
         rightSlot={
-          <div className="studio-header__status" style={{ background: statusStyle.bg }}>
+          <div
+            className="studio-header__status"
+            style={{ background: statusStyle.bg }}
+          >
             <span
               className="studio-header__status-dot"
               style={{ background: statusStyle.color }}
@@ -162,19 +186,11 @@ export default async function AnalysisPage({ params }: Params) {
               className="studio-header__status-label"
               style={{ color: statusStyle.color }}
             >
-              {statusLabelUser[analysis.status]}
+              {statusLabelUser[analysis.status] || analysis.status}
             </span>
           </div>
         }
       />
-      {!access.paymentsOn ? (
-        <div className="shell pt-4">
-          <p className="pay-beta-note">
-            Acesso beta gratuito · durante os testes, a liberação da cartela e
-            da consultoria individual está aberta sem cobrança.
-          </p>
-        </div>
-      ) : null}
       <AnalysisResultView {...viewProps} />
     </main>
   );

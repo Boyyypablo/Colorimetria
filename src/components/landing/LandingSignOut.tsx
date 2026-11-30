@@ -1,6 +1,10 @@
 import { signOut } from "@/lib/auth";
+import { getServerMarket } from "@/lib/i18n/server";
 
-export function LandingSignOut() {
+export async function LandingSignOut() {
+  const market = await getServerMarket();
+  const isEn = market.locale === "en";
+
   return (
     <form
       action={async () => {
@@ -8,8 +12,8 @@ export function LandingSignOut() {
         await signOut({ redirectTo: "/" });
       }}
     >
-      <button type="submit" className="lp-nav-link">
-        Sair
+      <button type="submit" className="v3-nav__link lp-nav-link">
+        {isEn ? "Sign out" : "Sair"}
       </button>
     </form>
   );

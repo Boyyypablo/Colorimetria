@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { Label } from "@/components/ui/label";
 import { BR_UFS } from "@/lib/user-profile";
 
@@ -20,12 +21,13 @@ async function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Falha ao ler a foto"));
+    reader.onerror = () => reject(new Error("Failed to read photo"));
     reader.readAsDataURL(file);
   });
 }
 
 export function ContaForm() {
+  const { isEn } = useI18n();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
@@ -45,12 +47,16 @@ export function ContaForm() {
         setProfile(data.profile);
         setPreview(data.profile?.avatarUrl || null);
       } catch {
-        setError("Não foi possível carregar o perfil.");
+        setError(
+          isEn
+            ? "Could not load your profile."
+            : "Não foi possível carregar o perfil.",
+        );
       } finally {
         setLoading(false);
       }
     })();
-  }, []);
+  }, [isEn]);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -63,7 +69,11 @@ export function ContaForm() {
     let avatarDataUrl = "";
     if (avatarFile instanceof File && avatarFile.size > 0) {
       if (avatarFile.size > 1.5 * 1024 * 1024) {
-        setError("A foto deve ter no máximo 1,5 MB.");
+        setError(
+          isEn
+            ? "Photo must be 1.5 MB or smaller."
+            : "A foto deve ter no máximo 1,5 MB.",
+        );
         setSaving(false);
         return;
       }
@@ -85,21 +95,27 @@ export function ContaForm() {
     const data = await res.json();
     setSaving(false);
     if (!res.ok) {
-      setError(data.error || "Falha ao salvar.");
+      setError(data.error || (isEn ? "Failed to save." : "Falha ao salvar."));
       return;
     }
     setProfile(data.profile);
     setPreview(data.profile.avatarUrl);
-    setOk("Perfil atualizado.");
+    setOk(isEn ? "Profile updated." : "Perfil atualizado.");
   }
 
   if (loading) {
-    return <p className="text-sm text-[var(--muted)]">Carregando…</p>;
+    return (
+      <p className="text-sm text-[var(--muted)]">
+        {isEn ? "Loading…" : "Carregando…"}
+      </p>
+    );
   }
 
   if (!profile) {
     return (
-      <p className="text-sm text-red-700">{error || "Perfil indisponível."}</p>
+      <p className="text-sm text-red-700">
+        {error || (isEn ? "Profile unavailable." : "Perfil indisponível.")}
+      </p>
     );
   }
 
@@ -114,7 +130,7 @@ export function ContaForm() {
         </div>
         <div className="min-w-0 flex-1">
           <Label htmlFor="avatar" className="label mb-2">
-            Trocar foto
+            {isEn ? "Change photo" : "Trocar foto"}
           </Label>
           <input
             id="avatar"
@@ -132,13 +148,13 @@ export function ContaForm() {
       </div>
 
       <div>
-        <Label className="label mb-2">E-mail</Label>
+        <Label className="label mb-2">{isEn ? "Email" : "E-mail"}</Label>
         <input className="input" value={profile.email} disabled readOnly />
       </div>
 
       <div>
         <Label htmlFor="name" className="label mb-2">
-          Nome
+          {isEn ? "Name" : "Nome"}
         </Label>
         <input
           id="name"
@@ -152,8 +168,12 @@ export function ContaForm() {
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="birthDate" className="label mb-2">
-            Nascimento
-            {profile.age != null ? ` · ${profile.age} anos` : ""}
+            {isEn ? "Birth date" : "Nascimento"}
+            {profile.age != null
+              ? isEn
+                ? ` · ${profile.age} yrs`
+                : ` · ${profile.age} anos`
+              : ""}
           </Label>
           <input
             id="birthDate"
@@ -163,41 +183,59 @@ export function ContaForm() {
             defaultValue={profile.birthDate || ""}
           />
         </div>
-        <div>
-          <Label htmlFor="state" className="label mb-2">
-            UF
-          </Label>
-          <select
-            id="state"
-            name="state"
-            className="input"
-            defaultValue={profile.state || ""}
-          >
-            <option value="">—</option>
-            {BR_UFS.map((uf) => (
-              <option key={uf} value={uf}>
-                {uf}
-              </option>
-            ))}
-          </select>
-        </div>
+        {!isEn ? (
+          <div>
+            <Label htmlFor="state" className="label mb-2">
+              UF
+            </Label>
+            <select
+              id="state"
+              name="state"
+              className="input"
+              defaultValue={profile.state || ""}
+            >
+              <option value="">—</option>
+              {BR_UFS.map((uf) => (
+                <option key={uf} value={uf}>
+                  {uf}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <div>
+            <Label htmlFor="city" className="label mb-2">
+              City
+            </Label>
+            <input
+              id="city"
+              name="city"
+              className="input"
+              defaultValue={profile.city || ""}
+            />
+          </div>
+        )}
       </div>
 
-      <div>
-        <Label htmlFor="city" className="label mb-2">
-          Cidade
-        </Label>
-        <input
-          id="city"
-          name="city"
-          className="input"
-          defaultValue={profile.city || ""}
-        />
-      </div>
+      {!isEn ? (
+        <div>
+          <Label htmlFor="city" className="label mb-2">
+            Cidade
+          </Label>
+          <input
+            id="city"
+            name="city"
+            className="input"
+            defaultValue={profile.city || ""}
+          />
+        </div>
+      ) : null}
 
       <div>
         <Label htmlFor="about" className="label mb-2">
-          Sobre você / o que busca
+          {isEn
+            ? "About you / what you're looking for"
+            : "Sobre você / o que busca"}
         </Label>
         <textarea
           id="about"
@@ -214,10 +252,16 @@ export function ContaForm() {
 
       <div className="flex flex-wrap gap-3">
         <button type="submit" className="btn btn-primary" disabled={saving}>
-          {saving ? "Salvando…" : "Salvar perfil"}
+          {saving
+            ? isEn
+              ? "Saving…"
+              : "Salvando…"
+            : isEn
+              ? "Save profile"
+              : "Salvar perfil"}
         </button>
         <Link href="/dashboard" className="btn btn-ghost">
-          Voltar
+          {isEn ? "Back" : "Voltar"}
         </Link>
       </div>
     </form>

@@ -1,6 +1,7 @@
 import type { PaymentOrder, PaymentSku } from "@prisma/client";
 import type Stripe from "stripe";
 import { prisma } from "@/lib/db/prisma";
+import type { AppCurrency, AppLocale } from "@/lib/i18n/locale";
 import {
   createAsaasPayment,
   ensureAsaasCustomer,
@@ -15,6 +16,7 @@ import {
   paymentProvider,
   paymentsEnabled,
   priceCentsForSku,
+  resolvePriceCentsForSku,
 } from "@/lib/payments/config";
 import {
   createStripeCheckoutSession,
@@ -30,10 +32,18 @@ function dueDatePlusDays(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-export function skuLabel(sku: PaymentSku): string {
-  return sku === "ANALYSIS"
-    ? "Análise de Colorimetria Pessoal — Glowing"
-    : "Consultoria individual — Glowing";
+export function skuLabel(
+  sku: PaymentSku,
+  locale: AppLocale = "pt",
+): string {
+  if (sku === "ANALYSIS") {
+    return locale === "en"
+      ? "Complete Personal Color Analysis — Glowing"
+      : "Avaliação Completa de Colorimetria — Glowing";
+  }
+  return locale === "en"
+    ? "3 more days of consultant chat — Glowing"
+    : "Mais 3 dias de chat com consultora — Glowing";
 }
 
 export type CreatePaymentInput = {
@@ -43,11 +53,19 @@ export type CreatePaymentInput = {
   asaasCustomerId?: string | null;
   sku: PaymentSku;
   analysisId?: string | null;
+  currency?: AppCurrency;
+  locale?: AppLocale;
   cpfCnpj?: string | null;
   billingType?: AsaasBillingType;
   baseUrl?: string;
 };
 
+/**
+ * Localiza pedido reutilizável:
+ * - ANALYSIS: reutiliza PAID (vinculado ou órfão) ou PENDING/AWAITING_PAYMENT aberto.
+ * - CHAT_EXTENSION / REVIEW: NUNCA retorna um pedido PAID antigo (permite renovar +3 dias
+ *   quantas vezes a cliente quiser). Só reutiliza um pedido PENDING/AWAITING_PAYMENT aberto.
+ */
 export async function findReusableOrder(input: {
   userId: string;
   sku: PaymentSku;
@@ -81,29 +99,22 @@ export async function findReusableOrder(input: {
     if (paidOrphan) return paidOrphan;
   }
 
-  if (input.sku === "REVIEW" && input.analysisId) {
-    const paidReview = await prisma.paymentOrder.findFirst({
+  if (
+    (input.sku === "CHAT_EXTENSION" || input.sku === "REVIEW") &&
+    input.analysisId
+  ) {
+    const openExtension = await prisma.paymentOrder.findFirst({
       where: {
         userId: input.userId,
-        sku: "REVIEW",
-        status: "PAID",
-        analysisId: input.analysisId,
-      },
-      orderBy: { paidAt: "desc" },
-    });
-    if (paidReview) return paidReview;
-
-    const openReview = await prisma.paymentOrder.findFirst({
-      where: {
-        userId: input.userId,
-        sku: "REVIEW",
+        sku: input.sku,
         analysisId: input.analysisId,
         status: { in: ["PENDING", "AWAITING_PAYMENT"] },
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
       orderBy: { createdAt: "desc" },
     });
-    if (openReview) return openReview;
+    if (openExtension) return openExtension;
+    return null;
   }
 
   if (input.sku === "ANALYSIS") {
@@ -155,14 +166,17 @@ async function createStripePaymentOrder(
   input: CreatePaymentInput,
   reusable: PaymentOrder | null,
 ): Promise<PaymentOrder> {
-  const amountCents = priceCentsForSku(input.sku);
+  const currency: AppCurrency = input.currency ?? "BRL";
+  const locale: AppLocale =
+    input.locale ?? (currency === "USD" ? "en" : "pt");
+  const { amountCents } = await resolvePriceCentsForSku(input.sku, currency);
   const baseUrl = input.baseUrl || appBaseUrl();
 
-  if (reusable && reusable.status === "PAID") {
+  if (reusable && reusable.status === "PAID" && input.sku === "ANALYSIS") {
     return attachAnalysisIdIfOrphan(reusable, input.sku, input.analysisId);
   }
 
-  // Se houver sessão Stripe ainda aberta e válida (mesmo valor), reutiliza sem travar o cliente.
+  // Se houver sessão Stripe ainda aberta e válida, reutiliza preservando total e moeda originais.
   // Se a sessão expirou ou ficou inválida, marca o pedido antigo como EXPIRED e gera uma nova sessão.
   if (
     reusable &&
@@ -188,11 +202,7 @@ async function createStripePaymentOrder(
         }
       }
 
-      if (
-        existingSession.status === "open" &&
-        existingSession.url &&
-        reusable.amountCents === amountCents
-      ) {
+      if (existingSession.status === "open" && existingSession.url) {
         const updated = await prisma.paymentOrder.update({
           where: { id: reusable.id },
           data: {
@@ -234,7 +244,7 @@ async function createStripePaymentOrder(
       userId: input.userId,
       sku: input.sku,
       amountCents,
-      currency: "BRL",
+      currency,
       status: "PENDING",
       provider: "stripe",
       billingType: "STRIPE_CHECKOUT",
@@ -250,6 +260,8 @@ async function createStripePaymentOrder(
       userEmail: input.userEmail,
       sku: input.sku,
       amountCents,
+      currency,
+      locale,
       analysisId: input.analysisId ?? null,
       baseUrl,
     });
@@ -289,8 +301,10 @@ async function createAsaasPaymentOrder(
 ): Promise<PaymentOrder> {
   if (
     reusable &&
-    (reusable.status === "PAID" ||
+    ((reusable.status === "PAID" && input.sku === "ANALYSIS") ||
       (reusable.provider === "asaas" &&
+        (reusable.status === "PENDING" ||
+          reusable.status === "AWAITING_PAYMENT") &&
         (reusable.invoiceUrl || reusable.pixCopyPaste)))
   ) {
     return attachAnalysisIdIfOrphan(reusable, input.sku, input.analysisId);
@@ -300,7 +314,7 @@ async function createAsaasPaymentOrder(
     throw new Error("CPF/CNPJ obrigatório para cobrança Asaas.");
   }
 
-  const amountCents = priceCentsForSku(input.sku);
+  const amountCents = priceCentsForSku(input.sku, "BRL");
   const billingType: AsaasBillingType = input.billingType || "PIX";
   const expiresAt = new Date(Date.now() + REUSE_WINDOW_MS);
 
@@ -337,7 +351,7 @@ async function createAsaasPaymentOrder(
     const payment = await createAsaasPayment({
       customerId: customer.id,
       valueReais: amountCents / 100,
-      description: skuLabel(input.sku),
+      description: skuLabel(input.sku, "pt"),
       externalReference: order.id,
       billingType,
       dueDate: dueDatePlusDays(1),
@@ -381,8 +395,11 @@ export async function createOrReusePaymentOrder(
     throw new Error("Pagamentos desabilitados (PAYMENTS_ENABLED).");
   }
 
-  if (input.sku === "REVIEW" && !input.analysisId) {
-    throw new Error("analysisId obrigatório para REVIEW.");
+  if (
+    (input.sku === "CHAT_EXTENSION" || input.sku === "REVIEW") &&
+    !input.analysisId
+  ) {
+    throw new Error("analysisId obrigatório para renovação do chat.");
   }
 
   const reusable = await findReusableOrder({
@@ -406,7 +423,10 @@ export type StripeSessionTrigger =
   | "sync";
 
 async function findOrderForStripeSession(
-  session: Pick<Stripe.Checkout.Session, "id" | "client_reference_id" | "metadata">,
+  session: Pick<
+    Stripe.Checkout.Session,
+    "id" | "client_reference_id" | "metadata"
+  >,
 ): Promise<PaymentOrder | null> {
   if (session.id) {
     const bySession = await prisma.paymentOrder.findUnique({
@@ -475,7 +495,12 @@ async function markOrderPaidIdempotent(
 export async function applyStripeCheckoutSession(
   session: Pick<
     Stripe.Checkout.Session,
-    "id" | "status" | "payment_status" | "payment_intent" | "client_reference_id" | "metadata"
+    | "id"
+    | "status"
+    | "payment_status"
+    | "payment_intent"
+    | "client_reference_id"
+    | "metadata"
   >,
   trigger: StripeSessionTrigger,
 ): Promise<PaymentOrder | null> {
@@ -513,7 +538,6 @@ export async function applyStripeCheckoutSession(
       );
     }
 
-    // payment_status === "unpaid" (ex.: Pix/boleto assíncrono em processamento) — mantém pendente
     if (paymentIntentId && !existing.stripePaymentIntentId) {
       return prisma.paymentOrder.update({
         where: { id: existing.id },
@@ -724,7 +748,7 @@ export async function assertReviewOrderPaid(input: {
 
   const whereBase = {
     userId: input.userId,
-    sku: "REVIEW" as const,
+    sku: { in: ["ANALYSIS", "CHAT_EXTENSION", "REVIEW"] as PaymentSku[] },
     status: "PAID" as const,
     analysisId: input.analysisId,
   };
@@ -739,7 +763,9 @@ export async function assertReviewOrderPaid(input: {
       });
 
   if (!order) {
-    throw new Error("Pagamento da consultoria individual necessário antes de solicitar.");
+    throw new Error(
+      "Pagamento da avaliação ou renovação do chat necessário antes de solicitar.",
+    );
   }
   return order;
 }
@@ -806,6 +832,7 @@ export async function listUserPaymentHistory(userId: string) {
       sku: o.sku,
       provider: o.provider,
       amountCents: o.amountCents,
+      currency: o.currency === "USD" ? ("USD" as const) : ("BRL" as const),
       status: o.status,
       billingType: o.billingType,
       invoiceUrl: o.invoiceUrl,

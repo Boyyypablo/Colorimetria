@@ -1,16 +1,15 @@
-import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/db/prisma";
 import {
   normalizeEmail,
   verifyEmailVerificationCode,
 } from "@/lib/auth/email-verification";
+import { prisma } from "@/lib/db/prisma";
+import { normalizeLocale, resolveMarketFromRequest } from "@/lib/i18n/locale";
+import { BR_UFS, parseBirthDateInput } from "@/lib/user-profile";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { saveUserImage } from "@/lib/storage/local";
-import { BR_UFS, parseBirthDateInput } from "@/lib/user-profile";
-
-export const runtime = "nodejs";
 
 const schema = z.object({
   email: z.string().trim().email(),
@@ -20,17 +19,20 @@ const schema = z.object({
     .string()
     .trim()
     .regex(/^\d{6}$/, "Informe o código de 6 dígitos."),
+  locale: z.enum(["pt", "en"]).optional(),
   city: z.string().trim().min(2).max(80).optional().or(z.literal("")),
   state: z
     .string()
     .trim()
     .toUpperCase()
-    .refine((v) => !v || (BR_UFS as readonly string[]).includes(v), "UF inválida")
+    .refine(
+      (v) => !v || (BR_UFS as readonly string[]).includes(v) || v.length <= 40,
+      "UF inválida",
+    )
     .optional()
     .or(z.literal("")),
   birthDate: z.string().optional().or(z.literal("")),
   about: z.string().trim().max(500).optional().or(z.literal("")),
-  /** Data URL opcional da foto (jpeg/png/webp, até ~1.5MB). */
   avatarDataUrl: z.string().max(2_100_000).optional().or(z.literal("")),
   lgpdConsent: z.literal(true),
 });
@@ -56,22 +58,37 @@ class CodeAlreadyConsumedError extends Error {
 }
 
 export async function POST(request: Request) {
+  const detected = resolveMarketFromRequest(request);
   try {
     const rl = rateLimit(`register:${clientIp(request)}`, 10, 15 * 60 * 1000);
     if (!rl.ok) {
       return NextResponse.json(
-        { error: "Muitas tentativas. Aguarde alguns minutos." },
+        {
+          error:
+            detected.locale === "en"
+              ? "Too many attempts. Please wait a few minutes."
+              : "Muitas tentativas. Aguarde alguns minutos.",
+        },
         { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
       );
     }
 
     const body = await request.json();
     const parsed = schema.safeParse(body);
+    const locale =
+      normalizeLocale(
+        typeof body === "object" && body !== null && "locale" in body
+          ? String((body as { locale?: unknown }).locale ?? "")
+          : null,
+      ) ?? detected.locale;
+    const isEn = locale === "en";
+
     if (!parsed.success) {
       return NextResponse.json(
         {
-          error:
-            "Dados inválidos. Preencha nome, e-mail, senha (8+), código de 6 dígitos e aceite o termo.",
+          error: isEn
+            ? "Invalid details. Fill in name, email, password (8+ chars), 6-digit code, and accept the privacy terms."
+            : "Dados inválidos. Preencha nome, e-mail, senha (8+), código de 6 dígitos e aceite o termo.",
         },
         { status: 400 },
       );
@@ -83,7 +100,9 @@ export async function POST(request: Request) {
       : null;
     if (parsed.data.birthDate && !birthDate) {
       return NextResponse.json(
-        { error: "Data de nascimento inválida." },
+        {
+          error: isEn ? "Invalid birth date." : "Data de nascimento inválida.",
+        },
         { status: 400 },
       );
     }
@@ -91,7 +110,11 @@ export async function POST(request: Request) {
     const exists = await prisma.user.findUnique({ where: { email } });
     if (exists) {
       return NextResponse.json(
-        { error: "Já existe uma conta com este e-mail. Faça login." },
+        {
+          error: isEn
+            ? "An account with this email already exists. Please sign in."
+            : "Já existe uma conta com este e-mail. Faça login.",
+        },
         { status: 409 },
       );
     }
@@ -99,6 +122,7 @@ export async function POST(request: Request) {
     const verification = await verifyEmailVerificationCode({
       email,
       code: parsed.data.verificationCode,
+      locale,
     });
     if (!verification.ok) {
       return NextResponse.json(
@@ -144,7 +168,11 @@ export async function POST(request: Request) {
     } catch (err) {
       if (err instanceof CodeAlreadyConsumedError) {
         return NextResponse.json(
-          { error: "Código expirado ou já utilizado. Solicite um novo código." },
+          {
+            error: isEn
+              ? "Code expired or already used. Please request a new code."
+              : "Código expirado ou já utilizado. Solicite um novo código.",
+          },
           { status: 400 },
         );
       }
@@ -169,7 +197,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch {
     return NextResponse.json(
-      { error: "Não foi possível criar a conta." },
+      {
+        error:
+          detected.locale === "en"
+            ? "We couldn't create your account."
+            : "Não foi possível criar a conta.",
+      },
       { status: 500 },
     );
   }

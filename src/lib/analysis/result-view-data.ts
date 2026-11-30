@@ -22,6 +22,7 @@ import type {
   RecItem,
 } from "@/components/analysis/AnalysisResultView";
 import type { CareLiveSummary } from "@/components/analysis/ConsultantCareCard";
+import type { AppCurrency, AppLocale } from "@/lib/i18n/locale";
 import { publicPaymentsConfig } from "@/lib/payments/config";
 import { attachGarments, wardrobePhotoUrl } from "@/lib/wardrobe/looks";
 import {
@@ -206,10 +207,11 @@ type AnalysisRecord = {
   photoQuality: unknown;
   recommendations: unknown;
   consultantPlan?: unknown;
-  season: { id: string; namePt: string; description: string; temperature: string } | null;
+  season: { id: string; namePt: string; nameEn?: string | null; description: string; temperature: string } | null;
   overrideSeason: {
     id: string;
     namePt: string;
+    nameEn?: string | null;
     description: string;
     temperature: string;
   } | null;
@@ -258,6 +260,9 @@ export function buildAnalysisResultViewProps(input: {
   analysis: AnalysisRecord;
   isOwner: boolean;
   mode: "user" | "staff";
+  locale?: AppLocale;
+  currency?: AppCurrency;
+  reviewPriceLabelOverride?: string;
   seasons?: Array<{ id: string; namePt: string }>;
   initialCare?: CareLiveSummary | null;
 }): AnalysisResultViewProps {
@@ -347,7 +352,8 @@ export function buildAnalysisResultViewProps(input: {
 
   const confidenceUi =
     analysis.confidence != null ? formatConfidence(analysis.confidence) : null;
-  const paymentsCfg = publicPaymentsConfig();
+  const isEn = input.locale === "en";
+  const paymentsCfg = publicPaymentsConfig({ locale: input.locale ?? "pt", currency: input.currency });
   const useColors = dedupeHexList(rec?.useColors);
   const avoidColors = dedupeHexList(rec?.avoidColors);
 
@@ -416,22 +422,22 @@ export function buildAnalysisResultViewProps(input: {
     Boolean(season);
 
   const navItems = [
-    { href: "#leitura", label: "Leitura" },
-    useColors.length > 0 ? { href: "#paleta", label: "Paleta" } : null,
-    consultantPlan ? { href: "#plano", label: "Plano" } : null,
+    { href: "#leitura", label: isEn ? "Reading" : "Leitura" },
+    useColors.length > 0 ? { href: "#paleta", label: isEn ? "Palette" : "Paleta" } : null,
+    consultantPlan ? { href: "#plano", label: isEn ? "Plan" : "Plano" } : null,
     hasLooks ? { href: "#looks", label: "Looks" } : null,
     coachingBlocks.length > 0
-      ? { href: "#orientacoes", label: "Orientações" }
+      ? { href: "#orientacoes", label: isEn ? "Guidance" : "Orientações" }
       : null,
-    skinCorrection ? { href: "#cuidados", label: "Cuidados" } : null,
+    skinCorrection ? { href: "#cuidados", label: isEn ? "Skin care" : "Cuidados" } : null,
     feedbackAvailable ? { href: "#feedback", label: "Feedback" } : null,
-    isOwner ? { href: "#consultora", label: "Consultora" } : null,
+    isOwner ? { href: "#consultora", label: isEn ? "Specialist" : "Consultora" } : null,
   ].filter(Boolean) as Array<{ href: string; label: string }>;
 
   const consultantNote = analysis.reviews[0]?.notes
     ? {
         author: analysis.reviews[0].reviewer?.name || null,
-        date: analysis.reviews[0].createdAt.toLocaleDateString("pt-BR", {
+        date: analysis.reviews[0].createdAt.toLocaleDateString(isEn ? "en-US" : "pt-BR", {
           day: "numeric",
           month: "short",
           year: "numeric",
@@ -445,7 +451,7 @@ export function buildAnalysisResultViewProps(input: {
     photoUrl: `/api/uploads/${analysis.imagePath}`,
     statusKey: analysis.status,
     seasonId: season?.id || null,
-    seasonName: season?.namePt || null,
+    seasonName: (isEn ? season?.nameEn || season?.namePt : season?.namePt) || null,
     seasonDescription: rec?.description || season?.description || null,
     undertoneLabel: sanitizeUndertoneLabel(
       analysis.undertoneLabel,
@@ -508,7 +514,7 @@ export function buildAnalysisResultViewProps(input: {
     qualityFailedTips: quality?.failedTips || [],
     canRequestReview: isOwner && analysis.status === "READY",
     paymentsEnabled: paymentsCfg.enabled,
-    reviewPriceLabel: paymentsCfg.reviewPriceLabel,
+    reviewPriceLabel: input.reviewPriceLabelOverride ?? paymentsCfg.chatExtensionPriceLabel,
     initialCare: isOwner ? input.initialCare ?? null : null,
     feedback: feedbackAvailable
       ? {

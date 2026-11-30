@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { PaymentCheckout } from "@/components/payments/PaymentCheckout";
+import type { ChatAccess } from "@/lib/desk/chat-access";
+import { formatChatWindow } from "@/lib/desk/chat-window";
 
 type ChatMessage = {
   id: string;
@@ -10,40 +13,18 @@ type ChatMessage = {
   createdAt: string;
 };
 
-type ChatAccess = {
-  canSend: boolean;
-  reason: "trial" | "paid" | "expired" | "analysis_unpaid" | "payments_off";
-  trialEndsAt: string | null;
-  daysLeft: number;
-};
-
 type Props = {
   analysisId: string;
   consultantName?: string | null;
   seasonName?: string | null;
 };
 
-function accessNote(access: ChatAccess | null): string | null {
-  if (!access) return null;
-  if (access.reason === "trial") {
-    const days = access.daysLeft === 1 ? "1 dia" : `${access.daysLeft} dias`;
-    return `Chat incluso por ${days} (7 dias a partir da liberação da cartela). Depois, a conversa continua com o pagamento da revisão.`;
-  }
-  if (access.reason === "paid") return "Conversa liberada com a revisão paga.";
-  if (access.reason === "analysis_unpaid") {
-    return "Libere sua cartela primeiro para ativar os 7 dias de chat com a consultora.";
-  }
-  if (access.reason === "expired") {
-    return "Seus 7 dias de chat inclusos terminaram. Pague a revisão para continuar falando com a consultora.";
-  }
-  return null;
-}
-
 export function ConsultantChatInvite({
   analysisId,
   consultantName,
   seasonName,
 }: Props) {
+  const { locale, isEn } = useI18n();
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -57,7 +38,9 @@ export function ConsultantChatInvite({
     let cancelled = false;
     async function load() {
       try {
-        const res = await fetch(`/api/analyses/${analysisId}/chat`);
+        const res = await fetch(`/api/analyses/${analysisId}/chat`, {
+          cache: "no-store",
+        });
         if (!res.ok) return;
         const data = (await res.json()) as {
           messages: ChatMessage[];
@@ -110,69 +93,90 @@ export function ConsultantChatInvite({
       };
       if (data.access) setAccess(data.access);
       if (!res.ok) {
-        throw new Error(data.error || "Não foi possível enviar.");
+        throw new Error(
+          data.error ||
+            (isEn ? "Could not send message." : "Não foi possível enviar."),
+        );
       }
       if (data.messages) setMessages(data.messages);
       else if (data.message) setMessages((prev) => [...prev, data.message!]);
       setBody("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Falha ao enviar.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEn
+            ? "Could not send message."
+            : "Falha ao enviar.",
+      );
     } finally {
       setSending(false);
     }
   }
 
-  const who = consultantName?.trim() || "sua consultora";
-  const seasonBit = seasonName
-    ? ` com base na sua leitura de ${seasonName}`
-    : "";
+  const note = (() => {
+    if (!access) return null;
+    if (access.reason === "trial") {
+      const win = formatChatWindow(access, { locale });
+      return isEn
+        ? `1-on-1 chat open (${win.remainingLabel}). 72 hours counted from payment confirmation.`
+        : `Chat individual aberto (${win.remainingLabel}). As 72 horas contam desde a confirmação do pagamento.`;
+    }
+    if (access.reason === "paid") {
+      return isEn ? "Chat open." : "Chat ativo.";
+    }
+    if (access.reason === "analysis_unpaid") {
+      return isEn
+        ? "Unlock the reading to open 3 days of chat with your specialist."
+        : "Libere a avaliação para abrir os 3 dias de chat com a sua consultora.";
+    }
+    if (access.reason === "expired") {
+      return isEn
+        ? "Your 3 days of chat have ended. You can still read your conversation, or add 3 more days."
+        : "Estes 3 dias chegaram ao fim. Suas mensagens continuam disponíveis para leitura, ou libere mais 3 dias.";
+    }
+    return null;
+  })();
+
+  const who = consultantName?.trim() || (isEn ? "your specialist" : "sua consultora");
 
   return (
-    <section id="consultora" className="ar-concierge" aria-labelledby="concierge-heading">
-      <div className="ar-concierge__glow" aria-hidden />
-      <p className="ar-concierge__eyebrow">Atendimento reservado</p>
-      <h2 id="concierge-heading" className="ar-concierge__title">
-        Um canal só seu com {who}
-      </h2>
-      <p className="ar-concierge__lead">
-        Quer afinar a cartela ou receber orientações sob medida para cabelo,
-        maquiagem e guarda-roupa{seasonBit}? Você tem 7 dias de conversa
-        inclusos após liberar sua cartela. Depois disso, segue com o pagamento
-        da revisão.
-      </p>
-      {accessNote(access) ? (
-        <p className="ar-concierge__lead">{accessNote(access)}</p>
-      ) : null}
-
-      {!open ? (
+    <section className="ar-concierge" aria-label={isEn ? "Chat with your specialist" : "Chat com a consultora"}>
+      <div className="ar-concierge__head">
+        <div>
+          <p className="ar-concierge__eyebrow">
+            {isEn ? "1-on-1 Color Consultation" : "Atendimento individual"}
+          </p>
+          <h3 className="ar-concierge__title">
+            {isEn ? `Talk with ${who}` : `Converse com ${who}`}
+            {seasonName ? ` · ${seasonName}` : ""}
+          </h3>
+        </div>
         <button
           type="button"
-          className="ar-concierge__cta"
-          onClick={() => setOpen(true)}
+          className="btn btn-primary"
+          onClick={() => setOpen((v) => !v)}
         >
-          Abrir conversa particular
+          {open
+            ? isEn
+              ? "Hide chat"
+              : "Fechar conversa"
+            : isEn
+              ? "Open chat"
+              : "Abrir conversa"}
         </button>
-      ) : (
-        <div className="ar-concierge__chat" role="region" aria-label="Chat com a consultora">
-          <div className="ar-concierge__chat-head">
-            <div>
-              <p className="ar-concierge__chat-name">{who}</p>
-              <p className="ar-concierge__chat-status">Resposta em horário comercial</p>
-            </div>
-            <button
-              type="button"
-              className="ar-concierge__close"
-              onClick={() => setOpen(false)}
-            >
-              Recolher
-            </button>
-          </div>
+      </div>
+
+      {open && (
+        <div className="ar-concierge__panel">
+          {note ? <p className="ar-concierge__note">{note}</p> : null}
 
           <div ref={threadRef} className="ar-concierge__thread">
             {messages.length === 0 ? (
               <p className="ar-concierge__empty">
-                Escreva a primeira mensagem. Sem telefone, e-mail ou redes —
-                tudo fica nesta conversa.
+                {isEn
+                  ? "Write your first message. No phone numbers, emails, or social handles — everything stays in this thread."
+                  : "Escreva a primeira mensagem. Sem telefone, e-mail ou redes — tudo fica nesta conversa."}
               </p>
             ) : (
               messages.map((m) => (
@@ -189,35 +193,49 @@ export function ConsultantChatInvite({
           {access && !access.canSend ? (
             <div className="ar-concierge__composer">
               <PaymentCheckout
-                sku="REVIEW"
+                sku="CHAT_EXTENSION"
                 analysisId={analysisId}
-                title="Continuar a conversa"
-                onPaid={() =>
-                  setAccess((prev) =>
-                    prev ? { ...prev, canSend: true, reason: "paid" } : prev,
-                  )
-                }
+                title={isEn ? "3 more days of chat" : "Mais 3 dias de chat"}
+                onPaid={async () => {
+                  const res = await fetch(`/api/analyses/${analysisId}/chat`, {
+                    cache: "no-store",
+                  });
+                  if (res.ok) {
+                    const data = (await res.json()) as { access?: ChatAccess };
+                    if (data.access) setAccess(data.access);
+                  }
+                }}
               />
             </div>
           ) : (
-          <form className="ar-concierge__composer" onSubmit={onSubmit}>
-            <label className="sr-only" htmlFor={`chat-${analysisId}`}>
-              Mensagem para a consultora
-            </label>
-            <textarea
-              id={`chat-${analysisId}`}
-              value={body}
-              onChange={(e) => setBody(e.target.value)}
-              rows={3}
-              maxLength={2000}
-              placeholder="Ex.: Quero ajustar o batom para o dia a dia…"
-              required
-            />
-            {error ? <p className="ar-concierge__error">{error}</p> : null}
-            <button type="submit" disabled={sending || !body.trim()}>
-              {sending ? "Enviando…" : "Enviar à consultora"}
-            </button>
-          </form>
+            <form className="ar-concierge__composer" onSubmit={onSubmit}>
+              <label className="sr-only" htmlFor={`chat-${analysisId}`}>
+                {isEn ? "Message to your specialist" : "Mensagem para a consultora"}
+              </label>
+              <textarea
+                id={`chat-${analysisId}`}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                rows={3}
+                maxLength={2000}
+                placeholder={
+                  isEn
+                    ? "e.g., I want to pick an everyday lipstick from my palette…"
+                    : "Ex.: Quero ajustar o batom para o dia a dia…"
+                }
+                required
+              />
+              {error ? <p className="ar-concierge__error">{error}</p> : null}
+              <button type="submit" disabled={sending || !body.trim()}>
+                {sending
+                  ? isEn
+                    ? "Sending…"
+                    : "Enviando…"
+                  : isEn
+                    ? "Send to specialist"
+                    : "Enviar à consultora"}
+              </button>
+            </form>
           )}
         </div>
       )}

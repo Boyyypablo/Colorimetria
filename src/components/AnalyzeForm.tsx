@@ -26,6 +26,7 @@ import {
 } from "@/lib/color/goals";
 import { PHOTO_QUALITY_TIPS } from "@/lib/color/photo-tips";
 import { detectFaceInBrowser } from "@/lib/vision/face/browser";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { coverFocusPosition } from "@/lib/vision/face/frame";
 
 const CONTEXTS: Array<{
@@ -47,6 +48,7 @@ type Step = 1 | 2;
 
 export function AnalyzeForm() {
   const router = useRouter();
+  const { isEn } = useI18n();
   const searchParams = useSearchParams();
   const orderIdFromUrl = searchParams.get("orderId");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -340,9 +342,9 @@ export function AnalyzeForm() {
     return (
       <div className="af-fullscreen">
         <div className="af-spinner" aria-hidden />
-        <p className="af-fullscreen__title">Enviando sua análise…</p>
+        <p className="af-fullscreen__title">{isEn ? "Sending your reading…" : "Enviando sua análise…"}</p>
         <p className="af-fullscreen__text">
-          Sua foto e informações estão sendo processadas com segurança.
+          {isEn ? "Your photo and details are being safely prepared." : "Sua foto e informações estão sendo processadas com segurança."}
         </p>
       </div>
     );
@@ -351,7 +353,7 @@ export function AnalyzeForm() {
   if (formState === "error") {
     return (
       <div className="af-fullscreen">
-        <p className="af-fullscreen__title">Algo deu errado.</p>
+        <p className="af-fullscreen__title">{isEn ? "Something went wrong." : "Algo deu errado."}</p>
         <p className="af-fullscreen__text">
           {errorMessage ||
             "Não foi possível enviar sua análise. Verifique sua conexão e tente novamente."}
@@ -361,7 +363,7 @@ export function AnalyzeForm() {
           className="af-fullscreen__btn"
           onClick={() => setFormState("idle")}
         >
-          Tentar novamente
+          {isEn ? "Try again" : "Tentar novamente"}
         </button>
       </div>
     );
@@ -370,15 +372,14 @@ export function AnalyzeForm() {
   return (
     <div className="af-shell">
       <div className="af-intro">
-        <p className="af-eyebrow">Análise de cor pessoal</p>
+        <p className="af-eyebrow">{isEn ? "Personal color reading" : "Análise de cor pessoal"}</p>
         <h1 className="af-title">
-          Vamos descobrir
+          {isEn ? "Let’s discover" : "Vamos descobrir"}
           <br />
-          <em>sua paleta.</em>
+          <em>{isEn ? "your palette." : "sua paleta."}</em>
         </h1>
         <p className="af-lede">
-          Envie sua foto gratuitamente e conte o que quer trabalhar. Validamos a
-          qualidade da foto primeiro — você só decide liberar a cartela depois.
+          {isEn ? "Send your photo at no charge and tell us what you want to work on. We check photo quality first — you only unlock your palette afterward." : "Envie sua foto gratuitamente e conte o que quer trabalhar. Conferimos a qualidade da foto primeiro — você só decide liberar a cartela depois."}
         </p>
       </div>
 
@@ -394,8 +395,8 @@ export function AnalyzeForm() {
             {step > 1 ? <Check size={13} aria-hidden /> : "01"}
           </span>
           <span className="af-stepper__copy">
-            <span className="af-stepper__title">Foto e consentimento</span>
-            <span className="af-stepper__sub">Upload ou câmera guiada</span>
+            <span className="af-stepper__title">{isEn ? "Photo & consent" : "Foto e consentimento"}</span>
+            <span className="af-stepper__sub">{isEn ? "Upload or guided camera" : "Upload ou câmera guiada"}</span>
           </span>
         </button>
 
@@ -410,8 +411,8 @@ export function AnalyzeForm() {
         >
           <span className="af-stepper__num">02</span>
           <span className="af-stepper__copy">
-            <span className="af-stepper__title">Objetivos e contexto</span>
-            <span className="af-stepper__sub">Intenção, áreas e ocasião</span>
+            <span className="af-stepper__title">{isEn ? "Goals & context" : "Objetivos e contexto"}</span>
+            <span className="af-stepper__sub">{isEn ? "Intention, focus & occasion" : "Intenção, áreas e ocasião"}</span>
           </span>
         </button>
       </nav>
@@ -431,15 +432,15 @@ export function AnalyzeForm() {
         <>
           <AfSection
             number="01"
-            title="Sua foto"
-            subtitle="Luz natural de frente faz toda a diferença"
+            title={isEn ? "Your photo" : "Sua foto"}
+            subtitle={isEn ? "Natural light from the front makes all the difference" : "Luz natural de frente faz toda a diferença"}
           >
             <details className="af-photo-guide af-photo-guide--collapsible">
               <summary className="af-photo-guide__summary">
                 <span>
-                  <strong className="af-photo-guide__label">Antes de enviar</strong>
+                  <strong className="af-photo-guide__label">{isEn ? "Before you upload" : "Antes de enviar"}</strong>
                   <span className="af-photo-guide__summary-hint">
-                    4 cuidados rápidos para uma leitura mais fiel
+                    {isEn ? "4 quick notes for a faithful reading" : "4 cuidados rápidos para uma leitura mais fiel"}
                   </span>
                 </span>
                 <ChevronDown size={16} className="af-photo-guide__chev" aria-hidden />
@@ -464,7 +465,7 @@ export function AnalyzeForm() {
                 }}
               >
                 <Upload size={15} aria-hidden />
-                <span>{photoUrl ? "Trocar arquivo" : "Escolher arquivo"}</span>
+                <span>{photoUrl ? (isEn ? "Change file" : "Trocar arquivo") : isEn ? "Choose file" : "Escolher arquivo"}</span>
               </button>
               <button
                 type="button"
@@ -562,14 +563,14 @@ export function AnalyzeForm() {
                       className="af-dropzone__preview"
                       style={{ objectPosition }}
                     />
-                    <div className="af-dropzone__swap">Trocar foto</div>
+                    <div className="af-dropzone__swap">{isEn ? "Change photo" : "Trocar foto"}</div>
                   </>
                 ) : (
                   <div className="af-dropzone__placeholder">
                     <div className="af-dropzone__icon">◎</div>
-                    <p className="af-dropzone__placeholder-title">Enviar foto</p>
+                    <p className="af-dropzone__placeholder-title">{isEn ? "Upload photo" : "Enviar foto"}</p>
                     <p className="af-dropzone__placeholder-hint">
-                      Clique para escolher · JPG ou PNG · até 8 MB
+                      {isEn ? "Click to choose · JPG or PNG · up to 8 MB" : "Clique para escolher · JPG ou PNG · até 8 MB"}
                     </p>
                   </div>
                 )}
@@ -614,7 +615,7 @@ export function AnalyzeForm() {
                   checked={makeupOnPhoto}
                   onChange={(e) => setMakeupOnPhoto(e.target.checked)}
                 />
-                <span>Estou maquiada nesta foto</span>
+                <span>{isEn ? "I am wearing makeup in this photo" : "Estou maquiada nesta foto"}</span>
               </label>
               <label className="af-bias__item">
                 <input
@@ -623,7 +624,7 @@ export function AnalyzeForm() {
                   checked={dyedHair}
                   onChange={(e) => setDyedHair(e.target.checked)}
                 />
-                <span>O cabelo está tingido (não é a cor da raiz)</span>
+                <span>{isEn ? "My hair is dyed (not my natural root color)" : "O cabelo está tingido (não é a cor da raiz)"}</span>
               </label>
               <label className="af-bias__item">
                 <input
@@ -632,7 +633,7 @@ export function AnalyzeForm() {
                   checked={artificialLight}
                   onChange={(e) => setArtificialLight(e.target.checked)}
                 />
-                <span>A luz é artificial (lâmpada, não janela)</span>
+                <span>{isEn ? "The lighting is artificial (indoor lamp, not a window)" : "A luz é artificial (lâmpada, não janela)"}</span>
               </label>
             </div>
 
@@ -652,16 +653,13 @@ export function AnalyzeForm() {
                 />
                 <div>
                   <p className="af-consent__title">
-                    Consinto com o uso da minha foto para análise de colorimetria
-                    pessoal (LGPD).{" "}
+                    {isEn ? "I consent to the private use of my photo for my personal color analysis." : "Consinto com o uso da minha foto para análise de colorimetria pessoal (LGPD)."}{" "}
                     <span className="af-consent__required" aria-hidden>
                       *
                     </span>
                   </p>
                   <p className="af-consent__hint">
-                    Uso exclusivo desta análise, acesso restrito à equipe de
-                    validação, conforme a Lei nº 13.709/2018. Você pode pedir
-                    exclusão a qualquer momento.
+                    {isEn ? "Used exclusively for this color analysis, restricted to our specialist team. You can request deletion at any time." : "Uso exclusivo desta análise, acesso restrito à equipe de validação, conforme a Lei nº 13.709/2018. Você pode pedir exclusão a qualquer momento."}
                   </p>
                 </div>
               </label>
@@ -685,13 +683,12 @@ export function AnalyzeForm() {
               disabled={!canContinueStep1}
               onClick={() => goToStep(2)}
             >
-              <span>Continuar para objetivos</span>
+              <span>{isEn ? "Continue to goals" : "Continuar para objetivos"}</span>
               <ArrowRight size={16} aria-hidden />
             </button>
             {!canContinueStep1 && (
               <p className="af-submit__hint">
-                Envie ou capture sua foto e marque o consentimento LGPD para
-                avançar.
+                {isEn ? "Upload or capture your photo and check the consent box to continue." : "Envie ou capture sua foto e marque o consentimento LGPD para avançar."}
               </p>
             )}
           </div>
@@ -709,7 +706,7 @@ export function AnalyzeForm() {
                   style={{ objectPosition }}
                 />
                 <div>
-                  <p className="af-photo-summary__title">Foto pronta no passo 01</p>
+                  <p className="af-photo-summary__title">{isEn ? "Photo ready from step 01" : "Foto pronta no passo 01"}</p>
                   <p className="af-photo-summary__sub">
                     Consentimento LGPD confirmado · você pode voltar se quiser trocar.
                   </p>
@@ -721,15 +718,15 @@ export function AnalyzeForm() {
                 onClick={() => goToStep(1)}
               >
                 <ArrowLeft size={14} aria-hidden />
-                Alterar foto
+                {isEn ? "Change photo" : "Alterar foto"}
               </button>
             </div>
           ) : null}
 
           <AfSection
             number="02"
-            title="O que você quer trabalhar?"
-            subtitle="Escolha uma sugestão rápida ou escreva em suas palavras"
+            title={isEn ? "What would you like to work on?" : "O que você quer trabalhar?"}
+            subtitle={isEn ? "Pick a quick suggestion or write in your own words" : "Escolha uma sugestão rápida ou escreva em suas palavras"}
           >
             <div className="af-suggestions" aria-label="Sugestões rápidas de intenção">
               <p className="af-suggestions__label">
@@ -773,8 +770,8 @@ export function AnalyzeForm() {
 
           <AfSection
             number="03"
-            title="Áreas de foco"
-            subtitle="Selecione uma ou mais"
+            title={isEn ? "Focus areas" : "Áreas de foco"}
+            subtitle={isEn ? "Select one or more" : "Selecione uma ou mais"}
           >
             <div className="af-chips">
               {ANALYSIS_GOAL_OPTIONS.map((opt) => {
@@ -797,8 +794,8 @@ export function AnalyzeForm() {
 
           <AfSection
             number="04"
-            title="Contexto principal"
-            subtitle="Para qual ocasião analisar"
+            title={isEn ? "Main occasion" : "Contexto principal"}
+            subtitle={isEn ? "What context to prioritize" : "Para qual ocasião analisar"}
           >
             <div className="af-context-grid">
               {CONTEXTS.map((ctx) => {

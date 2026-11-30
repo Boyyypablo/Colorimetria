@@ -12,16 +12,19 @@ afterEach(() => {
   process.env = { ...ORIGINAL };
 });
 
-describe("stripe checkout params", () => {
-  it("monta Checkout Session com Dynamic Payment Methods (sem payment_method_types fixo) e preço dinâmico BRL", () => {
+describe("stripe checkout params (BRL e USD)", () => {
+  it("monta Checkout Session BRL com Dynamic Payment Methods (sem payment_method_types fixo)", () => {
     delete process.env.STRIPE_PRICE_ANALYSIS;
+    delete process.env.STRIPE_PRICE_ANALYSIS_BRL;
 
     const params = buildCheckoutSessionParams({
       orderId: "ord_123",
       userId: "usr_456",
       userEmail: "cliente@example.com",
       sku: "ANALYSIS",
-      amountCents: 6700,
+      amountCents: 35000,
+      currency: "BRL",
+      locale: "pt",
       analysisId: "ana_789",
       baseUrl: "http://localhost:3000",
     });
@@ -36,6 +39,8 @@ describe("stripe checkout params", () => {
       userId: "usr_456",
       analysisId: "ana_789",
       kind: "ANALYSIS",
+      currency: "BRL",
+      locale: "pt",
     });
     expect(params.payment_intent_data?.metadata).toEqual(params.metadata);
     expect(params.success_url).toBe(
@@ -48,35 +53,61 @@ describe("stripe checkout params", () => {
     const item = params.line_items?.[0];
     expect(item?.quantity).toBe(1);
     expect(item?.price_data?.currency).toBe("brl");
-    expect(item?.price_data?.unit_amount).toBe(6700);
+    expect(item?.price_data?.unit_amount).toBe(35000);
     expect(item?.price_data?.product_data?.name).toBe(
-      "Análise de Colorimetria Pessoal — Glowing",
+      "Avaliação completa e cartela — Glowing",
     );
   });
 
-  it("usa STRIPE_PRICE_REVIEW quando configurado em env e redireciona para #consultora", () => {
-    process.env.STRIPE_PRICE_REVIEW = "price_test_review_01";
+  it("monta Checkout Session USD em inglês para cliente no exterior", () => {
+    delete process.env.STRIPE_PRICE_ANALYSIS_USD;
+    delete process.env.STRIPE_PRICE_CHAT_EXTENSION_USD;
 
-    const params = buildCheckoutSessionParams({
-      orderId: "ord_rev_1",
-      userId: "usr_1",
-      userEmail: "cliente@example.com",
-      sku: "REVIEW",
-      amountCents: 12900,
-      analysisId: "ana_1",
+    const analysisParams = buildCheckoutSessionParams({
+      orderId: "ord_us_1",
+      userId: "usr_us",
+      userEmail: "client@example.com",
+      sku: "ANALYSIS",
+      amountCents: 7900,
+      currency: "USD",
+      locale: "en",
+      analysisId: "ana_us",
       baseUrl: "https://glowing.example.com/",
     });
 
-    expect("payment_method_types" in params).toBe(false);
-    expect(params.line_items).toEqual([
-      { price: "price_test_review_01", quantity: 1 },
-    ]);
-    expect(params.success_url).toBe(
-      "https://glowing.example.com/analyses/ana_1?payment_status=success&order_id=ord_rev_1&session_id={CHECKOUT_SESSION_ID}#consultora",
+    expect(analysisParams.locale).toBe("en");
+    expect("payment_method_types" in analysisParams).toBe(false);
+    expect(analysisParams.line_items?.[0]?.price_data?.currency).toBe("usd");
+    expect(analysisParams.line_items?.[0]?.price_data?.unit_amount).toBe(7900);
+    expect(analysisParams.line_items?.[0]?.price_data?.product_data?.name).toBe(
+      "Full color reading and palette — Glowing",
     );
-    expect(params.cancel_url).toBe(
-      "https://glowing.example.com/analyses/ana_1?payment_status=canceled&order_id=ord_rev_1#consultora",
-    );
+
+    const renewParams = buildCheckoutSessionParams({
+      orderId: "ord_us_2",
+      userId: "usr_us",
+      userEmail: "client@example.com",
+      sku: "CHAT_EXTENSION",
+      amountCents: 1500,
+      currency: "USD",
+      locale: "en",
+      analysisId: "ana_us",
+      baseUrl: "https://glowing.example.com/",
+    });
+
+    expect(renewParams.line_items?.[0]?.price_data?.currency).toBe("usd");
+    expect(renewParams.line_items?.[0]?.price_data?.unit_amount).toBe(1500);
+    expect(renewParams.success_url).toContain("#consultora");
+    expect(renewParams.cancel_url).toContain("#consultora");
+  });
+
+  it("usa STRIPE_PRICE_CHAT_EXTENSION_USD quando configurado", () => {
+    process.env.STRIPE_PRICE_CHAT_EXTENSION_USD = "price_test_ext_usd";
+    const items = buildCheckoutLineItems("CHAT_EXTENSION", 1500, {
+      currency: "USD",
+      locale: "en",
+    });
+    expect(items).toEqual([{ price: "price_test_ext_usd", quantity: 1 }]);
   });
 
   it("monta URLs para /analyze quando não há analysisId", () => {
@@ -94,20 +125,17 @@ describe("stripe checkout params", () => {
     );
   });
 
-  it("segue estritamente a regra de marca Glowing nos rótulos dos SKUs", () => {
-    const analysis = skuCheckoutCopy("ANALYSIS");
-    const review = skuCheckoutCopy("REVIEW");
-    const combined = `${analysis.name} ${analysis.description} ${review.name} ${review.description}`;
+  it("segue estritamente a regra de marca Glowing nos rótulos PT e EN dos SKUs", () => {
+    const copies = [
+      skuCheckoutCopy("ANALYSIS", "pt"),
+      skuCheckoutCopy("ANALYSIS", "en"),
+      skuCheckoutCopy("CHAT_EXTENSION", "pt"),
+      skuCheckoutCopy("CHAT_EXTENSION", "en"),
+    ];
+    const combined = copies.map((c) => `${c.name} ${c.description}`).join(" ");
 
-    expect(analysis.name).toBe("Análise de Colorimetria Pessoal — Glowing");
-    expect(review.name).toBe("Consultoria individual — Glowing");
-    expect(combined).not.toMatch(/revisão humana|\bia\b|algoritmo|robô|sistema sozinho|estimativa automática|\bdesk\b/i);
-  });
-
-  it("buildCheckoutLineItems respeita valor configurável em centavos", () => {
-    delete process.env.STRIPE_PRICE_REVIEW;
-    const items = buildCheckoutLineItems("REVIEW", 15900);
-    expect(items[0]?.price_data?.unit_amount).toBe(15900);
-    expect(items[0]?.price_data?.currency).toBe("brl");
+    expect(combined).not.toMatch(
+      /revisão humana|human review|\bia\b|\bai\b|algoritmo|algorithm|robô|robot|sistema sozinho|estimativa automática|\bdesk\b|cor certa|cor errada|right color|wrong color/i,
+    );
   });
 });

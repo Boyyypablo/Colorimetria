@@ -284,8 +284,101 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(json.url).toBe("https://checkout.stripe.com/c/pay/cs_test_review_1");
     expect(json.order.sku).toBe("REVIEW");
     expect(json.order.provider).toBe("stripe");
-    expect(json.order.amountCents).toBe(12900);
+    expect(json.order.amountCents).toBe(6000);
     expect(json.order.status).toBe("AWAITING_PAYMENT");
+  });
+
+
+  it("permite múltiplas renovações CHAT_EXTENSION mesmo já existindo pedido anterior PAID e suporta USD via país", async () => {
+    mockAnalyses.set("ana_multi", {
+      id: "ana_multi",
+      userId: "usr_1",
+      status: "APPROVED",
+      photoQuality: { qualityBand: "boa", faceDetected: true },
+    });
+
+    // Já existe uma renovação paga anteriormente para a mesma análise
+    const previousPaid = makeOrder({
+      id: "ord_ext_paid_1",
+      userId: "usr_1",
+      sku: "CHAT_EXTENSION",
+      amountCents: 6000,
+      currency: "BRL",
+      status: "PAID",
+      provider: "stripe",
+      analysisId: "ana_multi",
+      paidAt: new Date(Date.now() - 80 * 60 * 60 * 1000),
+    });
+    ordersStore.set(previousPaid.id, previousPaid);
+
+    mockCreateSession.mockResolvedValueOnce({
+      id: "cs_test_ext_usd_2",
+      url: "https://checkout.stripe.com/c/pay/cs_test_ext_usd_2",
+      status: "open",
+      payment_status: "unpaid",
+      payment_intent: null,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    const req = new Request("http://localhost:3000/api/payments", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-vercel-ip-country": "US",
+      },
+      body: JSON.stringify({
+        sku: "CHAT_EXTENSION",
+        analysisId: "ana_multi",
+      }),
+    });
+
+    const res = await createPaymentRoute(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.order.id).not.toBe(previousPaid.id);
+    expect(json.order.sku).toBe("CHAT_EXTENSION");
+    expect(json.order.currency).toBe("USD");
+    expect(json.order.amountCents).toBe(1100);
+    expect(json.order.status).toBe("AWAITING_PAYMENT");
+  });
+
+
+  it("mantém moeda BRL quando visitante no Brasil escolhe idioma EN (idioma desacoplado de moeda)", async () => {
+    mockAnalyses.set("ana_br_en", {
+      id: "ana_br_en",
+      userId: "usr_1",
+      status: "APPROVED",
+      photoQuality: { qualityBand: "boa", faceDetected: true },
+    });
+
+    mockCreateSession.mockResolvedValueOnce({
+      id: "cs_test_br_en",
+      url: "https://checkout.stripe.com/c/pay/cs_test_br_en",
+      status: "open",
+      payment_status: "unpaid",
+      payment_intent: null,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    const req = new Request("http://localhost:3000/api/payments", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-vercel-ip-country": "BR",
+        cookie: "glowing_locale=en",
+      },
+      body: JSON.stringify({
+        sku: "CHAT_EXTENSION",
+        analysisId: "ana_br_en",
+        locale: "en",
+      }),
+    });
+
+    const res = await createPaymentRoute(req);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.order.currency).toBe("BRL");
+    expect(json.order.amountCents).toBe(6000);
   });
 
   it("gera nova sessão quando a sessão pendente anterior expirou na Stripe", async () => {

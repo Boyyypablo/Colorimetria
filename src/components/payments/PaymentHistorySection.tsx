@@ -1,10 +1,16 @@
 import Link from "next/link";
-import { formatBrlFromCents } from "@/lib/payments/config";
+import {
+  formatMoneyFromCents,
+  normalizeCurrency,
+  type AppCurrency,
+  type AppLocale,
+} from "@/lib/i18n/locale";
 
 export type PaymentHistoryItem = {
   id: string;
-  sku: "ANALYSIS" | "REVIEW";
+  sku: "ANALYSIS" | "CHAT_EXTENSION" | "REVIEW";
   amountCents: number;
+  currency?: string;
   status: string;
   billingType: string | null;
   invoiceUrl: string | null;
@@ -14,82 +20,118 @@ export type PaymentHistoryItem = {
   canResume: boolean;
 };
 
-const STATUS_LABEL: Record<string, { label: string; tone: string }> = {
-  PAID: { label: "Pago", tone: "ok" },
-  AWAITING_PAYMENT: { label: "Aguardando pagamento", tone: "pending" },
-  PENDING: { label: "Em processamento", tone: "pending" },
-  EXPIRED: { label: "Expirado", tone: "muted" },
-  CANCELLED: { label: "Cancelado", tone: "muted" },
-  REFUNDED: { label: "Reembolsado", tone: "muted" },
-};
+function statusBadge(status: string, isEn: boolean): { label: string; tone: string } {
+  const map: Record<string, { pt: string; en: string; tone: string }> = {
+    PAID: { pt: "Pago", en: "Paid", tone: "ok" },
+    AWAITING_PAYMENT: {
+      pt: "Aguardando pagamento",
+      en: "Awaiting payment",
+      tone: "pending",
+    },
+    PENDING: { pt: "Em processamento", en: "Processing", tone: "pending" },
+    EXPIRED: { pt: "Expirado", en: "Expired", tone: "muted" },
+    CANCELLED: { pt: "Cancelado", en: "Canceled", tone: "muted" },
+    REFUNDED: { pt: "Reembolsado", en: "Refunded", tone: "muted" },
+  };
+  const found = map[status];
+  if (!found) return { label: status, tone: "muted" };
+  return { label: isEn ? found.en : found.pt, tone: found.tone };
+}
 
-const BILLING_LABEL: Record<string, string> = {
-  STRIPE_CHECKOUT: "Cartão, Pix ou Link (Stripe)",
-  PIX: "Pix",
-  CREDIT_CARD: "Cartão",
-  UNDEFINED: "Pix ou cartão",
-};
+function billingLabel(
+  billingType: string | null,
+  currency: AppCurrency,
+  isEn: boolean,
+): string {
+  if (!billingType) return "";
+  if (billingType === "STRIPE_CHECKOUT") {
+    if (currency === "USD") {
+      return isEn ? "Card or Link (Stripe)" : "Cartão ou Link (Stripe)";
+    }
+    return isEn ? "Card, Pix or Link (Stripe)" : "Cartão, Pix ou Link (Stripe)";
+  }
+  if (billingType === "PIX") return "Pix";
+  if (billingType === "CREDIT_CARD") return isEn ? "Card" : "Cartão";
+  if (billingType === "UNDEFINED") return isEn ? "Pix or card" : "Pix ou cartão";
+  return billingType;
+}
+
+function skuTitle(sku: PaymentHistoryItem["sku"], isEn: boolean): string {
+  if (sku === "ANALYSIS") {
+    return isEn ? "Full color reading & palette" : "Avaliação completa e cartela";
+  }
+  if (sku === "CHAT_EXTENSION") {
+    return isEn ? "3 more days of chat" : "Mais 3 dias de chat";
+  }
+  return isEn ? "1-on-1 Color Consultation" : "Consultoria individual";
+}
 
 export function PaymentHistorySection({
   orders,
   paymentsOn,
+  locale = "pt",
 }: {
   orders: PaymentHistoryItem[];
   paymentsOn: boolean;
+  locale?: AppLocale;
 }) {
+  const isEn = locale === "en";
+  const dateLocale = isEn ? "en-US" : "pt-BR";
+
   return (
     <div className="card mx-auto w-full max-w-lg space-y-4">
       <div>
         <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
-          Cobranças e recibos
+          {isEn ? "Billing & receipts" : "Cobranças e recibos"}
         </p>
-        <h2 className="font-display text-2xl">Meus pagamentos</h2>
+        <h2 className="font-display text-2xl">
+          {isEn ? "My payments" : "Meus pagamentos"}
+        </h2>
         <p className="mt-1 text-sm text-[var(--muted)]">
-          Acompanhe o status dos seus pagamentos via Stripe (cartão, Pix e Link),
-          retome cobranças pendentes ou acesse sua cartela liberada.
+          {isEn
+            ? "Track your Stripe payments, resume open checkouts, or open your unlocked palette."
+            : "Acompanhe o status dos seus pagamentos via Stripe (cartão, Pix e Link), retome cobranças pendentes ou acesse sua cartela liberada."}
         </p>
       </div>
 
       {!paymentsOn ? (
         <p className="pay-beta-note">
-          Acesso beta gratuito ativo — durante os testes, a liberação de
-          cartelas e da consultoria individual está aberta sem cobrança.
+          {isEn
+            ? "Beta access, with no charge. In this phase, the reading and the chat open without payment."
+            : "Acesso beta sem cobrança. Nesta fase, a avaliação e o chat abrem sem pagamento."}
         </p>
       ) : null}
 
       {orders.length === 0 ? (
         <p className="text-sm text-[var(--muted)]">
-          Nenhum pagamento registrado ainda.
+          {isEn ? "No payments recorded yet." : "Nenhum pagamento registrado ainda."}
         </p>
       ) : (
         <ul className="pay-history">
           {orders.map((order) => {
-            const st = STATUS_LABEL[order.status] ?? {
-              label: order.status,
-              tone: "muted",
-            };
+            const st = statusBadge(order.status, isEn);
+            const cur = normalizeCurrency(order.currency) ?? "BRL";
+            const method = billingLabel(order.billingType, cur, isEn);
 
             return (
               <li key={order.id} className="pay-history__item">
                 <div className="pay-history__head">
                   <div>
                     <p className="pay-history__title">
-                      {order.sku === "ANALYSIS"
-                        ? "Cartela de cores"
-                        : "Consultoria individual"}
+                      {skuTitle(order.sku, isEn)}
                     </p>
                     <p className="pay-history__meta">
-                      {formatBrlFromCents(order.amountCents)}
-                      {order.billingType
-                        ? ` · ${BILLING_LABEL[order.billingType] || order.billingType}`
-                        : ""}
+                      {formatMoneyFromCents(order.amountCents, cur)}
+                      {method ? ` · ${method}` : ""}
                       {" · "}
                       {new Date(order.paidAt || order.createdAt).toLocaleDateString(
-                        "pt-BR",
+                        dateLocale,
                       )}
                     </p>
                   </div>
-                  <span className={`pay-history__badge pay-history__badge--${st.tone}`}>
+                  <span
+                    className={`pay-history__badge pay-history__badge--${st.tone}`}
+                  >
                     {st.label}
                   </span>
                 </div>
@@ -102,7 +144,7 @@ export function PaymentHistorySection({
                       rel="noreferrer"
                       className="btn btn-primary"
                     >
-                      Retomar pagamento
+                      {isEn ? "Resume payment" : "Retomar pagamento"}
                     </a>
                   ) : null}
                   {order.analysisId ? (
@@ -111,15 +153,19 @@ export function PaymentHistorySection({
                       className="btn btn-ghost"
                     >
                       {order.status === "PAID"
-                        ? "Abrir cartela"
-                        : "Ver leitura"}
+                        ? isEn
+                          ? "Open palette"
+                          : "Abrir cartela"
+                        : isEn
+                          ? "View reading"
+                          : "Ver leitura"}
                     </Link>
                   ) : order.sku === "ANALYSIS" && order.status === "PAID" ? (
                     <Link
                       href={`/analyze?orderId=${order.id}`}
                       className="btn btn-primary"
                     >
-                      Usar crédito na análise
+                      {isEn ? "Use credit in analysis" : "Usar crédito na análise"}
                     </Link>
                   ) : null}
                 </div>
@@ -130,8 +176,9 @@ export function PaymentHistorySection({
       )}
 
       <p className="pay-box__legal">
-        Garantia de 7 dias (CDC Art. 49): você pode solicitar cancelamento e
-        reembolso integral em até 7 dias corridos após a compra.
+        {isEn
+          ? "Prices in US dollars or Brazilian reais according to the market used at checkout. Any refund period follows the terms shown at checkout."
+          : "No Brasil, você tem 7 dias corridos após a compra para pedir cancelamento e reembolso integral (CDC, art. 49). Esse prazo é da compra. O chat com a consultora dura 72 horas por liberação."}
       </p>
     </div>
   );

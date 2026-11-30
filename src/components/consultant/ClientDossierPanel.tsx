@@ -5,6 +5,7 @@ import { RefreshCw, UserRound, X } from "lucide-react";
 import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
 import {
   formatChatWindow,
+  formatDeskAccessChip,
   type ConsultantQueueItem,
 } from "@/lib/desk/chat-window";
 import type { ClientDossier } from "@/lib/desk/consultant-inbox";
@@ -66,11 +67,19 @@ export function ClientDossierPanel({
       )
     : null;
 
+  const accessChip = thread
+    ? formatDeskAccessChip(
+        {
+          accessReason: thread.accessReason,
+          trialEndsAt: thread.trialEndsAt,
+        },
+        { now: serverNow ? new Date(serverNow) : undefined, locale: "pt" },
+      )
+    : null;
+
   const accessStatusText = (() => {
     if (!thread) return "";
-    if (thread.accessReason === "paid") return "Consultoria individual ativa";
-    if (thread.accessReason === "expired") return "Acompanhamento incluso encerrado";
-    if (thread.accessReason === "analysis_unpaid") return "Cartela em liberação";
+    if (accessChip?.fullLabel) return accessChip.fullLabel;
     if (thread.accessReason === "payments_off") return "Atendimento disponível";
     return windowInfo?.remainingLabel || "Atendimento disponível";
   })();
@@ -276,8 +285,20 @@ export function ClientDossierPanel({
                 </dd>
               </div>
               <div>
-                <dt>Prazo</dt>
-                <dd>{accessStatusText}</dd>
+                <dt>Janela do chat</dt>
+                <dd>
+                  <span
+                    className={
+                      accessChip?.tone === "urgent"
+                        ? "inline-flex items-center rounded-full bg-[#f6e5de] px-2.5 py-0.5 text-xs font-medium text-[#1a1208]"
+                        : accessChip?.tone === "expired"
+                          ? "inline-flex items-center rounded-full bg-[#ede6d8] px-2.5 py-0.5 text-xs font-medium text-[#5c4d3e]"
+                          : "inline-flex items-center rounded-full bg-[#eef4f0] px-2.5 py-0.5 text-xs font-medium text-[#2c4734]"
+                    }
+                  >
+                    {accessStatusText}
+                  </span>
+                </dd>
               </div>
               {windowInfo?.deadlineLabel ? (
                 <div>

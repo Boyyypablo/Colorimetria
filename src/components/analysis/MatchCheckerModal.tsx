@@ -23,6 +23,7 @@ import {
   Upload,
   X,
 } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   computeSampleRadius,
   detectExtremeLighting,
@@ -181,6 +182,7 @@ export function MatchCheckerModal({
   lipstickColors,
   avoidColors,
 }: Props) {
+  const { isEn } = useI18n();
   const [category, setCategory] = useState<MatchCategory>("clothing");
   const [step, setStep] = useState<"start" | "camera" | "pick" | "result">(
     "start",
@@ -396,7 +398,9 @@ export function MatchCheckerModal({
       setStep("pick");
     } catch {
       setErrorMsg(
-        "Não conseguimos abrir essa foto. Escolha uma imagem JPG, PNG ou WebP de até 15 MB.",
+        isEn
+          ? "Could not open this photo. Choose a JPG, PNG, or WebP image up to 15 MB."
+          : "Não conseguimos abrir essa foto. Escolha uma imagem JPG, PNG ou WebP de até 15 MB.",
       );
     } finally {
       setLoadingPhoto(false);
@@ -415,7 +419,9 @@ export function MatchCheckerModal({
     setErrorMsg(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError(
-        "A câmera não abriu. Você pode escolher uma foto da galeria.",
+        isEn
+          ? "Camera did not open. You can pick a photo from your gallery."
+          : "A câmera não abriu. Você pode escolher uma foto da galeria.",
       );
       return;
     }
@@ -444,7 +450,9 @@ export function MatchCheckerModal({
     } catch {
       stopCamera();
       setCameraError(
-        "A câmera não abriu. Você pode escolher uma foto da galeria.",
+        isEn
+          ? "Camera did not open. You can pick a photo from your gallery."
+          : "A câmera não abriu. Você pode escolher uma foto da galeria.",
       );
     }
   }
@@ -642,20 +650,20 @@ export function MatchCheckerModal({
               tabIndex={-1}
               className="p2-modal__title font-display"
             >
-              Combina comigo?
+              {isEn ? "Does it match my palette?" : "Combina comigo?"}
             </h2>
             <p className="p2-modal__sub">
-              Compare a cor de uma roupa ou de um batom com a sua cartela.
+              {isEn ? "Compare the tone of a garment or lipstick with your palette." : "Compare a cor de uma roupa ou de um batom com a sua cartela."}
             </p>
           </div>
           <button
             type="button"
             className="p2-modal__close"
             onClick={handleClose}
-            aria-label="Fechar verificador de cor"
+            aria-label={isEn ? "Close color checker" : "Fechar verificador de cor"}
           >
             <X size={18} aria-hidden />
-            <span>Fechar</span>
+            <span>{isEn ? "Close" : "Fechar"}</span>
           </button>
         </header>
 
@@ -669,14 +677,14 @@ export function MatchCheckerModal({
 
         {!hasPaletteColors ? (
           <div className="p2-matcher__empty">
-            <p>A comparação fica disponível quando sua cartela tiver cores.</p>
+            <p>{isEn ? "Color matching becomes available once your palette tones are ready." : "A comparação fica disponível quando sua cartela tiver cores."}</p>
           </div>
         ) : step === "start" ? (
           <div className="p2-matcher__start">
             <div
               className="p2-matcher__categories"
               role="radiogroup"
-              aria-label="O que você quer comparar?"
+              aria-label={isEn ? "What do you want to compare?" : "O que você quer comparar?"}
             >
               <button
                 type="button"
@@ -685,7 +693,7 @@ export function MatchCheckerModal({
                 className={`p2-matcher__cat-btn${category === "clothing" ? " p2-matcher__cat-btn--on" : ""}`}
                 onClick={() => setCategory("clothing")}
               >
-                Roupa
+                {isEn ? "Garment" : "Roupa"}
               </button>
               <button
                 type="button"
@@ -694,18 +702,22 @@ export function MatchCheckerModal({
                 className={`p2-matcher__cat-btn${category === "lipstick" ? " p2-matcher__cat-btn--on" : ""}`}
                 onClick={() => setCategory("lipstick")}
               >
-                Batom
+                {isEn ? "Lipstick" : "Batom"}
               </button>
             </div>
 
             <div className="p2-matcher__guide">
               <p>
-                Use luz natural indireta e procure uma área sem sombra ou brilho.
+                {isEn ? "Use indirect natural light and aim for an area without shadow or glare." : "Use luz natural indireta e procure uma área sem sombra ou brilho."}
               </p>
               <p>
                 {category === "clothing"
-                  ? "Estique o tecido e aponte para a cor que quer comparar."
-                  : "Fotografe a ponta do batom ou uma passada no papel branco fosco."}
+                  ? isEn
+                    ? "Smooth the fabric and point to the tone you want to compare."
+                    : "Estique o tecido e aponte para a cor que quer comparar."
+                  : isEn
+                    ? "Photograph the lipstick tip or a swatch on matte white paper."
+                    : "Fotografe a ponta do batom ou uma passada no papel branco fosco."}
               </p>
             </div>
 
@@ -729,7 +741,7 @@ export function MatchCheckerModal({
                 onClick={() => void openCamera()}
               >
                 <Camera size={16} aria-hidden />
-                <span>Tirar foto</span>
+                <span>{isEn ? "Take photo" : "Tirar foto"}</span>
               </button>
               <button
                 type="button"
@@ -738,13 +750,12 @@ export function MatchCheckerModal({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Upload size={16} aria-hidden />
-                <span>{loadingPhoto ? "Abrindo foto…" : "Escolher foto"}</span>
+                <span>{loadingPhoto ? (isEn ? "Opening photo…" : "Abrindo foto…") : isEn ? "Choose photo" : "Escolher foto"}</span>
               </button>
             </div>
 
             <p className="p2-matcher__privacy">
-              A foto fica apenas no seu dispositivo durante o teste e é descartada
-              ao fechar.
+              {isEn ? "The photo stays only on your device during the check and is discarded when you close." : "A foto fica apenas no seu dispositivo durante o teste e é descartada ao fechar."}
             </p>
           </div>
         ) : step === "camera" ? (
@@ -764,7 +775,7 @@ export function MatchCheckerModal({
                 onClick={captureFromCamera}
               >
                 <Camera size={16} aria-hidden />
-                <span>Capturar foto</span>
+                <span>{isEn ? "Capture photo" : "Capturar foto"}</span>
               </button>
               <button
                 type="button"
@@ -774,7 +785,7 @@ export function MatchCheckerModal({
                   setStep("start");
                 }}
               >
-                <span>Voltar</span>
+                <span>{isEn ? "Back" : "Voltar"}</span>
               </button>
             </div>
           </div>

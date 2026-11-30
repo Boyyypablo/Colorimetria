@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Textarea } from "@/components/ui/textarea";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   PaymentCheckout,
   type PaymentOrderView,
 } from "@/components/payments/PaymentCheckout";
+import { Textarea } from "@/components/ui/textarea";
 
 type Season = { id: string; namePt: string };
 
 export function RequestReviewButton({ analysisId }: { analysisId: string }) {
   const router = useRouter();
+  const { isEn } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [paymentsOn, setPaymentsOn] = useState(false);
@@ -22,9 +24,9 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
     let cancelled = false;
     fetch("/api/payments/config")
       .then((r) => r.json())
-      .then((data) => {
+      .then((d) => {
         if (cancelled) return;
-        const enabled = Boolean(data.enabled);
+        const enabled = Boolean(d.enabled);
         setPaymentsOn(enabled);
         if (enabled && typeof window !== "undefined") {
           const params = new URLSearchParams(window.location.search);
@@ -64,18 +66,27 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
             setShowCheckout(true);
             setPaidOrderId(null);
           }
-          setError(data.error || "Não foi possível solicitar a consultoria individual.");
+          setError(
+            data.error ||
+              (isEn
+                ? "We couldn't request the consultation right now."
+                : "Não foi possível solicitar a consultoria individual."),
+          );
           return;
         }
         setShowCheckout(false);
         router.refresh();
       } catch {
-        setError("Falha de conexão. Tente novamente.");
+        setError(
+          isEn
+            ? "Connection error. Please try again."
+            : "Falha de conexão. Tente novamente.",
+        );
       } finally {
         setLoading(false);
       }
     },
-    [analysisId, router],
+    [analysisId, isEn, router],
   );
 
   const onReviewPaid = useCallback(
@@ -103,15 +114,23 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
         disabled={loading}
       >
         {loading
-          ? "Solicitando…"
+          ? isEn
+            ? "Requesting…"
+            : "Solicitando…"
           : paymentsOn && !paidOrderId
-            ? "Pagar e solicitar consultoria"
-            : "Solicitar consultoria individual"}
+            ? isEn
+              ? "Add 3 more days of chat"
+              : "Liberar mais 3 dias de chat"
+            : isEn
+              ? "Talk with a specialist"
+              : "Solicitar acompanhamento individual"}
       </button>
-      {error ? <p className="text-sm text-[var(--destructive)]">{error}</p> : null}
+      {error ? (
+        <p className="text-sm text-[var(--destructive)]">{error}</p>
+      ) : null}
       {showCheckout && paymentsOn ? (
         <PaymentCheckout
-          sku="REVIEW"
+          sku="CHAT_EXTENSION"
           analysisId={analysisId}
           onPaid={onReviewPaid}
         />
@@ -130,7 +149,9 @@ export function ConsultantReviewForm({
   currentSeasonId?: string | null;
 }) {
   const router = useRouter();
-  const [seasonId, setSeasonId] = useState(currentSeasonId || seasons[0]?.id || "");
+  const [seasonId, setSeasonId] = useState(
+    currentSeasonId || seasons[0]?.id || "",
+  );
   const [notes, setNotes] = useState("");
   const [loading, setLoading] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -161,7 +182,7 @@ export function ConsultantReviewForm({
 
   return (
     <div className="card space-y-3 border-[var(--accent)]">
-      <h2 className="font-display text-xl">Revisão da consultora</h2>
+      <h2 className="font-display text-xl">Validação da consultora</h2>
       <select
         className="input"
         value={seasonId}
@@ -179,7 +200,12 @@ export function ConsultantReviewForm({
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
       />
-      <button type="button" className="btn btn-primary" onClick={submit} disabled={loading}>
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={submit}
+        disabled={loading}
+      >
         {loading ? "Salvando…" : "Aprovar com esta estação"}
       </button>
       {msg && <p className="text-sm text-[var(--ok)]">{msg}</p>}

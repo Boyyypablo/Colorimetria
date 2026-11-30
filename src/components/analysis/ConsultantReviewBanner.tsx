@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import { RequestReviewButton } from "@/components/ReviewActions";
 import { LANDING_IMAGES, LANDING_IMAGE_QUALITY } from "@/lib/landing-images";
 
@@ -14,37 +15,49 @@ type Props = {
   paymentsEnabled?: boolean;
 };
 
-const PHOTOS = [
-  {
-    src: LANDING_IMAGES.consultPortrait,
-    alt: "Retrato editorial com luz natural",
-    className: "ar-review-banner__shot ar-review-banner__shot--portrait",
-  },
-  {
-    src: LANDING_IMAGES.consultMakeup,
-    alt: "Maquiagem e cores em close",
-    className: "ar-review-banner__shot ar-review-banner__shot--makeup",
-  },
-  {
-    src: LANDING_IMAGES.consultColor,
-    alt: "Consultoria de beleza",
-    className: "ar-review-banner__shot ar-review-banner__shot--color",
-  },
-] as const;
-
 export function ConsultantReviewBanner({
   analysisId,
   seasonName,
   canRequestReview,
   alreadyInReview,
   hasConsultantNote,
-  reviewPriceLabel = "R$ 129",
+  reviewPriceLabel = "R$ 60",
   paymentsEnabled = true,
 }: Props) {
-  const seasonBit = seasonName ? ` de ${seasonName}` : "";
+  const { isEn } = useI18n();
+
+  const photos = [
+    {
+      src: LANDING_IMAGES.consultPortrait,
+      alt: isEn
+        ? "Editorial portrait in natural light"
+        : "Retrato editorial com luz natural",
+      className: "ar-review-banner__shot ar-review-banner__shot--portrait",
+    },
+    {
+      src: LANDING_IMAGES.consultMakeup,
+      alt: isEn ? "Close-up makeup tones" : "Maquiagem e cores em close",
+      className: "ar-review-banner__shot ar-review-banner__shot--makeup",
+    },
+    {
+      src: LANDING_IMAGES.consultColor,
+      alt: isEn ? "Personal color consultation" : "Consultoria de beleza",
+      className: "ar-review-banner__shot ar-review-banner__shot--color",
+    },
+  ] as const;
+
+  const seasonBit = seasonName
+    ? isEn
+      ? ` (${seasonName})`
+      : ` de ${seasonName}`
+    : "";
   const lead = hasConsultantNote
-    ? `Quer ir além das notas da sua paleta${seasonBit}? Fale com uma consultora especialista — outro olhar sobre foto, estação e o que usar no dia a dia.`
-    : `Quer perguntar sobre algo da sua paleta${seasonBit}? Entre em contato com uma das nossas consultoras especialistas no assunto.`;
+    ? isEn
+      ? `Want to go further with your palette${seasonBit}? Talk with your color specialist about clothes, makeup, and everyday combinations.`
+      : `Quer ir além das notas da sua paleta${seasonBit}? Fale com uma consultora especialista sobre roupas, maquiagem e o que usar no dia a dia.`
+    : isEn
+      ? `Have a question about your palette${seasonBit}? Chat 1-on-1 with a Glowing color specialist.`
+      : `Quer perguntar sobre algo da sua paleta${seasonBit}? Converse individualmente com uma das nossas consultoras especialistas.`;
 
   return (
     <section
@@ -53,7 +66,7 @@ export function ConsultantReviewBanner({
       aria-labelledby="review-banner-heading"
     >
       <div className="ar-review-banner__mosaic" aria-hidden={false}>
-        {PHOTOS.map((photo) => (
+        {photos.map((photo) => (
           <div key={photo.alt} className={photo.className}>
             <Image
               src={photo.src}
@@ -67,19 +80,26 @@ export function ConsultantReviewBanner({
         ))}
       </div>
       <div className="ar-review-banner__copy">
-        <p className="ar-review-banner__eyebrow">Consultoria individual</p>
+        <p className="ar-review-banner__eyebrow">
+          {isEn ? "1-on-1 Color Consultation" : "Consultoria individual"}
+        </p>
         <h2 id="review-banner-heading" className="ar-review-banner__title">
-          Fale com uma consultora
+          {isEn ? "Talk with your specialist" : "Fale com uma consultora"}
         </h2>
         <p className="ar-review-banner__lead">{lead}</p>
         {!hasConsultantNote ? (
           <p className="ar-review-banner__price">
-            Acompanhamento individual · {reviewPriceLabel}
-            {!paymentsEnabled ? " (gratuita no beta)" : ""}
+            {isEn
+              ? `3 more days of chat · ${reviewPriceLabel}${!paymentsEnabled ? " (free in beta)" : ""}`
+              : `Mais 3 dias de chat · ${reviewPriceLabel}${!paymentsEnabled ? " (gratuita no beta)" : ""}`}
           </p>
         ) : null}
         {alreadyInReview ? (
-          <p className="ar-review-banner__status">Seu pedido já está na fila.</p>
+          <p className="ar-review-banner__status">
+            {isEn
+              ? "Your request is with our specialists."
+              : "Seu pedido já está na fila."}
+          </p>
         ) : null}
         {canRequestReview ? (
           <div className="ar-review-banner__cta">

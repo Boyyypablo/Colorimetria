@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, ExternalLink, Printer, X } from "lucide-react";
+import { useI18n } from "@/components/i18n/I18nProvider";
 import {
   pocketCardFileName,
   renderPocketCardSvg,
@@ -338,6 +339,7 @@ function renderPocketCardToCanvas(
 }
 
 export function PocketCardModal({ open, onClose, data }: Props) {
+  const { isEn } = useI18n();
   const [edition, setEdition] = useState<PocketCardEdition>("stories");
   const [exporting, setExporting] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
@@ -430,9 +432,9 @@ export function PocketCardModal({ open, onClose, data }: Props) {
       anchor.click();
       anchor.remove();
 
-      setStatusMessage("Arquivo pronto para salvar.");
+      setStatusMessage(isEn ? "File ready to save." : "Arquivo pronto para salvar.");
     } catch {
-      setStatusMessage("Não foi possível preparar a imagem. Tente de novo.");
+      setStatusMessage(isEn ? "Could not prepare the image. Please try again." : "Não foi possível preparar a imagem. Tente de novo.");
     } finally {
       setExporting(false);
     }
@@ -468,20 +470,20 @@ export function PocketCardModal({ open, onClose, data }: Props) {
                 tabIndex={-1}
                 className="p2-modal__title font-display"
               >
-                Cartela de bolso
+                {isEn ? "Pocket palette" : "Cartela de bolso"}
               </h2>
               <p className="p2-modal__sub">
-                {data.seasonName} · formato vertical 9:16 para levar com você
+                {data.seasonName} · {isEn ? "9:16 vertical format to carry with you" : "formato vertical 9:16 para levar com você"}
               </p>
             </div>
             <button
               type="button"
               className="p2-modal__close"
               onClick={onClose}
-              aria-label="Fechar cartela de bolso"
+              aria-label={isEn ? "Close pocket palette" : "Fechar cartela de bolso"}
             >
               <X size={18} aria-hidden />
-              <span>Fechar</span>
+              <span>{isEn ? "Close" : "Fechar"}</span>
             </button>
           </header>
 
@@ -489,7 +491,7 @@ export function PocketCardModal({ open, onClose, data }: Props) {
             <div
               className="p2-pocket__editions"
               role="group"
-              aria-label="Formato da cartela"
+              aria-label={isEn ? "Card format" : "Formato da cartela"}
             >
               <button
                 type="button"
@@ -507,7 +509,7 @@ export function PocketCardModal({ open, onClose, data }: Props) {
                 disabled={exporting}
                 onClick={() => switchEdition("limpa")}
               >
-                Versão limpa
+                {isEn ? "Clean print" : "Versão limpa"}
               </button>
             </div>
 
@@ -519,7 +521,7 @@ export function PocketCardModal({ open, onClose, data }: Props) {
                 onClick={() => void handleExportPng()}
               >
                 <Download size={16} aria-hidden />
-                <span>Baixar PNG</span>
+                <span>{isEn ? "Download PNG" : "Baixar PNG"}</span>
               </button>
               <button
                 type="button"
@@ -528,7 +530,7 @@ export function PocketCardModal({ open, onClose, data }: Props) {
                 onClick={handlePrintClean}
               >
                 <Printer size={16} aria-hidden />
-                <span>Imprimir versão limpa</span>
+                <span>{isEn ? "Print clean version" : "Imprimir versão limpa"}</span>
               </button>
             </div>
           </div>
@@ -546,7 +548,7 @@ export function PocketCardModal({ open, onClose, data }: Props) {
                   className="p2-pocket__open-link"
                 >
                   <ExternalLink size={14} aria-hidden />
-                  <span>Abrir PNG</span>
+                  <span>{isEn ? "Open PNG" : "Abrir PNG"}</span>
                 </a>
               ) : null}
             </div>

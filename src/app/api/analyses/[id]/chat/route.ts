@@ -9,6 +9,8 @@ import {
   postClientChat,
 } from "@/lib/desk/client-chat";
 import { checkPersonalContact } from "@/lib/desk/pii-filter";
+import { formatMoneyFromCents, resolveMarketFromRequest } from "@/lib/i18n/locale";
+import { priceCentsForSku } from "@/lib/payments/config";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 
 const postBody = z.object({
@@ -27,24 +29,39 @@ async function assertOwner(analysisId: string, userId: string) {
     select: { userId: true },
   });
   if (!analysis) return { ok: false as const, status: 404 as const };
-  if (analysis.userId !== userId) return { ok: false as const, status: 403 as const };
+  if (analysis.userId !== userId)
+    return { ok: false as const, status: 403 as const };
   return { ok: true as const };
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
+  const market = resolveMarketFromRequest(request);
+  const isEn = market.locale === "en";
   const session = await auth();
   if (!session?.user?.id) {
-    return NextResponse.json({ error: "Não autenticada." }, { status: 401 });
+    return NextResponse.json(
+      { error: isEn ? "Not signed in." : "Não autenticada." },
+      { status: 401 },
+    );
   }
 
   const { id } = await ctx.params;
   const access = await assertOwner(id, session.user.id);
   if (!access.ok) {
     return NextResponse.json(
-      { error: access.status === 404 ? "Não encontrado." : "Sem permissão." },
+      {
+        error:
+          access.status === 404
+            ? isEn
+              ? "Not found."
+              : "Não encontrado."
+            : isEn
+              ? "Access denied."
+              : "Sem permissão.",
+      },
       { status: access.status },
     );
   }
@@ -69,9 +86,14 @@ export async function POST(
   request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
+  const market = resolveMarketFromRequest(request);
+  const isEn = market.locale === "en";
   const session = await auth();
   if (!session?.user?.id) {
-    return NextResponse.json({ error: "Não autenticada." }, { status: 401 });
+    return NextResponse.json(
+      { error: isEn ? "Not signed in." : "Não autenticada." },
+      { status: 401 },
+    );
   }
 
   const rl = rateLimit(
@@ -81,7 +103,11 @@ export async function POST(
   );
   if (!rl.ok) {
     return NextResponse.json(
-      { error: "Muitas mensagens. Aguarde um momento." },
+      {
+        error: isEn
+          ? "Too many messages. Please wait a moment."
+          : "Muitas mensagens. Aguarde um momento.",
+      },
       { status: 429, headers: { "Retry-After": String(rl.retryAfterSec) } },
     );
   }
@@ -90,27 +116,54 @@ export async function POST(
   const access = await assertOwner(id, session.user.id);
   if (!access.ok) {
     return NextResponse.json(
-      { error: access.status === 404 ? "Não encontrado." : "Sem permissão." },
+      {
+        error:
+          access.status === 404
+            ? isEn
+              ? "Not found."
+              : "Não encontrado."
+            : isEn
+              ? "Access denied."
+              : "Sem permissão.",
+      },
       { status: access.status },
     );
   }
 
   const parsed = postBody.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Mensagem inválida." }, { status: 400 });
+    return NextResponse.json(
+      { error: isEn ? "Invalid message." : "Mensagem inválida." },
+      { status: 400 },
+    );
   }
 
   const pii = checkPersonalContact(parsed.data.body);
   if (!pii.ok) {
-    return NextResponse.json({ error: pii.message }, { status: 422 });
+    return NextResponse.json(
+      {
+        error: isEn
+          ? "For your safety, please do not share phone numbers, emails, social handles, or external contact links here."
+          : pii.message,
+      },
+      { status: 422 },
+    );
   }
 
   const chatAccess = await resolveChatAccess(session.user.id, id);
   if (!chatAccess.canSend) {
+    const renewPrice = formatMoneyFromCents(
+      priceCentsForSku("CHAT_EXTENSION", market.currency),
+      market.currency,
+    );
     const msg =
       chatAccess.reason === "analysis_unpaid"
-        ? "Libere sua cartela primeiro para ativar os 7 dias de acompanhamento com a consultora."
-        : "Seus 7 dias de acompanhamento incluso terminaram. Continue com a consultoria individual para seguir a conversa.";
+        ? isEn
+          ? "Unlock the reading to open 3 days of chat with your specialist."
+          : "Libere a avaliação para abrir os 3 dias de chat com a sua consultora."
+        : isEn
+          ? `Your 3 days of chat have ended. Add 3 more days for ${renewPrice} to keep chatting.`
+          : `Estes 3 dias chegaram ao fim. Libere mais 3 dias de chat por ${renewPrice} para continuar a conversa.`;
     return NextResponse.json(
       {
         error: msg,
@@ -149,23 +202,40 @@ export async function PATCH(
   request: Request,
   ctx: { params: Promise<{ id: string }> },
 ) {
+  const market = resolveMarketFromRequest(request);
+  const isEn = market.locale === "en";
   const session = await auth();
   if (!session?.user?.id) {
-    return NextResponse.json({ error: "Não autenticada." }, { status: 401 });
+    return NextResponse.json(
+      { error: isEn ? "Not signed in." : "Não autenticada." },
+      { status: 401 },
+    );
   }
 
   const { id } = await ctx.params;
   const access = await assertOwner(id, session.user.id);
   if (!access.ok) {
     return NextResponse.json(
-      { error: access.status === 404 ? "Não encontrado." : "Sem permissão." },
+      {
+        error:
+          access.status === 404
+            ? isEn
+              ? "Not found."
+              : "Não encontrado."
+            : isEn
+              ? "Access denied."
+              : "Sem permissão.",
+      },
       { status: access.status },
     );
   }
 
   const parsed = patchBody.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
+    return NextResponse.json(
+      { error: isEn ? "Invalid action." : "Ação inválida." },
+      { status: 400 },
+    );
   }
 
   const result = await markClientChatRead(id, parsed.data.lastMessageId);
