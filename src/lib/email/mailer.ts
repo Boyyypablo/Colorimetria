@@ -16,6 +16,7 @@ export type SendVerificationEmailInput = {
   code: string;
   recipientName?: string | null;
   locale?: AppLocale;
+  purpose?: "signup" | "reset";
 };
 
 export type SendVerificationEmailResult = {
@@ -37,6 +38,7 @@ export function buildVerificationEmailContent(input: {
   code: string;
   recipientName?: string | null;
   locale?: AppLocale;
+  purpose?: "signup" | "reset";
 }): { subject: string; html: string; text: string } {
   const isEn = input.locale === "en";
   const firstName = input.recipientName?.trim().split(/\s+/)[0] || "";
@@ -50,19 +52,32 @@ export function buildVerificationEmailContent(input: {
   const safeGreeting = escapeHtml(greeting);
   const safeCode = escapeHtml(input.code);
 
-  const subject = isEn
-    ? "Your verification code — Glowing"
-    : "Seu código de verificação — Glowing";
+  const isReset = input.purpose === "reset";
+  const subject = isReset
+    ? isEn
+      ? "Code to reset your password — Glowing"
+      : "Código para redefinir sua senha — Glowing"
+    : isEn
+      ? "Your verification code — Glowing"
+      : "Seu código de verificação — Glowing";
 
-  const bodyCopy = isEn
-    ? "Use the 6-digit code below to confirm your email and finish creating your Glowing account."
-    : "Use o código de 6 dígitos abaixo para confirmar seu e-mail e concluir seu cadastro na Glowing.";
+  const bodyCopy = isReset
+    ? isEn
+      ? "Use the 6-digit code below to choose a new password."
+      : "Use o código de 6 dígitos abaixo para escolher uma nova senha."
+    : isEn
+      ? "Use the 6-digit code below to confirm your email and finish creating your Glowing account."
+      : "Use o código de 6 dígitos abaixo para confirmar seu e-mail e concluir seu cadastro na Glowing.";
   const expiryCopy = isEn
     ? "This code lasts 10 minutes and can be used only once."
     : "Este código vale por 10 minutos e só pode ser usado uma vez.";
-  const ignoreCopy = isEn
-    ? "If you did not ask to create this account, you can ignore this email."
-    : "Se você não pediu este cadastro, pode ignorar este e-mail.";
+  const ignoreCopy = isReset
+    ? isEn
+      ? "If you did not ask to reset your password, you can ignore this email. Your current password stays the same."
+      : "Se você não pediu essa troca, ignore este e-mail. Sua senha atual continua valendo."
+    : isEn
+      ? "If you did not ask to create this account, you can ignore this email."
+      : "Se você não pediu este cadastro, pode ignorar este e-mail.";
   const signoff = isEn ? "The Glowing team" : "Equipe Glowing";
   const footer = isEn
     ? "Glowing · Personal color and 1-on-1 color consultation"
@@ -140,9 +155,11 @@ export async function sendVerificationCodeEmail(
     code: input.code,
     recipientName: input.recipientName,
     locale: input.locale,
+    purpose: input.purpose,
   });
 
   const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  const replyTo = process.env.EMAIL_REPLY_TO?.trim() || undefined;
   if (resendApiKey) {
     const from =
       process.env.EMAIL_FROM?.trim() || "Glowing <onboarding@resend.dev>";
@@ -156,6 +173,7 @@ export async function sendVerificationCodeEmail(
       body: JSON.stringify({
         from,
         to: [input.to],
+        ...(replyTo ? { reply_to: replyTo } : {}),
         subject,
         html,
         text,
@@ -197,6 +215,7 @@ export async function sendVerificationCodeEmail(
       await transporter.sendMail({
         from,
         to: input.to,
+        ...(replyTo ? { replyTo } : {}),
         subject,
         html,
         text,

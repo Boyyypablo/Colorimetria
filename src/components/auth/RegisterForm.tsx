@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormEvent, useEffect, useRef, useState } from "react";
@@ -67,26 +68,6 @@ function LockIcon() {
   );
 }
 
-function CodeIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 16 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <path
-        d="M5.8 3.2L4.4 12.8M11.6 3.2L10.2 12.8M2.8 6.2H13.4M2.4 9.8H13"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 type InvalidField =
   | null
   | "name"
@@ -119,6 +100,7 @@ export function RegisterForm() {
   const [lgpdConsent, setLgpdConsent] = useState(false);
 
   const [verificationCode, setVerificationCode] = useState("");
+  const [otpFocused, setOtpFocused] = useState(false);
   const [cooldownSec, setCooldownSec] = useState(0);
   const [devPreview, setDevPreview] = useState(false);
 
@@ -453,6 +435,7 @@ export function RegisterForm() {
       subtitle={subtitle}
       switchHref="/login"
       switchLabel={isEn ? "Log in" : "Entrar"}
+      backdrop="/auth/login-waves.png"
     >
       {step === "details" ? (
         <form
@@ -460,6 +443,15 @@ export function RegisterForm() {
           className="flex flex-col gap-4"
           noValidate
         >
+          <ul
+            className="v3-auth-trust"
+            aria-label={isEn ? "What to expect" : "O que esperar"}
+          >
+            <li>{isEn ? "Takes 2 min" : "Leva 2 min"}</li>
+            <li>{isEn ? "Free photo check" : "Foto conferida grátis"}</li>
+            <li>{isEn ? "No subscription" : "Sem assinatura"}</li>
+          </ul>
+
           <div className="v3-field">
             <label htmlFor="name" className="v3-field__label">
               {isEn ? "Full name" : "Nome completo"}
@@ -577,10 +569,17 @@ export function RegisterForm() {
                     : "Mostrar"}
               </button>
             </div>
-            <p id="password-hint" className="v3-field__hint">
-              {isEn
-                ? "Use at least 8 characters."
-                : "Use pelo menos 8 caracteres."}
+            <p
+              id="password-hint"
+              className={`v3-field__hint${password.length >= 8 ? " v3-field__hint--ok" : ""}`}
+            >
+              {password.length >= 8
+                ? isEn
+                  ? "✓ At least 8 characters"
+                  : "✓ Pelo menos 8 caracteres"
+                : isEn
+                  ? "Use at least 8 characters."
+                  : "Use pelo menos 8 caracteres."}
             </p>
           </div>
 
@@ -817,6 +816,10 @@ export function RegisterForm() {
                   : "Enviar código"}
             </SignatureButton>
           </div>
+          <p className="v3-auth-footnote">
+            {isEn ? "Already have an account? " : "Já tem conta? "}
+            <Link href="/login">{isEn ? "Log in" : "Entrar"}</Link>
+          </p>
         </form>
       ) : (
         <form
@@ -829,14 +832,13 @@ export function RegisterForm() {
               {isEn ? "6-digit code" : "Código de 6 dígitos"}
             </label>
             <div
-              className="v3-pill-input v3-pill-input--code"
+              className="v3-otp"
               data-invalid={
                 invalidField === "verificationCode" ? "true" : undefined
               }
+              data-focused={otpFocused ? "true" : undefined}
+              onClick={() => codeRef.current?.focus()}
             >
-              <span className="v3-pill-input__icon" aria-hidden="true">
-                <CodeIcon />
-              </span>
               <input
                 ref={codeRef}
                 id="verificationCode"
@@ -848,23 +850,42 @@ export function RegisterForm() {
                 maxLength={6}
                 required
                 value={verificationCode}
+                onFocus={() => setOtpFocused(true)}
+                onBlur={() => setOtpFocused(false)}
                 onChange={(e) =>
                   setVerificationCode(
                     e.target.value.replace(/\D/g, "").slice(0, 6),
                   )
                 }
-                placeholder="000000"
+                aria-label={isEn ? "6-digit verification code" : "Código de verificação de 6 dígitos"}
                 aria-invalid={invalidField === "verificationCode" || undefined}
                 aria-describedby={
                   error ? "code-hint verify-error" : "code-hint"
                 }
-                className="v3-pill-input__control"
+                className="v3-otp__input"
               />
+              <div className="v3-otp__slots" aria-hidden="true">
+                {Array.from({ length: 6 }).map((_, idx) => {
+                  const char = verificationCode[idx] ?? "";
+                  const isActive =
+                    otpFocused &&
+                    (idx === verificationCode.length ||
+                      (verificationCode.length === 6 && idx === 5));
+                  return (
+                    <span
+                      key={idx}
+                      className={`v3-otp__slot${char ? " v3-otp__slot--filled" : ""}${isActive ? " v3-otp__slot--active" : ""}`}
+                    >
+                      {char || (isActive ? "" : "·")}
+                    </span>
+                  );
+                })}
+              </div>
             </div>
             <p id="code-hint" className="v3-field__hint">
               {isEn
-                ? "The code expires in 10 minutes. Check your spam or promotions folder too."
-                : "O código expira em 10 minutos. Confira também a pasta de spam ou promoções."}
+                ? "Paste or type the 6 digits sent to your email. Expires in 10 minutes — check spam/promotions too."
+                : "Cole ou digite os 6 dígitos enviados ao seu e-mail. Expira em 10 minutos — confira também spam ou promoções."}
             </p>
           </div>
 
@@ -902,6 +923,10 @@ export function RegisterForm() {
                   : "Confirmar e criar conta"}
             </SignatureButton>
           </div>
+          <p className="v3-auth-footnote">
+            {isEn ? "Already have an account? " : "Já tem conta? "}
+            <Link href="/login">{isEn ? "Log in" : "Entrar"}</Link>
+          </p>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <button

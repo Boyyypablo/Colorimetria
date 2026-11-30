@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormEvent, useRef, useState } from "react";
@@ -126,6 +127,7 @@ export function LoginForm() {
       }
       switchHref="/register"
       switchLabel={isEn ? "Sign up" : "Criar conta"}
+      backdrop="/auth/login-waves.png"
     >
       <form
         className="flex flex-col gap-5"
@@ -163,9 +165,14 @@ export function LoginForm() {
         </div>
 
         <div className="v3-field">
-          <label htmlFor="password" className="v3-field__label">
-            {isEn ? "Password" : "Senha"}
-          </label>
+          <div className="v3-field__head">
+            <label htmlFor="password" className="v3-field__label">
+              {isEn ? "Password" : "Senha"}
+            </label>
+            <Link href="/esqueci-senha" className="v3-field__aside">
+              {isEn ? "Forgot password?" : "Esqueceu a senha?"}
+            </Link>
+          </div>
           <div
             className="v3-pill-input v3-pill-input--has-toggle"
             data-invalid={errorCode === "invalid" ? "true" : undefined}
@@ -234,6 +241,11 @@ export function LoginForm() {
                 : "Entrar"}
           </SignatureButton>
         </div>
+
+        <p className="v3-auth-footnote">
+          {isEn ? "No account? " : "Não tem conta? "}
+          <Link href="/register">{isEn ? "Sign up" : "Cadastre-se"}</Link>
+        </p>
       </form>
     </V3AuthShell>
   );

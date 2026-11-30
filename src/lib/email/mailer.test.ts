@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   delete process.env.RESEND_API_KEY;
   delete process.env.EMAIL_FROM;
+  delete process.env.EMAIL_REPLY_TO;
   delete process.env.SMTP_HOST;
   delete process.env.SMTP_PORT;
   delete process.env.SMTP_USER;
@@ -57,6 +58,7 @@ describe("email mailer", () => {
   it("envia via Resend HTTP quando RESEND_API_KEY está configurada", async () => {
     process.env.RESEND_API_KEY = "re_test_123";
     process.env.EMAIL_FROM = "Glowing <no-reply@glowing.com.br>";
+    process.env.EMAIL_REPLY_TO = "contato@glowing.com.br";
 
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "em_1" }), { status: 200 }));
     global.fetch = fetchMock as unknown as typeof fetch;
@@ -74,6 +76,7 @@ describe("email mailer", () => {
     expect(init.method).toBe("POST");
     const parsedBody = JSON.parse(String(init.body));
     expect(parsedBody.from).toBe("Glowing <no-reply@glowing.com.br>");
+    expect(parsedBody.reply_to).toBe("contato@glowing.com.br");
     expect(parsedBody.to).toEqual(["cliente@example.com"]);
     expect(parsedBody.text).toContain("123456");
   });
