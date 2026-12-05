@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import nodemailer from "nodemailer";
 import type { AppLocale } from "@/lib/i18n/locale";
 
@@ -21,9 +23,59 @@ export type SendVerificationEmailInput = {
 
 export type SendVerificationEmailResult = {
   ok: true;
-  provider: "resend" | "smtp" | "dev";
+  provider: "brevo" | "resend" | "smtp" | "dev";
   devPreview: boolean;
 };
+
+type InlineCardAsset = {
+  cid: string;
+  filename: string;
+  content: Buffer;
+  base64: string;
+};
+
+const CARD_TOP_CID = "glowing-card-top";
+const CARD_BOTTOM_CID = "glowing-card-bottom";
+
+let cachedCardAssets: InlineCardAsset[] | null = null;
+
+function loadInlineCardAssets(): InlineCardAsset[] {
+  if (cachedCardAssets) return cachedCardAssets;
+
+  const brandDir = path.join(process.cwd(), "public", "brand", "glowing");
+  const files: Array<{ cid: string; filename: string; diskName: string }> = [
+    {
+      cid: CARD_TOP_CID,
+      filename: "glowing-card-top.jpg",
+      diskName: "email-card-top.jpg",
+    },
+    {
+      cid: CARD_BOTTOM_CID,
+      filename: "glowing-card-bottom.jpg",
+      diskName: "email-card-bottom.jpg",
+    },
+  ];
+
+  const loaded: InlineCardAsset[] = [];
+  for (const file of files) {
+    const fullPath = path.join(brandDir, file.diskName);
+    try {
+      const content = fs.readFileSync(fullPath);
+      loaded.push({
+        cid: file.cid,
+        filename: file.filename,
+        content,
+        base64: content.toString("base64"),
+      });
+    } catch {
+      // Se os recortes não existirem no ambiente, envia o HTML sem anexos
+      return [];
+    }
+  }
+
+  cachedCardAssets = loaded;
+  return loaded;
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -53,6 +105,16 @@ export function buildVerificationEmailContent(input: {
   const safeCode = escapeHtml(input.code);
 
   const isReset = input.purpose === "reset";
+  const eyebrow = isReset
+    ? isEn
+      ? "PASSWORD RESET"
+      : "REDEFINIÇÃO DE SENHA"
+    : isEn
+      ? "EMAIL VERIFICATION"
+      : "CONFIRMAÇÃO DE CADASTRO";
+
+  const codeLabel = isEn ? "YOUR 6-DIGIT CODE" : "SEU CÓDIGO DE VERIFICAÇÃO";
+
   const subject = isReset
     ? isEn
       ? "Code to reset your password — Glowing"
@@ -60,6 +122,14 @@ export function buildVerificationEmailContent(input: {
     : isEn
       ? "Your verification code — Glowing"
       : "Seu código de verificação — Glowing";
+
+  const preheader = isReset
+    ? isEn
+      ? `Your Glowing code is ${input.code} — valid for 10 minutes to reset your password.`
+      : `Seu código Glowing é ${input.code} — válido por 10 minutos para redefinir sua senha.`
+    : isEn
+      ? `Your Glowing code is ${input.code} — valid for 10 minutes to finish creating your account.`
+      : `Seu código Glowing é ${input.code} — válido por 10 minutos para concluir seu cadastro.`;
 
   const bodyCopy = isReset
     ? isEn
@@ -101,43 +171,120 @@ export function buildVerificationEmailContent(input: {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="supported-color-schemes" content="light" />
     <title>${escapeHtml(subject)}</title>
+    <style>
+      @media only screen and (max-width: 480px) {
+        .email-outer { padding: 14px 8px 24px 8px !important; }
+        .card-body { padding: 2px 10px 6px 10px !important; }
+        .card-eyebrow { font-size: 9px !important; letter-spacing: 0.14em !important; margin-bottom: 6px !important; }
+        .card-greeting { font-size: 20px !important; margin-bottom: 6px !important; }
+        .card-copy { font-size: 12.5px !important; line-height: 1.5 !important; margin-bottom: 12px !important; }
+        .card-code-cell { padding: 10px 8px 11px 8px !important; }
+        .card-code-label { font-size: 8px !important; letter-spacing: 0.14em !important; }
+        .card-code { font-size: 24px !important; letter-spacing: 0.16em !important; padding-left: 0.16em !important; }
+        .card-expiry { font-size: 11px !important; margin-top: 10px !important; }
+      }
+    </style>
   </head>
-  <body style="margin:0;padding:0;background-color:#faf7f0;font-family:Georgia,'Times New Roman',serif;color:#1a1208;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#faf7f0;padding:32px 16px;">
+  <body style="margin:0;padding:0;background-color:#f7f4f6;color:#24181c;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;color:#f7f4f6;">
+      ${escapeHtml(preheader)}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;
+    </div>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" class="email-outer" style="width:100%;table-layout:fixed;background-color:#f7f4f6;padding:28px 12px 36px 12px;box-sizing:border-box;">
       <tr>
-        <td align="center">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#fffdf9;border:1px solid #ede6d8;border-radius:8px;padding:32px 28px;">
-            <tr>
-              <td style="font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.06em;color:#1a1208;padding-bottom:18px;border-bottom:1px solid #ede6d8;">
-                Glowing
-              </td>
-            </tr>
-            <tr>
-              <td style="padding-top:24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.6;color:#3f3225;">
-                <p style="margin:0 0 12px 0;font-size:17px;color:#1a1208;">${safeGreeting}</p>
-                <p style="margin:0 0 22px 0;">
-                  ${escapeHtml(bodyCopy)}
-                </p>
-                <div style="margin:0 0 22px 0;padding:18px 20px;background-color:#faf5ec;border:1px solid #e4d8c3;border-radius:6px;text-align:center;">
-                  <span style="font-family:'Courier New',Courier,monospace;font-size:32px;font-weight:700;letter-spacing:0.28em;color:#1a1208;">
-                    ${safeCode}
-                  </span>
-                </div>
-                <p style="margin:0 0 10px 0;font-size:13px;color:#6a5a4a;">
-                  ${escapeHtml(expiryCopy)}
-                </p>
-                <p style="margin:0;font-size:13px;color:#8a7a6a;">
-                  ${escapeHtml(ignoreCopy)}
-                </p>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding-top:24px;margin-top:24px;border-top:1px solid #ede6d8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;color:#9a8a7a;">
-                ${escapeHtml(footer)}
-              </td>
-            </tr>
-          </table>
+        <td align="center" style="padding:0;">
+          <!--[if mso]><table role="presentation" width="560" cellspacing="0" cellpadding="0" border="0" align="center"><tr><td><![endif]-->
+          <div style="width:100%;max-width:560px;margin:0 auto;">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:560px;table-layout:fixed;border-collapse:collapse;background-color:#f0e7e5;border-radius:10px;overflow:hidden;box-shadow:0 18px 42px rgba(36,24,28,0.12);">
+              <tr>
+                <td style="padding:0;line-height:0;font-size:0;background-color:#f0e7e5;">
+                  <img
+                    src="cid:${CARD_TOP_CID}"
+                    alt="Glowing"
+                    style="display:block;width:100%;height:auto;border:0;outline:none;text-decoration:none;"
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0;background-color:#f0e7e5;">
+                  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;border-collapse:collapse;table-layout:fixed;background-color:#f0e7e5;">
+                    <colgroup>
+                      <col style="width:4.22%;" />
+                      <col style="width:0.88%;" />
+                      <col style="width:9.44%;" />
+                      <col style="width:1.06%;" />
+                      <col style="width:68.80%;" />
+                      <col style="width:1.02%;" />
+                      <col style="width:9.44%;" />
+                      <col style="width:0.88%;" />
+                      <col style="width:4.26%;" />
+                    </colgroup>
+                    <tr>
+                      <td style="padding:0;background-color:#f0e7e5;font-size:0;line-height:0;">&nbsp;</td>
+                      <td style="padding:0;background-color:#f0e7e5;border-left:1.5px solid #633339;border-right:1px solid #cbb1a2;font-size:0;line-height:0;">&nbsp;</td>
+                      <td style="padding:0;background-color:#f0e7e5;font-size:0;line-height:0;">&nbsp;</td>
+                      <td style="padding:0;background-color:#f7f1eb;border-left:1.5px solid #602f39;border-right:1px solid #a17f72;font-size:0;line-height:0;">&nbsp;</td>
+                      <td align="center" style="padding:0;background-color:#f7f1eb;vertical-align:middle;text-align:center;">
+                        <div class="card-body" style="padding:4px 20px 8px 20px;">
+                          <p class="card-eyebrow" style="margin:0 0 8px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:10px;font-weight:600;letter-spacing:0.22em;text-transform:uppercase;color:#6b2d45;">
+                            ${escapeHtml(eyebrow)}
+                          </p>
+                          <p class="card-greeting" style="margin:0 0 10px 0;font-family:Georgia,'Times New Roman',serif;font-size:24px;font-weight:400;line-height:1.2;color:#24181c;">
+                            ${safeGreeting}
+                          </p>
+                          <p class="card-copy" style="margin:0 0 18px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.6;color:#5e5155;">
+                            ${escapeHtml(bodyCopy)}
+                          </p>
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:292px;margin:0 auto;border-collapse:separate;background-color:#ffffff;border:1px solid #e2cfc0;border-top:2px solid #6b2d45;border-radius:8px;">
+                            <tr>
+                              <td align="center" class="card-code-cell" style="padding:12px 14px 14px 14px;text-align:center;">
+                                <p class="card-code-label" style="margin:0 0 6px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:9px;font-weight:600;letter-spacing:0.2em;text-transform:uppercase;color:#8b7765;">
+                                  ${escapeHtml(codeLabel)}
+                                </p>
+                                <span class="card-code" style="display:inline-block;font-family:Georgia,'Times New Roman',serif;font-size:32px;font-weight:700;letter-spacing:0.24em;padding-left:0.24em;line-height:1.15;color:#6b2d45;">${safeCode}</span>
+                              </td>
+                            </tr>
+                          </table>
+                          <p class="card-expiry" style="margin:14px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;line-height:1.5;color:#7b6f73;">
+                            ${escapeHtml(expiryCopy)}
+                          </p>
+                        </div>
+                      </td>
+                      <td style="padding:0;background-color:#f7f1eb;border-left:1px solid #cfb8a4;border-right:1.5px solid #5e3034;font-size:0;line-height:0;">&nbsp;</td>
+                      <td style="padding:0;background-color:#f0e7e5;font-size:0;line-height:0;">&nbsp;</td>
+                      <td style="padding:0;background-color:#f0e7e5;border-left:1px solid #9f7c74;border-right:1.5px solid #5f3033;font-size:0;line-height:0;">&nbsp;</td>
+                      <td style="padding:0;background-color:#f0e7e5;font-size:0;line-height:0;">&nbsp;</td>
+                    </tr>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:0;line-height:0;font-size:0;background-color:#f0e7e5;">
+                  <img
+                    src="cid:${CARD_BOTTOM_CID}"
+                    alt=""
+                    style="display:block;width:100%;height:auto;border:0;outline:none;text-decoration:none;"
+                  />
+                </td>
+              </tr>
+            </table>
+
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%;max-width:560px;margin-top:16px;">
+              <tr>
+                <td align="center" style="padding:0 16px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;line-height:1.55;color:#7b6f73;">
+                  <p style="margin:0 0 6px 0;">
+                    ${escapeHtml(ignoreCopy)}
+                  </p>
+                  <p style="margin:0;color:#8b7765;">
+                    ${escapeHtml(footer)}
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </div>
+          <!--[if mso]></td></tr></table><![endif]-->
         </td>
       </tr>
     </table>
@@ -145,6 +292,39 @@ export function buildVerificationEmailContent(input: {
 </html>`;
 
   return { subject, html, text };
+}
+
+function parseEmailSender(
+  raw: string,
+  fallbackName = "Glowing",
+): { name: string; email: string } {
+  const trimmed = raw.trim();
+  const angle = trimmed.match(/^(.*)<([^>]+)>$/);
+  if (angle) {
+    const name = angle[1]!.trim().replace(/^["']|["']$/g, "") || fallbackName;
+    const email = angle[2]!.trim();
+    return { name, email };
+  }
+  return { name: fallbackName, email: trimmed };
+}
+
+function resolvePublicEmailBaseUrl(): string {
+  const explicit =
+    process.env.EMAIL_ASSET_BASE_URL?.trim() ||
+    process.env.AUTH_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (explicit && /^https?:\/\//i.test(explicit)) {
+    return explicit.replace(/\/$/, "");
+  }
+  const prodHost = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  if (prodHost) {
+    return `https://${prodHost.replace(/^https?:\/\//i, "").replace(/\/$/, "")}`;
+  }
+  const previewHost = process.env.VERCEL_URL?.trim();
+  if (previewHost) {
+    return `https://${previewHost.replace(/^https?:\/\//i, "").replace(/\/$/, "")}`;
+  }
+  return "";
 }
 
 export async function sendVerificationCodeEmail(
@@ -158,8 +338,61 @@ export async function sendVerificationCodeEmail(
     purpose: input.purpose,
   });
 
-  const resendApiKey = process.env.RESEND_API_KEY?.trim();
   const replyTo = process.env.EMAIL_REPLY_TO?.trim() || undefined;
+
+  const brevoApiKey = process.env.BREVO_API_KEY?.trim();
+  if (brevoApiKey) {
+    const fromRaw =
+      process.env.EMAIL_FROM?.trim() ||
+      replyTo ||
+      "Glowing <glowingconsult@hotmail.com>";
+    const sender = parseEmailSender(fromRaw);
+    const publicBaseUrl = resolvePublicEmailBaseUrl();
+    const brevoHtml = publicBaseUrl
+      ? html
+          .replaceAll(
+            `cid:${CARD_TOP_CID}`,
+            `${publicBaseUrl}/brand/glowing/email-card-top.jpg`,
+          )
+          .replaceAll(
+            `cid:${CARD_BOTTOM_CID}`,
+            `${publicBaseUrl}/brand/glowing/email-card-bottom.jpg`,
+          )
+      : html;
+
+    const recipientName = input.recipientName?.trim() || undefined;
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": brevoApiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: input.to, ...(recipientName ? { name: recipientName } : {}) }],
+        ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+        subject,
+        htmlContent: brevoHtml,
+        textContent: text,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new EmailProviderError(
+        isEn
+          ? "We couldn't send the verification email right now. Please try again shortly."
+          : "Não foi possível enviar o e-mail de verificação agora. Tente novamente em instantes.",
+        502,
+      );
+    }
+
+    return { ok: true, provider: "brevo", devPreview: false };
+  }
+
+  const inlineAssets = loadInlineCardAssets();
+
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
   if (resendApiKey) {
     const from =
       process.env.EMAIL_FROM?.trim() || "Glowing <onboarding@resend.dev>";
@@ -177,6 +410,15 @@ export async function sendVerificationCodeEmail(
         subject,
         html,
         text,
+        ...(inlineAssets.length > 0
+          ? {
+              attachments: inlineAssets.map((asset) => ({
+                content: asset.base64,
+                filename: asset.filename,
+                content_id: asset.cid,
+              })),
+            }
+          : {}),
       }),
     });
 
@@ -219,6 +461,15 @@ export async function sendVerificationCodeEmail(
         subject,
         html,
         text,
+        ...(inlineAssets.length > 0
+          ? {
+              attachments: inlineAssets.map((asset) => ({
+                content: asset.content,
+                filename: asset.filename,
+                cid: asset.cid,
+              })),
+            }
+          : {}),
       });
     } catch {
       throw new EmailProviderError(

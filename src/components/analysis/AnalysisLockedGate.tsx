@@ -154,15 +154,14 @@ export function AnalysisLockedGate({
             {isEn ? (
               <>
                 Your photo passed our lighting check. Unlock your full reading,
-                shopping tools, and 3 days of 1-on-1 specialist chat for a
-                one-time payment of <strong>{activePriceLabel}</strong>.
+                12-season palette, and shopping tools for a one-time payment of{" "}
+                <strong>{activePriceLabel}</strong>.
               </>
             ) : (
               <>
                 Sua foto passou na conferência de luz. Libere a avaliação
-                completa, as ferramentas de compra e 3 dias de chat individual
-                com consultora por um pagamento único de{" "}
-                <strong>{activePriceLabel}</strong>.
+                completa, sua cartela nas 12 estações e as ferramentas de compra
+                por um pagamento único de <strong>{activePriceLabel}</strong>.
               </>
             )}
           </p>
@@ -181,7 +180,7 @@ export function AnalysisLockedGate({
             </li>
             <li>
               <Check size={14} aria-hidden />
-              <span>{isEn ? "Human specialist in chat" : "Consultora humana no chat"}</span>
+              <span>{isEn ? "Optional specialist chat" : "Chat com consultora opcional"}</span>
             </li>
           </ul>
 
@@ -277,8 +276,8 @@ export function AnalysisLockedGate({
 
             <p className="pay-teaser__caption">
               {isEn
-                ? `${sampleColors.length || 2} real tones unlocked in preview. The remaining ${lockedCount} tones, your season, shopping tools, and specialist chat open right after confirmation.`
-                : `${sampleColors.length || 2} tons reais em amostra. Os outros ${lockedCount} tons, sua estação, ferramentas de compra e o chat com a consultora abrem assim que o pagamento confirmar.`}
+                ? `${sampleColors.length || 2} real tones unlocked in preview. The remaining ${lockedCount} tones, your season, and shopping tools open right after confirmation.`
+                : `${sampleColors.length || 2} tons reais em amostra. Os outros ${lockedCount} tons, sua estação e as ferramentas de compra abrem assim que o pagamento confirmar.`}
             </p>
           </div>
 
@@ -308,11 +307,6 @@ export function AnalysisLockedGate({
                     ? "Tailored guidance for clothes, makeup, hair, and skin"
                     : "Orientações personalizadas de roupa, maquiagem, cabelo e pele"}
                 </li>
-                <li>
-                  {isEn
-                    ? "3 days (72h) of 1-on-1 chat with your specialist to validate doubts and pieces you own"
-                    : "3 dias (72h) de chat individual com consultora para validar dúvidas e peças do seu armário"}
-                </li>
               </ul>
             </div>
 
@@ -320,7 +314,7 @@ export function AnalysisLockedGate({
               <div className="pay-gate__tier pay-gate__tier--later">
                 <div className="pay-gate__tier-head">
                   <span className="pay-gate__tier-tag">
-                    {isEn ? "Optional later · Never auto-renews" : "Opcional depois · Nunca renova sozinho"}
+                    {isEn ? "Optional add-on · 3 days (72h) of chat" : "Adicional opcional · 3 dias (72h) de chat"}
                   </span>
                   <strong className="pay-gate__tier-price">
                     {activeRenewalPriceLabel}
@@ -328,8 +322,8 @@ export function AnalysisLockedGate({
                 </div>
                 <p className="pay-gate__tier-desc">
                   {isEn
-                    ? "After your 3 days end, your palette and chat history stay open to read forever. Only pay again if you ever want 3 more days of live chat with your specialist."
-                    : "Depois dos 3 dias, sua cartela e o histórico do chat continuam abertos para consulta. Você só paga de novo se quiser abrir mais 72h de conversa com a consultora."}
+                    ? "Want 1-on-1 guidance from a color specialist? After unlocking your palette, you can add 3 days (72h) of private chat anytime with a one-time payment — no subscription."
+                    : "Quer conversar individualmente com uma consultora especialista? Depois de liberar sua cartela, você pode contratar 3 dias (72h) de chat privado quando quiser, em pagamento único e sem assinatura."}
                 </p>
               </div>
             ) : null}
@@ -341,8 +335,8 @@ export function AnalysisLockedGate({
             compact
             title={
               isEn
-                ? `Unlock full palette & 3-day specialist chat — ${activePriceLabel}`
-                : `Liberar avaliação, cartela e chat — ${activePriceLabel}`
+                ? `Unlock full reading & palette — ${activePriceLabel}`
+                : `Liberar avaliação e cartela — ${activePriceLabel}`
             }
             onPaid={() => {
               router.refresh();

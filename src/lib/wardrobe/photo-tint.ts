@@ -1,15 +1,15 @@
 import { hexToRgb } from "@/lib/color/cielab";
 import type { GarmentKind } from "../../../data/wardrobe/garments";
 
-/** Cor média do recorte central de `public/wardrobe/{kind}.jpg` (luma sRGB). */
+/** Cor média neutra do tecido em `public/wardrobe/{kind}.png` (luma sRGB). */
 export const WARDROBE_PHOTO_NATIVE: Record<
   GarmentKind,
   { hex: string; luma: number }
 > = {
-  blusa: { hex: "#847767", luma: 121 },
-  casaco: { hex: "#af6950", luma: 118 },
-  camisa: { hex: "#c5ab8f", luma: 175 },
-  vestido: { hex: "#bda59a", luma: 169 },
+  blusa: { hex: "#cbcbcb", luma: 203 },
+  casaco: { hex: "#b3b3b3", luma: 179 },
+  camisa: { hex: "#cdcdcd", luma: 205 },
+  vestido: { hex: "#c3c3c3", luma: 195 },
 };
 
 const NEAR_WHITE_LUMA = 230;
@@ -24,7 +24,7 @@ export function hexLuma(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** Overlay CSS: `color` para o matiz da cartela; `multiply` se a paleta for mais escura que a foto. */
+/** Overlay CSS mascarado na silhueta da peça: `color` para o matiz e `multiply` para profundidade fiel. */
 export function photoTintPlan(
   targetHex: string,
   photoLuma: number,
@@ -36,7 +36,7 @@ export function photoTintPlan(
   const gap = Math.max(0, photoLuma - targetLuma);
   return {
     apply: true,
-    multiplyOpacity: Math.min(0.58, gap / 220),
+    multiplyOpacity: Math.min(0.78, Math.max(0, gap / 190)),
   };
 }
 

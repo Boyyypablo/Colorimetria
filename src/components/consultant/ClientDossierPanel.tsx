@@ -58,7 +58,10 @@ export function ClientDossierPanel({
   const windowInfo = thread
     ? formatChatWindow(
         {
-          canSend: thread.accessReason !== "expired",
+          canSend:
+            thread.accessReason === "trial" ||
+            thread.accessReason === "paid" ||
+            thread.accessReason === "payments_off",
           reason: thread.accessReason,
           trialEndsAt: thread.trialEndsAt,
           daysLeft: 0,

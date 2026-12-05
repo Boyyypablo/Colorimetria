@@ -62,7 +62,7 @@ function skuTitle(sku: PaymentHistoryItem["sku"], isEn: boolean): string {
     return isEn ? "Full color reading & palette" : "Avaliação completa e cartela";
   }
   if (sku === "CHAT_EXTENSION") {
-    return isEn ? "3 more days of chat" : "Mais 3 dias de chat";
+    return isEn ? "3 days of specialist chat" : "3 dias de chat com consultora";
   }
   return isEn ? "1-on-1 Color Consultation" : "Consultoria individual";
 }
@@ -71,29 +71,39 @@ export function PaymentHistorySection({
   orders,
   paymentsOn,
   locale = "pt",
+  embedded = false,
 }: {
   orders: PaymentHistoryItem[];
   paymentsOn: boolean;
   locale?: AppLocale;
+  embedded?: boolean;
 }) {
   const isEn = locale === "en";
   const dateLocale = isEn ? "en-US" : "pt-BR";
 
   return (
-    <div className="card mx-auto w-full max-w-lg space-y-4">
-      <div>
-        <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
-          {isEn ? "Billing & receipts" : "Cobranças e recibos"}
-        </p>
-        <h2 className="font-display text-2xl">
-          {isEn ? "My payments" : "Meus pagamentos"}
-        </h2>
-        <p className="mt-1 text-sm text-[var(--muted)]">
-          {isEn
-            ? "Track your Stripe payments, resume open checkouts, or open your unlocked palette."
-            : "Acompanhe o status dos seus pagamentos via Stripe (cartão, Pix e Link), retome cobranças pendentes ou acesse sua cartela liberada."}
-        </p>
-      </div>
+    <div
+      className={
+        embedded
+          ? "space-y-5"
+          : "card mx-auto w-full max-w-lg space-y-4"
+      }
+    >
+      {!embedded ? (
+        <div>
+          <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
+            {isEn ? "Billing & receipts" : "Cobranças e recibos"}
+          </p>
+          <h2 className="font-display text-2xl">
+            {isEn ? "My payments" : "Meus pagamentos"}
+          </h2>
+          <p className="mt-1 text-sm text-[var(--muted)]">
+            {isEn
+              ? "Track your Stripe payments, resume open checkouts, or open your unlocked palette."
+              : "Acompanhe o status dos seus pagamentos via Stripe (cartão, Pix e Link), retome cobranças pendentes ou acesse sua cartela liberada."}
+          </p>
+        </div>
+      ) : null}
 
       <div className="pay-history__no-sub" role="status">
         <ShieldCheck size={16} aria-hidden />

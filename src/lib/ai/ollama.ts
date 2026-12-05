@@ -66,6 +66,36 @@ export async function ollamaChatJson(opts: {
   return JSON.parse(content) as unknown;
 }
 
+export async function ollamaChatText(opts: {
+  system: string;
+  messages: Array<{ role: "user" | "assistant"; content: string }>;
+  model?: string;
+  temperature?: number;
+  timeoutMs?: number;
+}): Promise<string> {
+  const res = await ollamaFetch(
+    "/api/chat",
+    {
+      model: opts.model || ollamaChatModel(),
+      stream: false,
+      options: { temperature: opts.temperature ?? 0.55 },
+      messages: [
+        { role: "system", content: opts.system },
+        ...opts.messages,
+      ],
+    },
+    opts.timeoutMs,
+  );
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Ollama chat ${res.status}: ${errText.slice(0, 200)}`);
+  }
+  const data = (await res.json()) as { message?: { content?: string } };
+  const content = data.message?.content?.trim();
+  if (!content) throw new Error("Ollama não retornou conteúdo.");
+  return content;
+}
+
 export async function ollamaEmbed(texts: string[]): Promise<number[][]> {
   if (texts.length === 0) return [];
   const res = await ollamaFetch("/api/embed", {

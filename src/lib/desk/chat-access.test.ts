@@ -21,33 +21,52 @@ describe("chat da consultora — janela de 72h (3 dias) renovável", () => {
     expect(access.expiresAt).toBeNull();
   });
 
-  it("libera por exatamente 72 horas (3 dias) após pagar a avaliação", () => {
+  it("mantém chat bloqueado (chat_unpaid) após pagar apenas a análise, sem contratar o chat", () => {
+    const access = describeChatAccess({
+      analysisPaidAt: paidAt,
+      extensionPaidAts: [],
+      reviewPaid: false,
+      paymentsOn: true,
+      now: new Date(paidAt.getTime() + HOUR),
+    });
+    expect(access.canSend).toBe(false);
+    expect(access.reason).toBe("chat_unpaid");
+    expect(access.expiresAt).toBeNull();
+    expect(access.daysLeft).toBe(0);
+  });
+
+  it("libera por exatamente 72 horas (3 dias) após pagar o acesso ao chat (CHAT_EXTENSION)", () => {
+    const chatPaidAt = new Date(paidAt.getTime() + 2 * HOUR);
     const at48h = describeChatAccess({
       analysisPaidAt: paidAt,
+      extensionPaidAts: [chatPaidAt],
       paymentsOn: true,
-      now: new Date(paidAt.getTime() + 48 * HOUR),
+      now: new Date(chatPaidAt.getTime() + 48 * HOUR),
     });
     expect(at48h.canSend).toBe(true);
     expect(at48h.reason).toBe("trial");
     expect(at48h.daysLeft).toBe(1);
     expect(at48h.expiresAt).toBe(
-      new Date(paidAt.getTime() + CHAT_WINDOW_MS).toISOString(),
+      new Date(chatPaidAt.getTime() + CHAT_WINDOW_MS).toISOString(),
     );
 
     const lastSecond = describeChatAccess({
       analysisPaidAt: paidAt,
+      extensionPaidAts: [chatPaidAt],
       paymentsOn: true,
-      now: new Date(paidAt.getTime() + CHAT_WINDOW_MS - 1000),
+      now: new Date(chatPaidAt.getTime() + CHAT_WINDOW_MS - 1000),
     });
     expect(lastSecond.canSend).toBe(true);
     expect(lastSecond.reason).toBe("trial");
   });
 
   it("bloqueia no instante exato após 72 horas sem renovação", () => {
+    const chatPaidAt = new Date(paidAt.getTime() + 2 * HOUR);
     const atExactEnd = describeChatAccess({
       analysisPaidAt: paidAt,
+      extensionPaidAts: [chatPaidAt],
       paymentsOn: true,
-      now: new Date(paidAt.getTime() + CHAT_WINDOW_MS),
+      now: new Date(chatPaidAt.getTime() + CHAT_WINDOW_MS),
     });
     expect(atExactEnd.canSend).toBe(false);
     expect(atExactEnd.reason).toBe("expired");

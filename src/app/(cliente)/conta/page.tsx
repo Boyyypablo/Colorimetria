@@ -1,112 +1,108 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Lock, ShieldCheck } from "lucide-react";
 import { AppHeader } from "@/components/AppHeader";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
 import { getServerMarket } from "@/lib/i18n/server";
 import { paymentsEnabled } from "@/lib/payments/config";
 import { listUserPaymentHistory } from "@/lib/payments/orders";
-import { PaymentHistorySection } from "@/components/payments/PaymentHistorySection";
-import { ContaForm } from "./ContaForm";
+import { ageFromBirthDate } from "@/lib/user-profile";
+import {
+  ProfileShell,
+  type AccountProfileData,
+  type LatestSeasonSummary,
+} from "./ProfileShell";
 
-export default async function ContaPage() {
-  const [session, market] = await Promise.all([auth(), getServerMarket()]);
+function extractSwatches(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((v): v is string => typeof v === "string" && v.startsWith("#"))
+    .slice(0, 5);
+}
+
+export default async function ContaPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ secao?: string; tab?: string }>;
+}) {
+  const [session, market, sp] = await Promise.all([
+    auth(),
+    getServerMarket(),
+    searchParams,
+  ]);
   if (!session?.user?.id) redirect("/login");
 
-  const isEn = market.locale === "en";
-  const [orders, analysisCount] = await Promise.all([
+  const [user, orders, analysisCount, latestAnalysis] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        email: true,
+        name: true,
+        avatarPath: true,
+        birthDate: true,
+        city: true,
+        state: true,
+        about: true,
+      },
+    }),
     listUserPaymentHistory(session.user.id),
     prisma.analysis.count({ where: { userId: session.user.id } }),
+    prisma.analysis.findFirst({
+      where: {
+        userId: session.user.id,
+        OR: [{ overrideSeasonId: { not: null } }, { seasonId: { not: null } }],
+      },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        season: {
+          select: { namePt: true, nameEn: true, useColors: true },
+        },
+        overrideSeason: {
+          select: { namePt: true, nameEn: true, useColors: true },
+        },
+      },
+    }),
   ]);
 
-  const photoSummary = isEn
-    ? analysisCount === 0
-      ? "No analysis portrait photos stored on your account yet."
-      : analysisCount === 1
-        ? "1 private analysis portrait stored in restricted access."
-        : `${analysisCount} private analysis portraits stored in restricted access.`
-    : analysisCount === 0
-      ? "Nenhuma foto de análise armazenada na sua conta ainda."
-      : analysisCount === 1
-        ? "1 foto privada de análise armazenada em área restrita."
-        : `${analysisCount} fotos privadas de análise armazenadas em área restrita.`;
+  if (!user) redirect("/login");
+
+  const initialProfile: AccountProfileData = {
+    email: user.email,
+    name: user.name,
+    avatarUrl: user.avatarPath ? `/api/uploads/${user.avatarPath}` : null,
+    birthDate: user.birthDate
+      ? user.birthDate.toISOString().slice(0, 10)
+      : null,
+    age: ageFromBirthDate(user.birthDate),
+    city: user.city,
+    state: user.state,
+    about: user.about,
+  };
+
+  const effectiveSeason =
+    latestAnalysis?.overrideSeason ?? latestAnalysis?.season ?? null;
+  const latestSeason: LatestSeasonSummary | null =
+    latestAnalysis && effectiveSeason
+      ? {
+          analysisId: latestAnalysis.id,
+          namePt: effectiveSeason.namePt,
+          nameEn: effectiveSeason.nameEn,
+          swatches: extractSwatches(effectiveSeason.useColors),
+        }
+      : null;
 
   return (
     <main className="v3-conta">
       <AppHeader />
-      <section className="shell space-y-6 py-8">
-        <div className="card mx-auto w-full max-w-lg space-y-5">
-          <div>
-            <p className="v3-eyebrow">
-              {isEn ? "Your account" : "Sua conta"}
-            </p>
-            <h1 className="v3-h2" style={{ margin: 0 }}>
-              {isEn ? "My profile" : "Meu perfil"}
-            </h1>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              {isEn
-                ? "Your specialist sees your name, age, city, and what you're looking for — never your password."
-                : "A consultora vê nome, idade, cidade e o que você busca — nunca a senha."}
-            </p>
-          </div>
-          <ContaForm />
-        </div>
-
-        <PaymentHistorySection
-          orders={orders}
-          paymentsOn={paymentsEnabled()}
-          locale={market.locale}
-        />
-
-        <div className="card mx-auto w-full max-w-lg space-y-4">
-          <div className="conta-privacy__head">
-            <div>
-              <p className="text-xs uppercase tracking-[0.12em] text-[var(--muted)]">
-                {isEn ? "Privacy & photos (LGPD)" : "Privacidade & fotos (LGPD)"}
-              </p>
-              <h2 className="font-display text-2xl">
-                {isEn ? "Your data stays private" : "Seus dados sob seu controle"}
-              </h2>
-            </div>
-            <span className="conta-privacy__icon" aria-hidden>
-              <ShieldCheck size={20} />
-            </span>
-          </div>
-
-          <p className="conta-privacy__count">
-            <Lock size={14} aria-hidden />
-            <span>{photoSummary}</span>
-          </p>
-
-          <ul className="conta-privacy__list">
-            <li>
-              {isEn
-                ? "Portrait photos stay in Glowing’s private storage — never published or shared publicly."
-                : "Suas fotos ficam em área privada do Glowing — nunca são publicadas nem exibidas a terceiros."}
-            </li>
-            <li>
-              {isEn
-                ? "Restricted strictly to your account and the specialist team reviewing your palette."
-                : "Acesso restrito apenas à sua conta e à equipe de consultoras autorizadas na validação."}
-            </li>
-            <li>
-              {isEn
-                ? "Under Brazil’s LGPD (Law 13.709/2018), you can request full deletion of your photos and personal data at any time."
-                : "Conforme a LGPD (Lei nº 13.709/2018), você pode solicitar a exclusão das suas fotos e dados pessoais a qualquer momento."}
-            </li>
-          </ul>
-
-          <div className="conta-privacy__actions">
-            <Link href="/dashboard" className="btn btn-ghost">
-              {isEn ? "View my palettes" : "Ver minhas cartelas"}
-            </Link>
-            <Link href="/duvidas" className="btn btn-ghost">
-              {isEn ? "Privacy FAQ" : "Dúvidas sobre privacidade"}
-            </Link>
-          </div>
-        </div>
-      </section>
+      <ProfileShell
+        initialProfile={initialProfile}
+        orders={orders}
+        paymentsOn={paymentsEnabled()}
+        analysisCount={analysisCount}
+        latestSeason={latestSeason}
+        locale={market.locale}
+        initialSection={sp.secao ?? sp.tab ?? null}
+      />
     </main>
   );
 }

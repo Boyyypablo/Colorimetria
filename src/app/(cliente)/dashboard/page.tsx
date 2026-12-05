@@ -223,7 +223,7 @@ export default async function DashboardPage() {
                 </li>
                 <li>
                   <MessageCircleHeart size={14} aria-hidden />
-                  <span>{isEn ? "3 days (72h) 1-on-1 specialist chat" : "3 dias (72h) de chat com consultora"}</span>
+                  <span>{isEn ? "Optional 3-day (72h) specialist chat" : "Chat opcional de 3 dias (72h) com consultora"}</span>
                 </li>
               </ul>
             </aside>

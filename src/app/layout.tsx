@@ -40,14 +40,14 @@ export async function generateMetadata(): Promise<Metadata> {
     return {
       title: "Glowing — Personal Color & Image Consultation",
       description:
-        "Personal color and image consultation: discover your palette, practical wardrobe and makeup direction, and 3 days of 1-on-1 chat with your specialist.",
+        "Personal color and image consultation: discover your 12-season palette, practical wardrobe and makeup direction, and optional 3-day 1-on-1 chat with a specialist.",
       icons,
     };
   }
   return {
     title: "Glowing — Colorimetria & Estética",
     description:
-      "Consultoria em colorimetria e imagem: descubra sua cartela, recomendações práticas e 3 dias de chat individual com a sua consultora.",
+      "Consultoria em colorimetria e imagem: descubra sua cartela nas 12 estações, recomendações práticas de guarda-roupa e maquiagem e chat opcional de 3 dias com consultora.",
     icons,
   };
 }

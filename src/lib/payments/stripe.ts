@@ -42,27 +42,27 @@ export function skuCheckoutCopy(
       return {
         name: "Full color reading and palette — Glowing",
         description:
-          "Complete color analysis, your personal 12-season palette, and 3 days (72 hours) of one-on-one chat with a color consultant.",
+          "Complete personal color reading, your 12-season palette, interactive mirror, pocket card, and wardrobe & makeup guide.",
       };
     }
     return {
       name: "Avaliação completa e cartela — Glowing",
       description:
-        "Avaliação completa, sua cartela pessoal nas 12 estações e 3 dias (72 horas) de chat individual com uma consultora especialista.",
+        "Avaliação completa de colorimetria, sua cartela pessoal nas 12 estações, espelho interativo, cartela de bolso e guia de guarda-roupa e maquiagem.",
     };
   }
 
   if (locale === "en") {
     return {
-      name: "3 more days of chat — Glowing",
+      name: "3 days of consultant chat — Glowing",
       description:
-        "One-time renewal adding 3 more days (72 hours) of one-on-one chat with your color consultant.",
+        "One-time unlock adding 3 days (72 hours) of one-on-one chat with your color consultant.",
     };
   }
   return {
-    name: "Mais 3 dias de chat — Glowing",
+    name: "3 dias de chat com consultora — Glowing",
     description:
-      "Renovação avulsa de mais 3 dias (72 horas) de chat individual com sua consultora de colorimetria.",
+      "Liberação avulsa de 3 dias (72 horas) de chat individual com sua consultora de colorimetria.",
   };
 }
 

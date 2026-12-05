@@ -92,7 +92,7 @@ export function V3AuthShell({
             <ul className="v3-auth-editorial__list">
               <li>{isEn ? "Free photo lighting check before payment" : "Conferência de luz grátis antes de pagar"}</li>
               <li>{isEn ? "One-time payment — zero subscriptions" : "Pagamento único — zero assinatura"}</li>
-              <li>{isEn ? "9:16 pocket card + 3 days of 1-on-1 chat" : "Cartela de bolso 9:16 + 3 dias de chat"}</li>
+              <li>{isEn ? "9:16 pocket card + Wear × Avoid mirror" : "Cartela de bolso 9:16 + espelho Usar × Evitar"}</li>
             </ul>
             <p className="v3-auth-editorial__sig">Glowing</p>
             <SignatureButton href="/#como-funciona">

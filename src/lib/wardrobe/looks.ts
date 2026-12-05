@@ -12,7 +12,7 @@ export type WardrobeLook = ColorSwatch & {
 };
 
 export function wardrobePhotoUrl(kind: GarmentKind, _hex: string): string {
-  return `/wardrobe/${kind}.jpg`;
+  return `/wardrobe/${kind}.png`;
 }
 
 export function pickGarment(

@@ -1,17 +1,22 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { generateConsultantChatReply } from "@/lib/ai/consultant-chat";
+import { isConsultantChatAiConfigured } from "@/lib/ai/consultant-chat-provider";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
 import { resolveChatAccess } from "@/lib/desk/chat-access";
 import {
   getClientChatState,
   markClientChatRead,
-  postClientChat,
+  postClientChatWithMeta,
+  saveAiConsultantChatReply,
 } from "@/lib/desk/client-chat";
 import { checkPersonalContact } from "@/lib/desk/pii-filter";
 import { formatMoneyFromCents, resolveMarketFromRequest } from "@/lib/i18n/locale";
 import { priceCentsForSku } from "@/lib/payments/config";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+
+export const maxDuration = 30;
 
 const postBody = z.object({
   body: z.string().trim().min(1).max(2000),
@@ -159,11 +164,15 @@ export async function POST(
     const msg =
       chatAccess.reason === "analysis_unpaid"
         ? isEn
-          ? "Unlock the reading to open 3 days of chat with your specialist."
-          : "Libere a avaliação para abrir os 3 dias de chat com a sua consultora."
-        : isEn
-          ? `Your 3 days of chat have ended. Add 3 more days for ${renewPrice} to keep chatting.`
-          : `Estes 3 dias chegaram ao fim. Libere mais 3 dias de chat por ${renewPrice} para continuar a conversa.`;
+          ? "Unlock your reading first, then add 3 days of chat with your specialist whenever you’d like."
+          : "Libere a avaliação primeiro e depois adicione 3 dias de chat com a sua consultora quando quiser."
+        : chatAccess.reason === "chat_unpaid"
+          ? isEn
+            ? `Unlock 3 days of 1-on-1 chat with your specialist for ${renewPrice} to start the conversation.`
+            : `Libere 3 dias de chat com a sua consultora por ${renewPrice} para iniciar a conversa.`
+          : isEn
+            ? `Your 3 days of chat have ended. Add 3 more days for ${renewPrice} to keep chatting.`
+            : `Estes 3 dias chegaram ao fim. Libere mais 3 dias de chat por ${renewPrice} para continuar a conversa.`;
     return NextResponse.json(
       {
         error: msg,
@@ -174,7 +183,7 @@ export async function POST(
     );
   }
 
-  const messages = await postClientChat({
+  const posted = await postClientChatWithMeta({
     analysisId: id,
     userId: session.user.id,
     body: parsed.data.body,
@@ -182,7 +191,35 @@ export async function POST(
     idempotencyKey: parsed.data.idempotencyKey,
   });
 
+  if (posted.aiEligible && isConsultantChatAiConfigured()) {
+    try {
+      const aiResult = await generateConsultantChatReply({
+        analysisId: id,
+        threadId: posted.threadId,
+        latestClientMessage: parsed.data.body,
+        locale: market.locale,
+      });
+      if (aiResult.ok) {
+        await saveAiConsultantChatReply({
+          threadId: posted.threadId,
+          body: aiResult.reply,
+          provider: aiResult.provider,
+          model: aiResult.model,
+          cardIds: aiResult.cardIds,
+        });
+      } else if (aiResult.reason !== "disabled") {
+        console.warn("[chat-ai] fallback para atendimento humano:", aiResult.reason);
+      }
+    } catch (err) {
+      console.warn(
+        "[chat-ai] erro inesperado ao responder no chat:",
+        err instanceof Error ? err.message : "unknown",
+      );
+    }
+  }
+
   const nextState = await getClientChatState(id);
+  const messages = nextState.messages;
 
   return NextResponse.json(
     {

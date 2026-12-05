@@ -25,9 +25,14 @@ const ORIGINAL_FETCH = global.fetch;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delete process.env.BREVO_API_KEY;
   delete process.env.RESEND_API_KEY;
   delete process.env.EMAIL_FROM;
   delete process.env.EMAIL_REPLY_TO;
+  delete process.env.EMAIL_ASSET_BASE_URL;
+  delete process.env.AUTH_URL;
+  delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  delete process.env.VERCEL_URL;
   delete process.env.SMTP_HOST;
   delete process.env.SMTP_PORT;
   delete process.env.SMTP_USER;
@@ -55,6 +60,45 @@ describe("email mailer", () => {
     expect(combined).not.toMatch(/\bia\b|algoritmo|robô|revisão humana|\bdesk\b/i);
   });
 
+  it("envia via Brevo HTTP mantendo o mesmo template Glowing quando BREVO_API_KEY está configurada", async () => {
+    process.env.BREVO_API_KEY = "xkeysib-test-123";
+    process.env.EMAIL_FROM = "Glowing <glowingconsult@hotmail.com>";
+    process.env.EMAIL_REPLY_TO = "glowingconsult@hotmail.com";
+    process.env.AUTH_URL = "https://colometria-eta.vercel.app";
+
+    const fetchMock = vi.fn(
+      async () => new Response(JSON.stringify({ messageId: "<b1@brevo>" }), { status: 201 }),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+
+    const result = await sendVerificationCodeEmail({
+      to: "cliente@example.com",
+      code: "918273",
+      recipientName: "Carla",
+    });
+
+    expect(result).toEqual({ ok: true, provider: "brevo", devPreview: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.brevo.com/v3/smtp/email");
+    expect(init.method).toBe("POST");
+    const parsedBody = JSON.parse(String(init.body));
+    expect(parsedBody.sender).toEqual({
+      name: "Glowing",
+      email: "glowingconsult@hotmail.com",
+    });
+    expect(parsedBody.replyTo).toEqual({ email: "glowingconsult@hotmail.com" });
+    expect(parsedBody.to).toEqual([{ email: "cliente@example.com", name: "Carla" }]);
+    expect(parsedBody.textContent).toContain("918273");
+    expect(parsedBody.htmlContent).toContain("Olá, Carla!");
+    expect(parsedBody.htmlContent).toContain(
+      "https://colometria-eta.vercel.app/brand/glowing/email-card-top.jpg",
+    );
+    expect(parsedBody.htmlContent).toContain(
+      "https://colometria-eta.vercel.app/brand/glowing/email-card-bottom.jpg",
+    );
+  });
+
   it("envia via Resend HTTP quando RESEND_API_KEY está configurada", async () => {
     process.env.RESEND_API_KEY = "re_test_123";
     process.env.EMAIL_FROM = "Glowing <no-reply@glowing.com.br>";
@@ -79,6 +123,13 @@ describe("email mailer", () => {
     expect(parsedBody.reply_to).toBe("contato@glowing.com.br");
     expect(parsedBody.to).toEqual(["cliente@example.com"]);
     expect(parsedBody.text).toContain("123456");
+    expect(parsedBody.html).toContain("cid:glowing-card-top");
+    expect(parsedBody.html).toContain("cid:glowing-card-bottom");
+    expect(parsedBody.attachments).toHaveLength(2);
+    expect(parsedBody.attachments.map((a: { content_id: string }) => a.content_id)).toEqual([
+      "glowing-card-top",
+      "glowing-card-bottom",
+    ]);
   });
 
   it("envia via SMTP (nodemailer) quando SMTP_* está configurado", async () => {

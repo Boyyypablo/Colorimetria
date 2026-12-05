@@ -12,20 +12,32 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRight,
+  BadgeCheck,
   Ban,
   Bookmark,
+  Briefcase,
   Check,
+  CheckCircle2,
   ClipboardList,
+  Clock,
   Compass,
+  Contrast,
   Droplets,
   Eye,
   Heart,
+  Layers,
   MessageCircleHeart,
+  MoonStar,
   Palette,
   Pipette,
+  Quote,
   Scissors,
   Shirt,
+  Snowflake,
   Sparkles,
+  Sun,
+  SunMedium,
+  Thermometer,
   Wand2,
   X,
 } from "lucide-react";
@@ -249,6 +261,48 @@ function guidanceIcon(title: string): ReactNode {
   if (/suavizar/i.test(title)) return <Eye size={16} aria-hidden />;
   if (/evitar/i.test(title)) return <Ban size={16} aria-hidden />;
   return <Wand2 size={16} aria-hidden />;
+}
+
+function axisIcon(axisId: string): ReactNode {
+  const key = axisId.toLowerCase();
+  if (key.includes("temp")) return <Thermometer size={15} aria-hidden />;
+  if (key.includes("val")) return <SunMedium size={15} aria-hidden />;
+  if (key.includes("chrom") || key.includes("crom")) {
+    return <Sparkles size={15} aria-hidden />;
+  }
+  if (key.includes("contr")) return <Contrast size={15} aria-hidden />;
+  return <Palette size={15} aria-hidden />;
+}
+
+function axisMeterPercent(axisId: string, rawValue: string): number {
+  const v = rawValue.toLowerCase();
+  if (/alto|high|profund|deep|brilh|bright|quente|warm/.test(v)) return 84;
+  if (/m[eé]di|medium|neutr/.test(v)) return 56;
+  if (/baixo|low|claro|light|suave|soft|frio|cool/.test(v)) return 34;
+  return axisId.includes("temp") ? 64 : 58;
+}
+
+function undertoneIcon(label: string): ReactNode {
+  if (/quente|dourad|warm/i.test(label)) return <SunMedium size={15} aria-hidden />;
+  if (/frio|rosad|cool/i.test(label)) return <Snowflake size={15} aria-hidden />;
+  return <Droplets size={15} aria-hidden />;
+}
+
+function contextIcon(label: string): ReactNode {
+  if (/trabalh|work|office/i.test(label)) return <Briefcase size={15} aria-hidden />;
+  if (/noite|festa|evening|night/i.test(label)) return <MoonStar size={15} aria-hidden />;
+  return <Sun size={15} aria-hidden />;
+}
+
+function goalChipIcon(label: string): ReactNode {
+  if (/roupa|look|cloth/i.test(label)) return <Shirt size={13} aria-hidden />;
+  if (/cabelo|hair/i.test(label)) return <Scissors size={13} aria-hidden />;
+  if (/olheir|olhar|eye/i.test(label)) return <Eye size={13} aria-hidden />;
+  if (/make|maquiag|batom|makeup/i.test(label)) return <Sparkles size={13} aria-hidden />;
+  if (/mancha|base|vermelh|pele|skin|tone/i.test(label)) {
+    return <Droplets size={13} aria-hidden />;
+  }
+  return <Palette size={13} aria-hidden />;
 }
 
 export function AnalysisResultView(props: AnalysisResultViewProps) {
@@ -568,7 +622,12 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
               >
                 <section className="ar-hero">
                   <div className="ar-hero__layout">
-                    <aside className="ar-hero__media">
+                    <motion.aside
+                      className="ar-hero__media"
+                      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
+                    >
                       <div className="ar-hero__photo-wrap">
                         <ResilientPhoto
                           src={props.photoUrl}
@@ -582,7 +641,12 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                         <div className="ar-hero__media-meta">
                           {props.undertoneLabel ? (
                             <p className="ar-hero__media-meta-row">
-                              <span>{isEn ? "Undertone" : "Subtom"}</span>
+                              <span className="ar-hero__media-label">
+                                <span className="ar-inline-icon">
+                                  {undertoneIcon(props.undertoneLabel)}
+                                </span>
+                                {isEn ? "Undertone" : "Subtom"}
+                              </span>
                               <strong>{props.undertoneLabel}</strong>
                             </p>
                           ) : null}
@@ -599,20 +663,75 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           ) : null}
                         </div>
                       )}
-                    </aside>
+
+                      {paletteUse.length > 0 ? (
+                        <motion.button
+                          type="button"
+                          className="ar-hero__palette-strip"
+                          onClick={() => openTab("paleta")}
+                          whileHover={{ y: -2 }}
+                          whileTap={{ scale: 0.985 }}
+                        >
+                          <span className="ar-hero__palette-strip-head">
+                            <Palette size={13} aria-hidden />
+                            <span>
+                              {isEn ? "Your key tones" : "Tons da sua cartela"}
+                            </span>
+                          </span>
+                          <span className="ar-hero__palette-dots" aria-hidden>
+                            {paletteUse.slice(0, 6).map((swatch, idx) => (
+                              <motion.i
+                                key={swatch.hex}
+                                style={{ backgroundColor: swatch.hex }}
+                                initial={{ scale: 0.5, opacity: 0 }}
+                                animate={{ scale: 1, opacity: 1 }}
+                                transition={{
+                                  delay: 0.14 + idx * 0.045,
+                                  type: "spring",
+                                  stiffness: 360,
+                                  damping: 22,
+                                }}
+                              />
+                            ))}
+                          </span>
+                        </motion.button>
+                      ) : null}
+                    </motion.aside>
 
                     <div className="ar-hero__copy">
-                      <div className="ar-hero__intro">
-                        <p className="ar-hero__eyebrow">{isEn ? "Your color season" : "Sua estação de cor"}</p>
+                      <motion.div
+                        className="ar-hero__intro"
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.34, delay: 0.05, ease: [0.22, 1, 0.36, 1] }}
+                      >
+                        <p className="ar-hero__eyebrow ar-eyebrow-icon">
+                          <Sparkles size={13} aria-hidden />
+                          <span>
+                            {isEn ? "Your color season" : "Sua estação de cor"}
+                          </span>
+                        </p>
                         <h1 className="ar-hero__season">
                           {props.seasonName || (isEn ? "In progress" : "Em processamento")}
                         </h1>
-                      </div>
+                      </motion.div>
 
                       {props.statusKey === "NEEDS_REVIEW" && (
-                        <p className="ar-hero__provisional">
-                          {isEn ? "Reading in progress — we may ask for a photo in clearer light or confirmation from your specialist to finalize your palette." : "Leitura em andamento — pedimos uma foto com melhor luz ou a validação da nossa consultora para finalizar sua cartela."}
-                        </p>
+                        <motion.div
+                          className="ar-hero__provisional ar-hero__provisional--iconic"
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: 0.08 }}
+                        >
+                          <span className="ar-hero__provisional-icon" aria-hidden>
+                            <Sun size={17} />
+                          </span>
+                          <p>
+                            {isEn
+                              ? "Reading in progress — we may ask for a photo in clearer light or confirmation from your specialist to finalize your palette."
+                              : "Leitura em andamento — pedimos uma foto com melhor luz ou a validação da nossa consultora para finalizar sua cartela."}
+                          </p>
+                        </motion.div>
                       )}
 
                       {showLeituraCareStrip ? (
@@ -641,19 +760,30 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           </p>
                         ) : null
                       ) : (
-                        <p className="ar-hero__meta-note">
-                          {props.statusKey === "APPROVED"
-                            ? isEn
-                              ? "Confirmed by your specialist"
-                              : "Validada pela sua consultora"
-                            : props.statusKey === "READY"
+                        <div
+                          className={`ar-hero__status-pill ar-hero__status-pill--${props.statusKey.toLowerCase()}`}
+                        >
+                          {props.statusKey === "APPROVED" ? (
+                            <BadgeCheck size={15} aria-hidden />
+                          ) : props.statusKey === "READY" ? (
+                            <CheckCircle2 size={15} aria-hidden />
+                          ) : (
+                            <Clock size={15} aria-hidden />
+                          )}
+                          <span>
+                            {props.statusKey === "APPROVED"
                               ? isEn
-                                ? "Palette prepared by the Glowing team"
-                                : "Cartela preparada pela equipe Glowing"
-                              : isEn
-                                ? "Under review by the Glowing team"
-                                : "Em análise pela equipe Glowing"}
-                        </p>
+                                ? "Confirmed by your specialist"
+                                : "Validada pela sua consultora"
+                              : props.statusKey === "READY"
+                                ? isEn
+                                  ? "Palette prepared by the Glowing team"
+                                  : "Cartela preparada pela equipe Glowing"
+                                : isEn
+                                  ? "Under review by the Glowing team"
+                                  : "Em análise pela equipe Glowing"}
+                          </span>
+                        </div>
                       )}
 
                       {props.seasonDescription && (
@@ -669,91 +799,143 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                       )}
 
                       {(paletteUse.length > 0 || props.isOwner) && (
-                        <div
+                        <motion.div
                           className="ar-quick-tools"
                           aria-label={
                             isEn ? "Use your palette now" : "Usar minha cartela agora"
                           }
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.32, delay: 0.1 }}
                         >
-                          <p className="ar-quick-tools__label">
-                            {isEn ? "Use your palette right away" : "Usar sua cartela agora"}
+                          <p className="ar-quick-tools__label ar-eyebrow-icon">
+                            <Wand2 size={13} aria-hidden />
+                            <span>
+                              {isEn ? "Use your palette right away" : "Usar sua cartela agora"}
+                            </span>
                           </p>
                           <div className="ar-quick-tools__grid">
                             {paletteUse.length > 0 ? (
-                              <button
+                              <motion.button
                                 type="button"
                                 className="ar-quick-tools__btn ar-quick-tools__btn--accent"
                                 onClick={() => openTab("paleta")}
+                                whileHover={{ y: -2 }}
+                                whileTap={{ scale: 0.98 }}
                               >
                                 <Palette size={15} aria-hidden />
                                 <span>
                                   {isEn ? "Color mirror" : "Provar no espelho"}
                                 </span>
-                              </button>
+                              </motion.button>
                             ) : null}
                             {pocketCardData ? (
-                              <button
+                              <motion.button
                                 type="button"
                                 className="ar-quick-tools__btn"
                                 onClick={() => setPocketOpen(true)}
+                                whileHover={{ y: -2 }}
+                                whileTap={{ scale: 0.98 }}
                               >
                                 <Bookmark size={15} aria-hidden />
                                 <span>
                                   {isEn ? "Pocket card 9:16" : "Cartela de bolso"}
                                 </span>
-                              </button>
+                              </motion.button>
                             ) : null}
                             {paletteUse.length > 0 ? (
-                              <button
+                              <motion.button
                                 type="button"
                                 className="ar-quick-tools__btn"
                                 onClick={() => setMatcherOpen(true)}
+                                whileHover={{ y: -2 }}
+                                whileTap={{ scale: 0.98 }}
                               >
                                 <Pipette size={15} aria-hidden />
                                 <span>
                                   {isEn ? "Check a shade" : "Combina comigo?"}
                                 </span>
-                              </button>
+                              </motion.button>
                             ) : null}
                             {props.isOwner ? (
-                              <button
+                              <motion.button
                                 type="button"
                                 className="ar-quick-tools__btn"
                                 onClick={() => openTab("consultora")}
+                                whileHover={{ y: -2 }}
+                                whileTap={{ scale: 0.98 }}
                               >
                                 <MessageCircleHeart size={15} aria-hidden />
                                 <span>
                                   {isEn ? "Specialist chat" : "Falar com consultora"}
                                 </span>
-                              </button>
+                              </motion.button>
                             ) : null}
                           </div>
-                        </div>
+                        </motion.div>
                       )}
 
                       {props.evaluation && (
-                        <div id="leitura" className="ar-why">
-                          <p className="ar-why__label">{isEn ? "Why this palette" : "Por que esta cartela"}</p>
+                        <motion.div
+                          id="leitura"
+                          className="ar-why"
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.36, delay: 0.14 }}
+                        >
+                          <p className="ar-why__label ar-eyebrow-icon">
+                            <Compass size={14} aria-hidden />
+                            <span>
+                              {isEn ? "Why this palette" : "Por que esta cartela"}
+                            </span>
+                          </p>
                           <p className="ar-why__text">{props.evaluation.why}</p>
                           <ul className="ar-why__axes">
-                            {props.evaluation.axes.map((axis) => (
-                              <li
-                                key={axis.id}
-                                className={`ar-why__axis${axis.uncertain ? " ar-why__axis--uncertain" : ""}`}
-                              >
-                                <span className="ar-why__axis-label">
-                                  {axis.label}
-                                </span>
-                                <span className="ar-why__axis-value">
-                                  {axis.value}
-                                </span>
-                                {axis.hint ? (
-                                  <span className="ar-why__axis-hint">
-                                    {axis.hint}
+                            {props.evaluation.axes.map((axis, idx) => {
+                              const pct = axisMeterPercent(axis.id, axis.value);
+                              return (
+                                <motion.li
+                                  key={axis.id}
+                                  className={`ar-why__axis${axis.uncertain ? " ar-why__axis--uncertain" : ""}`}
+                                  initial={{ opacity: 0, y: 10 }}
+                                  animate={{ opacity: 1, y: 0 }}
+                                  transition={{
+                                    duration: 0.28,
+                                    delay: 0.16 + idx * 0.055,
+                                    ease: [0.22, 1, 0.36, 1],
+                                  }}
+                                  whileHover={{ y: -2 }}
+                                >
+                                  <div className="ar-why__axis-head">
+                                    <span className="ar-why__axis-icon" aria-hidden>
+                                      {axisIcon(axis.id)}
+                                    </span>
+                                    <span className="ar-why__axis-label">
+                                      {axis.label}
+                                    </span>
+                                  </div>
+                                  <span className="ar-why__axis-value">
+                                    {axis.value}
                                   </span>
-                                ) : null}
-                              </li>
-                            ))}
+                                  <span className="ar-why__axis-meter" aria-hidden>
+                                    <motion.i
+                                      initial={{ scaleX: 0 }}
+                                      animate={{ scaleX: pct / 100 }}
+                                      transition={{
+                                        duration: 0.55,
+                                        delay: 0.22 + idx * 0.06,
+                                        ease: [0.22, 1, 0.36, 1],
+                                      }}
+                                    />
+                                  </span>
+                                  {axis.hint ? (
+                                    <span className="ar-why__axis-hint">
+                                      {axis.hint}
+                                    </span>
+                                  ) : null}
+                                </motion.li>
+                              );
+                            })}
                           </ul>
                           {props.isStaff &&
                             props.evaluation.checks &&
@@ -778,7 +960,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                                 ))}
                               </ul>
                             )}
-                        </div>
+                        </motion.div>
                       )}
 
                       {!props.isStaff && props.lowConfidenceWarning && (
@@ -791,33 +973,78 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                       {(props.intention || props.contextLabel) && (
                         <dl className="ar-hero__facts">
                           {props.intention && (
-                            <div className="ar-hero__fact">
-                              <dt>Intenção</dt>
+                            <motion.div
+                              className="ar-hero__fact"
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.3, delay: 0.2 }}
+                              whileHover={{ y: -2 }}
+                            >
+                              <dt className="ar-hero__fact-head">
+                                <span className="ar-hero__fact-icon" aria-hidden>
+                                  <Quote size={14} />
+                                </span>
+                                <span>{isEn ? "Intention" : "Intenção"}</span>
+                              </dt>
                               <dd>&ldquo;{props.intention}&rdquo;</dd>
-                            </div>
+                            </motion.div>
                           )}
                           {props.contextLabel && (
-                            <div className="ar-hero__fact">
-                              <dt>Contexto</dt>
+                            <motion.div
+                              className="ar-hero__fact"
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              transition={{ duration: 0.3, delay: 0.25 }}
+                              whileHover={{ y: -2 }}
+                            >
+                              <dt className="ar-hero__fact-head">
+                                <span className="ar-hero__fact-icon" aria-hidden>
+                                  {contextIcon(props.contextLabel)}
+                                </span>
+                                <span>{isEn ? "Context" : "Contexto"}</span>
+                              </dt>
                               <dd>{props.contextLabel}</dd>
-                            </div>
+                            </motion.div>
                           )}
                         </dl>
                       )}
 
                       {props.goalLabels.length > 0 && (
-                        <div className="ar-hero__areas">
-                          <p className="ar-hero__areas-label">
-                            Áreas analisadas
+                        <motion.div
+                          className="ar-hero__areas"
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.3, delay: 0.28 }}
+                        >
+                          <p className="ar-hero__areas-label ar-eyebrow-icon">
+                            <Layers size={13} aria-hidden />
+                            <span>
+                              {isEn ? "Analyzed areas" : "Áreas analisadas"}
+                            </span>
                           </p>
                           <div className="ar-hero__areas-list">
-                            {props.goalLabels.map((g) => (
-                              <span key={g} className="ar-hero__area-chip">
-                                {g}
-                              </span>
+                            {props.goalLabels.map((g, idx) => (
+                              <motion.span
+                                key={g}
+                                className="ar-hero__area-chip"
+                                initial={{ opacity: 0, scale: 0.92 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{
+                                  delay: 0.3 + idx * 0.045,
+                                  type: "spring",
+                                  stiffness: 380,
+                                  damping: 26,
+                                }}
+                                whileHover={{ y: -1 }}
+                              >
+                                <span className="ar-hero__area-chip-icon" aria-hidden>
+                                  {goalChipIcon(g)}
+                                </span>
+                                <span>{g}</span>
+                              </motion.span>
                             ))}
                           </div>
-                        </div>
+                        </motion.div>
                       )}
                     </div>
                   </div>
@@ -1272,9 +1499,17 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                                 const kind = resolveGarmentKind(item.garment);
                                 const isFav = favoriteLookSet.has(favId);
                                 return (
-                                  <div
+                                  <motion.div
                                     key={`${item.hex}-${item.label}-${idx}`}
                                     className="ar-garment-card ar-garment-card--interactive"
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{
+                                      duration: 0.28,
+                                      delay: idx * 0.05,
+                                      ease: [0.22, 1, 0.36, 1],
+                                    }}
+                                    whileHover={{ y: -3 }}
                                   >
                                     <button
                                       type="button"
@@ -1303,21 +1538,23 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                                       label={item.label}
                                       photoUrl={item.photoUrl}
                                     />
-                                    <p className="ar-garment-card__kind">
-                                      {item.garmentLabel || GARMENT_LABEL[kind]}
-                                    </p>
-                                    <p className="ar-garment-card__name">
-                                      {item.label}
-                                    </p>
-                                    <p className="ar-garment-card__hex">
-                                      {item.hex}
-                                    </p>
-                                    {item.why ? (
-                                      <p className="ar-garment-card__why">
-                                        {item.why}
+                                    <div className="ar-garment-card__info">
+                                      <p className="ar-garment-card__kind">
+                                        {item.garmentLabel || GARMENT_LABEL[kind]}
                                       </p>
-                                    ) : null}
-                                  </div>
+                                      <p className="ar-garment-card__name">
+                                        {item.label}
+                                      </p>
+                                      <p className="ar-garment-card__hex">
+                                        {item.hex}
+                                      </p>
+                                      {item.why ? (
+                                        <p className="ar-garment-card__why">
+                                          {item.why}
+                                        </p>
+                                      ) : null}
+                                    </div>
+                                  </motion.div>
                                 );
                               })}
                             </div>
@@ -1449,12 +1686,20 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                   )}
 
                   <div className="ar-topics-grid">
-                    {visibleCoachingBlocks.map((block) => {
+                    {visibleCoachingBlocks.map((block, bIdx) => {
                       const tone = guidanceTone(block.title);
                       return (
-                        <article
+                        <motion.article
                           key={block.title}
                           className={`ar-topic ar-topic--card ar-topic--${tone}`}
+                          initial={{ opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.28,
+                            delay: bIdx * 0.055,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          whileHover={{ y: -2 }}
                         >
                           <header className="ar-topic__head">
                             <div className="ar-topic__title-wrap">
@@ -1478,7 +1723,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                               </li>
                             ))}
                           </ol>
-                        </article>
+                        </motion.article>
                       );
                     })}
                   </div>
@@ -1506,12 +1751,23 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                   <p className="ar-care-intro">{props.skinCorrection.intro}</p>
                   <div className="ar-care-list">
                     {props.skinCorrection.items.map((item, i) => (
-                      <div key={`${item.hex}-${i}`} className="ar-care-item">
+                      <motion.div
+                        key={`${item.hex}-${i}`}
+                        className="ar-care-item"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          duration: 0.28,
+                          delay: i * 0.055,
+                          ease: [0.22, 1, 0.36, 1],
+                        }}
+                        whileHover={{ y: -2 }}
+                      >
                         <div
                           className="ar-care-item__dot"
                           style={{ background: item.hex }}
                         />
-                        <div>
+                        <div className="ar-care-item__copy">
                           <div className="ar-care-item__head">
                             <p className="ar-care-item__name">{item.label}</p>
                             <span className="ar-care-item__hex">
@@ -1523,7 +1779,7 @@ export function AnalysisResultView(props: AnalysisResultViewProps) {
                           </div>
                           <p className="ar-care-item__why">{item.why}</p>
                         </div>
-                      </div>
+                      </motion.div>
                     ))}
                   </div>
                   {props.ethicalNote && (

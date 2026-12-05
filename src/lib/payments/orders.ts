@@ -43,8 +43,8 @@ export function skuLabel(
       : "Avaliação Completa de Colorimetria — Glowing";
   }
   return locale === "en"
-    ? "3 more days of consultant chat — Glowing"
-    : "Mais 3 dias de chat com consultora — Glowing";
+    ? "3 days of consultant chat — Glowing"
+    : "3 dias de chat com consultora — Glowing";
 }
 
 export type CreatePaymentInput = {
@@ -785,7 +785,7 @@ export async function assertReviewOrderPaid(input: {
 
   const whereBase = {
     userId: input.userId,
-    sku: { in: ["ANALYSIS", "CHAT_EXTENSION", "REVIEW"] as PaymentSku[] },
+    sku: { in: ["CHAT_EXTENSION", "REVIEW"] as PaymentSku[] },
     status: "PAID" as const,
     analysisId: input.analysisId,
   };
@@ -801,7 +801,7 @@ export async function assertReviewOrderPaid(input: {
 
   if (!order) {
     throw new Error(
-      "Pagamento da avaliação ou renovação do chat necessário antes de solicitar.",
+      "Pagamento do acesso ao chat com a consultora necessário antes de solicitar.",
     );
   }
   return order;

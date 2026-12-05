@@ -277,7 +277,8 @@ export function formatChatWindow(
 
   if (
     access.reason === "payments_off" ||
-    access.reason === "analysis_unpaid"
+    access.reason === "analysis_unpaid" ||
+    access.reason === "chat_unpaid"
   ) {
     return {
       showCounter: false,
@@ -399,6 +400,18 @@ export function formatDeskAccessChip(
           ? "Chat locked · Awaiting analysis"
           : "Chat aguardando liberação",
       compactLabel: locale === "en" ? "Locked" : "Aguardando",
+      deadlineLabel: null,
+    };
+  }
+
+  if (input.accessReason === "chat_unpaid") {
+    return {
+      tone: "expired",
+      fullLabel:
+        locale === "en"
+          ? "Chat locked · Not added yet"
+          : "Chat ainda não liberado",
+      compactLabel: locale === "en" ? "Locked" : "Não liberado",
       deadlineLabel: null,
     };
   }

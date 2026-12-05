@@ -284,7 +284,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(json.url).toBe("https://checkout.stripe.com/c/pay/cs_test_review_1");
     expect(json.order.sku).toBe("REVIEW");
     expect(json.order.provider).toBe("stripe");
-    expect(json.order.amountCents).toBe(6000);
+    expect(json.order.amountCents).toBe(7000);
     expect(json.order.status).toBe("AWAITING_PAYMENT");
   });
 
@@ -302,7 +302,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
       id: "ord_ext_paid_1",
       userId: "usr_1",
       sku: "CHAT_EXTENSION",
-      amountCents: 6000,
+      amountCents: 7000,
       currency: "BRL",
       status: "PAID",
       provider: "stripe",
@@ -338,7 +338,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(json.order.id).not.toBe(previousPaid.id);
     expect(json.order.sku).toBe("CHAT_EXTENSION");
     expect(json.order.currency).toBe("USD");
-    expect(json.order.amountCents).toBe(1100);
+    expect(json.order.amountCents).toBe(1200);
     expect(json.order.status).toBe("AWAITING_PAYMENT");
   });
 
@@ -378,7 +378,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.order.currency).toBe("BRL");
-    expect(json.order.amountCents).toBe(6000);
+    expect(json.order.amountCents).toBe(7000);
   });
 
   it("gera nova sessão quando a sessão pendente anterior expirou na Stripe", async () => {

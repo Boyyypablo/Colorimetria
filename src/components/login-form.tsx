@@ -6,6 +6,7 @@ import { signIn } from "next-auth/react";
 import { FormEvent, useRef, useState } from "react";
 import { sanitizeCallbackUrl } from "@/lib/auth/callback-url";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { PasswordEyeToggle } from "@/components/auth/PasswordEyeToggle";
 import { SignatureButton } from "@/components/v3/SignatureButton";
 import { V3AuthShell } from "@/components/v3/V3AuthShell";
 
@@ -194,10 +195,10 @@ export function LoginForm() {
               aria-describedby={errorMessage ? "login-error" : undefined}
               className="v3-pill-input__control"
             />
-            <button
-              type="button"
-              className="v3-pill-toggle"
-              aria-label={
+            <PasswordEyeToggle
+              shown={showPassword}
+              onClick={togglePasswordVisibility}
+              label={
                 showPassword
                   ? isEn
                     ? "Hide password"
@@ -206,17 +207,7 @@ export function LoginForm() {
                     ? "Show password"
                     : "Mostrar senha"
               }
-              aria-pressed={showPassword}
-              onClick={togglePasswordVisibility}
-            >
-              {showPassword
-                ? isEn
-                  ? "Hide"
-                  : "Ocultar"
-                : isEn
-                  ? "Show"
-                  : "Mostrar"}
-            </button>
+            />
           </div>
         </div>
 

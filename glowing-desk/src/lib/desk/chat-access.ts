@@ -10,6 +10,7 @@ export type ChatAccessReason =
   | "trial"
   | "paid"
   | "expired"
+  | "chat_unpaid"
   | "analysis_unpaid"
   | "payments_off";
 
@@ -25,32 +26,29 @@ export type ChatAccess = {
 
 /**
  * Cálculo determinístico da expiração da janela de chat:
- * - Começa em `expiresAt = analysisOrder.paidAt + 72h`.
- * - Para cada pedido de renovação (`CHAT_EXTENSION`) PAID daquela analysisId ordenado
- *   por `paidAt` crescente:
+ * - A compra da análise (`ANALYSIS`) libera apenas o serviço/cartela, sem incluir chat.
+ * - Cada pedido de chat (`CHAT_EXTENSION`) PAID daquela analysisId, ordenado por `paidAt` crescente,
+ *   abre ou estende a janela em +72h (3 dias):
  *   `expiresAt = max(expiresAtAnterior, extensionOrder.paidAt) + 72h`.
  */
 export function computeChatWindowExpiresAt(input: {
-  analysisPaidAt: Date | null;
+  analysisPaidAt?: Date | null;
   extensionPaidAts?: Date[];
 }): Date | null {
   const validExtensions = [...(input.extensionPaidAts ?? [])]
     .filter((d): d is Date => d instanceof Date && !Number.isNaN(d.getTime()))
     .sort((a, b) => a.getTime() - b.getTime());
 
-  let expiresAt: Date | null =
-    input.analysisPaidAt && !Number.isNaN(input.analysisPaidAt.getTime())
-      ? new Date(input.analysisPaidAt.getTime() + CHAT_WINDOW_MS)
-      : null;
+  let expiresAtMs: number | null = null;
 
   for (const extPaidAt of validExtensions) {
-    const baseMs = expiresAt
-      ? Math.max(expiresAt.getTime(), extPaidAt.getTime())
-      : extPaidAt.getTime();
-    expiresAt = new Date(baseMs + CHAT_WINDOW_MS);
+    const extMs = extPaidAt.getTime();
+    const baseMs: number =
+      expiresAtMs !== null ? Math.max(expiresAtMs, extMs) : extMs;
+    expiresAtMs = baseMs + CHAT_WINDOW_MS;
   }
 
-  return expiresAt;
+  return expiresAtMs !== null ? new Date(expiresAtMs) : null;
 }
 
 export function describeChatAccess(input: {
@@ -94,9 +92,12 @@ export function describeChatAccess(input: {
   });
 
   if (!expiresAt) {
+    const hasPaidAnalysis = Boolean(
+      input.analysisPaidAt && !Number.isNaN(input.analysisPaidAt.getTime()),
+    );
     return {
       canSend: false,
-      reason: "analysis_unpaid",
+      reason: hasPaidAnalysis ? "chat_unpaid" : "analysis_unpaid",
       expiresAt: null,
       trialEndsAt: null,
       daysLeft: 0,

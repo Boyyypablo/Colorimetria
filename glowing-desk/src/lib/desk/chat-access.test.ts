@@ -29,9 +29,29 @@ describe("glowing-desk chat window 72h & status chips", () => {
     expect(active.expiresAt).toBe(exp?.toISOString());
   });
 
-  it("expira após 72h sem renovação e gera chips corretos na fila/dossiê", () => {
+  it("bloqueia após pagar só a análise (chat_unpaid), expira após 72h do chat pago e gera chips corretos", () => {
+    const chatUnpaid = describeChatAccess({
+      analysisPaidAt: BASE,
+      extensionPaidAts: [],
+      paymentsOn: true,
+      now: new Date(BASE.getTime() + HOUR_MS),
+    });
+    expect(chatUnpaid.canSend).toBe(false);
+    expect(chatUnpaid.reason).toBe("chat_unpaid");
+
+    const unpaidChip = formatDeskAccessChip(
+      {
+        accessReason: "chat_unpaid",
+        trialEndsAt: null,
+      },
+      { now: BASE, locale: "pt" },
+    );
+    expect(unpaidChip.tone).toBe("expired");
+    expect(unpaidChip.fullLabel).toBe("Chat ainda não liberado");
+
     const expired = describeChatAccess({
       analysisPaidAt: BASE,
+      extensionPaidAts: [BASE],
       paymentsOn: true,
       now: new Date(BASE.getTime() + CHAT_WINDOW_MS + 1000),
     });

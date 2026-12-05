@@ -87,6 +87,6 @@ describe("attachGarments photoUrl", () => {
       [{ hex: "#FF6B35", label: "Coral", context: ["casual"] }],
       "casual",
     );
-    expect(look.photoUrl).toBe("/wardrobe/blusa.jpg");
+    expect(look.photoUrl).toBe("/wardrobe/blusa.png");
   });
 });

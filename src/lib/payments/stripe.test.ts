@@ -22,7 +22,7 @@ describe("stripe checkout params (BRL e USD)", () => {
       userId: "usr_456",
       userEmail: "cliente@example.com",
       sku: "ANALYSIS",
-      amountCents: 35000,
+      amountCents: 15000,
       currency: "BRL",
       locale: "pt",
       analysisId: "ana_789",
@@ -53,7 +53,7 @@ describe("stripe checkout params (BRL e USD)", () => {
     const item = params.line_items?.[0];
     expect(item?.quantity).toBe(1);
     expect(item?.price_data?.currency).toBe("brl");
-    expect(item?.price_data?.unit_amount).toBe(35000);
+    expect(item?.price_data?.unit_amount).toBe(15000);
     expect(item?.price_data?.product_data?.name).toBe(
       "Avaliação completa e cartela — Glowing",
     );

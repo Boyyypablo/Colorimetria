@@ -15,8 +15,8 @@ import {
 export type PaymentProviderName = "stripe" | "asaas";
 
 export const DEFAULT_BRL_PRICES_CENTS = {
-  ANALYSIS: 35000,
-  CHAT_EXTENSION: 6000,
+  ANALYSIS: 15000,
+  CHAT_EXTENSION: 7000,
 } as const;
 
 export const CHAT_WINDOW_DAYS = 3;
@@ -143,7 +143,7 @@ export function brlPriceCentsForSku(sku: PaymentSku): number {
 
 /**
  * Calcula o preço em centavos para BRL ou USD.
- * - BRL: R$ 350 (35000) e R$ 60 (6000) com override opcional por env.
+ * - BRL: R$ 150 (15000) e R$ 70 (7000) com override opcional por env.
  * - USD: respeita override explícito `PAYMENT_PRICE_*_CENTS_USD` se definido;
  *   caso contrário, converte o valor em BRL usando a taxa BRL->USD (cache/ao vivo ou fallback `BRL_TO_USD_RATE`).
  */

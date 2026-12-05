@@ -107,6 +107,7 @@ export function ConsultantCareCard({
     }
   });
   const [sending, setSending] = useState(false);
+  const [optimisticText, setOptimisticText] = useState<string | null>(null);
   const [sendError, setSendError] = useState("");
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const [renewedNotice, setRenewedNotice] = useState(false);
@@ -114,6 +115,7 @@ export function ConsultantCareCard({
     undefined,
   );
 
+  const sendingRef = useRef(false);
   const markedIdsRef = useRef<Set<string>>(new Set());
   const markerCapturedRef = useRef(false);
   const historyRef = useRef<HTMLDivElement | null>(null);
@@ -199,11 +201,13 @@ export function ConsultantCareCard({
   );
 
   const fetchChat = useCallback(async () => {
+    if (sendingRef.current) return;
     try {
       const res = await fetch(`/api/analyses/${analysisId}/chat`, {
         cache: "no-store",
       });
       if (!res.ok) throw new Error("LOAD_FAILED");
+      if (sendingRef.current) return;
       const data = (await res.json()) as {
         messages: ClientChatMessage[];
         access?: ChatAccess;
@@ -372,8 +376,21 @@ export function ConsultantCareCard({
 
     const idemKey = pendingKey || makeIdempotencyKey();
     setPendingKey(idemKey);
+    sendingRef.current = true;
     setSending(true);
     setSendError("");
+
+    // Limpa o campo imediatamente e exibe a mensagem na conversa + indicador "digitando..."
+    setBody("");
+    setOptimisticText(text);
+    try {
+      window.sessionStorage.removeItem(draftStorageKey(analysisId));
+    } catch {
+      // ignora restrição de storage
+    }
+    window.requestAnimationFrame(() => {
+      scrollHistoryToBottom("smooth");
+    });
 
     try {
       const res = await fetch(`/api/analyses/${analysisId}/chat`, {
@@ -401,7 +418,8 @@ export function ConsultantCareCard({
       }
 
       if (!res.ok) {
-        // Se venceu durante a escrita (402), o rascunho permanece salvo em sessionStorage
+        // Devolve o texto para o campo se houve erro ou expiração (402)
+        setBody(text);
         throw new Error(
           data.error ||
             (isEn
@@ -414,12 +432,12 @@ export function ConsultantCareCard({
         prevMsgCountRef.current = data.messages.length;
         setMessages(data.messages);
       }
-      setBody("");
+      setOptimisticText(null);
       setPendingKey(null);
       setRenewedNotice(false);
       onSummaryChange?.({
         hasUnreadFromConsultant: Boolean(data.hasUnreadFromConsultant),
-        awaitingReply: true,
+        awaitingReply: Boolean(data.awaitingReply),
         access: data.access ?? access,
         serverNow: data.serverNow ?? effectiveServerNow.toISOString(),
       });
@@ -427,6 +445,8 @@ export function ConsultantCareCard({
         scrollHistoryToBottom("smooth");
       });
     } catch (err) {
+      setOptimisticText(null);
+      setBody((current) => current || text);
       setSendError(
         err instanceof Error && err.message
           ? err.message
@@ -435,6 +455,7 @@ export function ConsultantCareCard({
             : "Sua mensagem ficou no campo. Tente enviar de novo.",
       );
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -448,10 +469,14 @@ export function ConsultantCareCard({
   const isExpired =
     Boolean(access && !access.canSend && access.reason === "expired") ||
     windowDisplay.expired;
+  const isChatUnpaid = Boolean(
+    access && !access.canSend && access.reason === "chat_unpaid",
+  );
   const isUnpaid = Boolean(
     access && !access.canSend && access.reason === "analysis_unpaid",
   );
-  const canSend = !isExpired && !isUnpaid && (access ? access.canSend : true);
+  const canSend =
+    !isExpired && !isChatUnpaid && !isUnpaid && (access ? access.canSend : true);
 
   return (
     <section
@@ -540,16 +565,16 @@ export function ConsultantCareCard({
             role="status"
           >
             {isEn
-              ? "Your chat is open for 3 more days. What you already said stays in this thread."
-              : "Mais 3 dias de chat liberados. O que vocês já conversaram continua neste fio."}
+              ? "3 days (72h) of specialist chat are now open. Your messages stay saved in this thread."
+              : "3 dias (72h) de chat com a consultora liberados. Suas mensagens ficam salvas neste fio."}
           </p>
         ) : null}
 
-        {derived.awaitingReply ? (
+        {derived.awaitingReply && !sending ? (
           <p className="p2-care__state-note">
             {isEn
-              ? "Your message is with the team. A reply during business hours."
-              : "Sua mensagem está com a equipe. Resposta em horário comercial."}
+              ? "Your message is with your specialist. We’ll reply shortly."
+              : "Sua mensagem foi enviada. Sua consultora responde em breve."}
           </p>
         ) : null}
 
@@ -580,56 +605,142 @@ export function ConsultantCareCard({
               : "Histórico da conversa com a consultora"
           }
         >
-          {loading && messages.length === 0 ? (
+          {loading && messages.length === 0 && !optimisticText ? (
             <p className="p2-care__empty">
               {isEn ? "Opening your conversation…" : "Abrindo sua conversa…"}
             </p>
-          ) : messages.length === 0 ? (
-            <p className="p2-care__empty">
-              {isEn
-                ? "Start with your question. Ask about clothes, makeup, or how to wear your palette."
-                : "Que tal começar pela sua dúvida? Você pode perguntar sobre roupas, maquiagem ou como usar sua cartela."}
-            </p>
+          ) : messages.length === 0 && !optimisticText ? (
+            <div className="p2-care__empty-wrap">
+              <p className="p2-care__empty">
+                {isEn
+                  ? "Start a conversation about your palette — ask about clothes, makeup, hair, or pieces you already own."
+                  : "Comece uma conversa sobre a sua cartela — pergunte sobre roupas, maquiagem, cabelo ou peças que você já tem."}
+              </p>
+              {canSend ? (
+                <div className="p2-care__starters">
+                  {(isEn
+                    ? [
+                        "Can I still wear black?",
+                        "What everyday lipstick suits me?",
+                        "Which hair highlights flatter my palette?",
+                      ]
+                    : [
+                        "Posso continuar usando preto?",
+                        "Qual batom fica mais bonito no dia a dia?",
+                        "Que tom de mecha combina comigo?",
+                      ]
+                  ).map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      className="p2-care__starter-chip"
+                      onClick={() => setBody(suggestion)}
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ) : (
-            messages.map((msg) => {
-              const showMarker = visitUnreadMarkerId === msg.id;
-              return (
-                <div key={msg.id} className="p2-care__msg-group">
-                  {showMarker ? (
-                    <div className="p2-care__unread-divider">
-                      <span>{isEn ? "New messages" : "Novas mensagens"}</span>
-                    </div>
-                  ) : null}
-                  <article
-                    className={`p2-care__bubble p2-care__bubble--${msg.role}`}
-                  >
+            <>
+              {messages.map((msg) => {
+                const showMarker = visitUnreadMarkerId === msg.id;
+                return (
+                  <div key={msg.id} className="p2-care__msg-group">
+                    {showMarker ? (
+                      <div className="p2-care__unread-divider">
+                        <span>{isEn ? "New messages" : "Novas mensagens"}</span>
+                      </div>
+                    ) : null}
+                    <article
+                      className={`p2-care__bubble p2-care__bubble--${msg.role}`}
+                    >
+                      <header className="p2-care__bubble-meta">
+                        <span className="p2-care__bubble-author">
+                          {msg.role === "user"
+                            ? isEn
+                              ? "You"
+                              : "Você"
+                            : msg.authorName || displayConsultant}
+                        </span>
+                        <time
+                          dateTime={msg.createdAt}
+                          className="p2-care__bubble-time"
+                        >
+                          {formatMessageTime(msg.createdAt, locale)}
+                        </time>
+                      </header>
+                      <SafeMessageContent
+                        body={msg.body}
+                        attachments={msg.attachments}
+                      />
+                    </article>
+                  </div>
+                );
+              })}
+              {optimisticText ? (
+                <div className="p2-care__msg-group">
+                  <article className="p2-care__bubble p2-care__bubble--user p2-care__bubble--sending">
                     <header className="p2-care__bubble-meta">
                       <span className="p2-care__bubble-author">
-                        {msg.role === "user"
-                          ? isEn
-                            ? "You"
-                            : "Você"
-                          : msg.authorName || displayConsultant}
+                        {isEn ? "You" : "Você"}
                       </span>
-                      <time
-                        dateTime={msg.createdAt}
-                        className="p2-care__bubble-time"
-                      >
-                        {formatMessageTime(msg.createdAt, locale)}
+                      <time className="p2-care__bubble-time">
+                        {isEn ? "Just now" : "Agora"}
                       </time>
                     </header>
-                    <SafeMessageContent
-                      body={msg.body}
-                      attachments={msg.attachments}
-                    />
+                    <SafeMessageContent body={optimisticText} attachments={[]} />
                   </article>
                 </div>
-              );
-            })
+              ) : null}
+              {sending ? (
+                <div className="p2-care__msg-group" aria-live="polite">
+                  <div className="p2-care__typing">
+                    <span className="p2-care__typing-dots" aria-hidden>
+                      <i />
+                      <i />
+                      <i />
+                    </span>
+                    <span>
+                      {isEn
+                        ? `${displayConsultant} is typing…`
+                        : `${displayConsultant} está digitando…`}
+                    </span>
+                  </div>
+                </div>
+              ) : null}
+            </>
           )}
         </div>
 
-        {isExpired ? (
+        {isChatUnpaid ? (
+          <div className="p2-care__expired-cta">
+            <p className="font-display text-lg text-[#1a1208]">
+              {isEn
+                ? "Add 3 days of 1-on-1 chat with your specialist"
+                : "Adicione 3 dias de chat com a sua consultora"}
+            </p>
+            <p className="p2-care__expired-text">
+              {isEn
+                ? "Your palette is already unlocked. To ask a color specialist about clothes, makeup, hair, or pieces you own, unlock 3 days (72h) of private chat with a one-time payment."
+                : "Sua cartela já está liberada. Para tirar dúvidas com uma consultora sobre roupas, maquiagem, cabelo ou peças do seu armário, libere 3 dias (72h) de chat individual em pagamento único."}
+            </p>
+            <PaymentCheckout
+              sku="CHAT_EXTENSION"
+              analysisId={analysisId}
+              title={
+                isEn
+                  ? `3 days of specialist chat — ${reviewPriceLabel}`
+                  : `3 dias de chat com consultora — ${reviewPriceLabel}`
+              }
+              onPaid={() => {
+                setRenewedNotice(true);
+                void fetchChat();
+              }}
+            />
+          </div>
+        ) : isExpired ? (
           <div className="p2-care__expired-cta">
             <p className="font-display text-lg text-[#1a1208]">
               {isEn
@@ -653,7 +764,7 @@ export function ConsultantCareCard({
               analysisId={analysisId}
               title={
                 isEn
-                  ? `3 more days of chat`
+                  ? `3 more days of chat — ${reviewPriceLabel}`
                   : `Mais 3 dias de chat — ${reviewPriceLabel}`
               }
               onPaid={() => {
@@ -665,8 +776,8 @@ export function ConsultantCareCard({
         ) : isUnpaid ? (
           <p className="p2-care__empty">
             {isEn
-              ? "Unlock the reading to open 3 days of chat with your specialist."
-              : "Libere a avaliação para abrir os 3 dias de chat com a sua consultora."}
+              ? "Unlock your reading first, then add 3 days of specialist chat whenever you wish."
+              : "Libere a avaliação primeiro e depois adicione 3 dias de chat com a sua consultora quando quiser."}
           </p>
         ) : (
           <form className="p2-care__composer" onSubmit={onSubmit}>
@@ -684,13 +795,19 @@ export function ConsultantCareCard({
                 setBody(e.target.value);
                 if (pendingKey) setPendingKey(null);
               }}
-              rows={3}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              rows={2}
               maxLength={2000}
               disabled={loading || sending}
               placeholder={
                 isEn
-                  ? "e.g., Which lipstick in my palette works best for everyday?"
-                  : "Ex.: Qual batom da cartela fica mais discreto no dia a dia?"
+                  ? "Write your question… (Enter to send)"
+                  : "Escreva sua dúvida… (Enter para enviar)"
               }
               required
             />

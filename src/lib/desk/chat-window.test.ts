@@ -192,6 +192,17 @@ describe("Janela de 72h (formatChatWindow + formatDeskAccessChip)", () => {
     expect(expiredChip.tone).toBe("expired");
     expect(expiredChip.fullLabel).toBe("Chat encerrado · Aguardando renovação");
     expect(expiredChip.compactLabel).toBe("Chat encerrado");
+
+    const chatUnpaidChip = formatDeskAccessChip(
+      {
+        accessReason: "chat_unpaid",
+        trialEndsAt: null,
+      },
+      { now: BASE_NOW, locale: "pt" },
+    );
+    expect(chatUnpaidChip.tone).toBe("expired");
+    expect(chatUnpaidChip.fullLabel).toBe("Chat ainda não liberado");
+    expect(chatUnpaidChip.compactLabel).toBe("Não liberado");
   });
 });
 

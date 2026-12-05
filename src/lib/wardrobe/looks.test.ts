@@ -19,7 +19,7 @@ describe("wardrobe looks", () => {
       "casual",
     );
     expect(looks[0]).toMatchObject({ garment: "blusa", garmentLabel: "Blusa" });
-    expect(looks[0].photoUrl).toBe("/wardrobe/blusa.jpg");
+    expect(looks[0].photoUrl).toBe("/wardrobe/blusa.png");
     expect(looks[1]).toMatchObject({ garment: "camisa", garmentLabel: "Camisa" });
     expect(looks[2]).toMatchObject({
       garment: "vestido",

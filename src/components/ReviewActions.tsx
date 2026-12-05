@@ -119,8 +119,8 @@ export function RequestReviewButton({ analysisId }: { analysisId: string }) {
             : "Solicitando…"
           : paymentsOn && !paidOrderId
             ? isEn
-              ? "Add 3 more days of chat"
-              : "Liberar mais 3 dias de chat"
+              ? "Unlock 3 days of chat"
+              : "Liberar 3 dias de chat"
             : isEn
               ? "Talk with a specialist"
               : "Solicitar acompanhamento individual"}

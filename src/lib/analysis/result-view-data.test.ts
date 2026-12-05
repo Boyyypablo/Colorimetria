@@ -98,13 +98,13 @@ describe("buildAnalysisResultViewProps (P0-1)", () => {
       hex: "#C85A32",
       garment: "camisa",
       garmentLabel: "Camisa",
-      photoUrl: "/wardrobe/camisa.jpg",
+      photoUrl: "/wardrobe/camisa.png",
     });
     expect(props.looks.clothing[1]).toMatchObject({
       hex: "#556B2F",
       garment: "vestido",
       garmentLabel: "Vestido",
-      photoUrl: "/wardrobe/vestido.jpg",
+      photoUrl: "/wardrobe/vestido.png",
     });
     expect(props.looks.lipstick).toHaveLength(1);
     expect(props.looks.eyeshadow).toHaveLength(1);

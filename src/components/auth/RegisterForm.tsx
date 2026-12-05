@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { PasswordEyeToggle } from "@/components/auth/PasswordEyeToggle";
 import { SignatureButton } from "@/components/v3/SignatureButton";
 import { V3AuthShell } from "@/components/v3/V3AuthShell";
 import { BR_UFS } from "@/lib/user-profile";
@@ -545,10 +546,10 @@ export function RegisterForm() {
                 }
                 className="v3-pill-input__control"
               />
-              <button
-                type="button"
-                className="v3-pill-toggle"
-                aria-label={
+              <PasswordEyeToggle
+                shown={showPassword}
+                onClick={() => toggleVisibility(passwordRef, setShowPassword)}
+                label={
                   showPassword
                     ? isEn
                       ? "Hide password"
@@ -557,17 +558,7 @@ export function RegisterForm() {
                       ? "Show password"
                       : "Mostrar senha"
                 }
-                aria-pressed={showPassword}
-                onClick={() => toggleVisibility(passwordRef, setShowPassword)}
-              >
-                {showPassword
-                  ? isEn
-                    ? "Hide"
-                    : "Ocultar"
-                  : isEn
-                    ? "Show"
-                    : "Mostrar"}
-              </button>
+              />
             </div>
             <p
               id="password-hint"
@@ -614,10 +605,12 @@ export function RegisterForm() {
                 }
                 className="v3-pill-input__control"
               />
-              <button
-                type="button"
-                className="v3-pill-toggle"
-                aria-label={
+              <PasswordEyeToggle
+                shown={showPasswordConfirm}
+                onClick={() =>
+                  toggleVisibility(passwordConfirmRef, setShowPasswordConfirm)
+                }
+                label={
                   showPasswordConfirm
                     ? isEn
                       ? "Hide confirm password"
@@ -626,19 +619,7 @@ export function RegisterForm() {
                       ? "Show confirm password"
                       : "Mostrar confirmação de senha"
                 }
-                aria-pressed={showPasswordConfirm}
-                onClick={() =>
-                  toggleVisibility(passwordConfirmRef, setShowPasswordConfirm)
-                }
-              >
-                {showPasswordConfirm
-                  ? isEn
-                    ? "Hide"
-                    : "Ocultar"
-                  : isEn
-                    ? "Show"
-                    : "Mostrar"}
-              </button>
+              />
             </div>
           </div>
 

@@ -341,8 +341,8 @@ export function PaymentCheckout({
         ? `Your complete personal color analysis${priceLabel ? ` — ${priceLabel}` : ""}`
         : `Sua avaliação completa de colorimetria${priceLabel ? ` — ${priceLabel}` : ""}`
       : isEn
-        ? `3 more days of chat${priceLabel ? ` — ${priceLabel}` : ""}`
-        : `Mais 3 dias de chat${priceLabel ? ` — ${priceLabel}` : ""}`);
+        ? `3 days of specialist chat${priceLabel ? ` — ${priceLabel}` : ""}`
+        : `3 dias de chat com consultora${priceLabel ? ` — ${priceLabel}` : ""}`);
 
   if (order?.status === "PAID") {
     return (
@@ -356,11 +356,11 @@ export function PaymentCheckout({
         <p className="pay-box__hint">
           {isRenewal
             ? isEn
-              ? "All set. Three more days of chat are open, starting now."
-              : "Tudo certo. Mais 3 dias de chat estão abertos, a partir de agora."
+              ? "All set. Three days (72h) of specialist chat are open, starting now."
+              : "Tudo certo. Seus 3 dias (72h) de chat com a consultora estão abertos a partir de agora."
             : isEn
-              ? "All set. Your palette is open, and your 3 days with your specialist start now."
-              : "Tudo certo. Sua cartela está aberta e os 3 dias com a sua consultora começam agora."}
+              ? "All set. Your full color reading and palette are now open."
+              : "Tudo certo. Sua avaliação completa e sua cartela já estão abertas."}
         </p>
       </div>
     );
@@ -369,25 +369,25 @@ export function PaymentCheckout({
   const benefits = isRenewal
     ? isEn
       ? [
-          "72 more hours of 1-on-1 chat",
-          "The same specialist, in the same thread",
-          "Earlier messages open to reread",
+          "3 days (72 hours) of 1-on-1 chat with your specialist",
+          "Guidance on clothes, makeup, hair, and pieces you own",
+          "Conversation history kept open to reread anytime",
         ]
       : [
-          "Mais 72 horas de chat individual",
-          "A mesma consultora, no mesmo fio",
-          "Mensagens anteriores abertas para leitura",
+          "3 dias (72 horas) de chat individual com consultora",
+          "Dúvidas sobre roupas, maquiagem, cabelo e peças do seu armário",
+          "Histórico da conversa salvo para reler quando quiser",
         ]
     : isEn
       ? [
           "Your season among the 12 palettes",
-          "Your full palette and a guide for clothes and makeup",
-          "3 days of 1-on-1 chat with your color specialist",
+          "Interactive Wear × Avoid mirror & 9:16 pocket palette",
+          "Tailored guide for clothes, makeup, hair, and shopping",
         ]
       : [
           "Sua estação entre as 12 cartelas",
-          "Cartela completa e um guia de roupa e maquiagem",
-          "3 dias de chat individual com a consultora especialista",
+          "Espelho interativo Usar × Evitar e cartela de bolso 9:16",
+          "Guia completo de roupas, maquiagem, cabelo e compras",
         ];
 
   const isConfirmingReturn = returnNotice === "success_syncing";
@@ -411,8 +411,8 @@ export function PaymentCheckout({
             : `Continuar pagamento — ${priceLabel}`
           : isRenewal
             ? isEn
-              ? `Add 3 more days · ${priceLabel}`
-              : `Liberar mais 3 dias · ${priceLabel}`
+              ? `Unlock 3 days of chat · ${priceLabel}`
+              : `Liberar 3 dias de chat · ${priceLabel}`
             : isEn
               ? `Unlock my color analysis · ${priceLabel}`
               : `Liberar minha avaliação · ${priceLabel}`;
@@ -433,11 +433,11 @@ export function PaymentCheckout({
           <p className="pay-box__hint">
             {isRenewal
               ? isEn
-                ? "One payment opens 3 more days of chat with your specialist. What you already said stays in this thread."
-                : "Um pagamento abre mais 3 dias de chat com a sua consultora. O que vocês já falaram continua neste fio."
+                ? "One payment opens 3 days (72h) of private chat with your specialist, counted from confirmation."
+                : "Um pagamento avulso abre 3 dias (72h) de chat individual com a sua consultora, contados desde a confirmação."
               : isEn
-                ? "One payment opens your palette and 3 days of 1-on-1 chat with your specialist, counted from confirmation."
-                : "Um pagamento abre a cartela e 3 dias de chat individual com a sua consultora, contados desde a confirmação."}
+                ? "One payment unlocks your full reading, personal palette, and shopping tools (consultant chat is optional and added separately)."
+                : "Um pagamento único libera sua avaliação completa, cartela pessoal e ferramentas de compra (o chat com consultora é opcional e contratado à parte)."}
           </p>
 
           <ul className="pay-box__benefits">
@@ -463,11 +463,11 @@ export function PaymentCheckout({
         <div className="pay-box__notice pay-box__notice--info" role="status">
           {isRenewal
             ? isEn
-              ? "Confirming your payment. When it clears, 3 more days of chat open."
-              : "Confirmando o pagamento. Quando a confirmação chegar, mais 3 dias de chat abrem."
+              ? "Confirming your payment. When it clears, 3 days of chat open."
+              : "Confirmando o pagamento. Quando a confirmação chegar, seus 3 dias de chat abrem."
             : isEn
-              ? "Confirming your payment. When it clears, your palette and chat open."
-              : "Confirmando o pagamento. Quando a confirmação chegar, a cartela e o chat abrem."}
+              ? "Confirming your payment. When it clears, your palette opens."
+              : "Confirmando o pagamento. Quando a confirmação chegar, sua cartela abre."}
         </div>
       ) : null}
 

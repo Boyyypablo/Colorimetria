@@ -16,6 +16,8 @@
     "db:up": "node -e \"console.error('Postgres Docker local descontinuado. Use DATABASE_URL do Supabase (.env).'); process.exit(1)\"",
     "db:down": "node -e \"console.error('Postgres Docker local descontinuado — nada a derrubar.'); process.exit(0)\"",
     "tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/tunnel.ps1",
+    "ai:server": "node scripts/ai-local-proxy.mjs",
+    "ai:tunnel": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/ai-tunnel.ps1",
     "vps:up": "bash scripts/vps-up.sh",
     "vps:down": "docker compose -f docker-compose.prod.yml --env-file .env.production down",
     "vps:logs": "docker compose -f docker-compose.prod.yml --env-file .env.production logs -f app",

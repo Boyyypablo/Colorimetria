@@ -127,8 +127,13 @@ export function ConsultantChatInvite({
     }
     if (access.reason === "analysis_unpaid") {
       return isEn
-        ? "Unlock the reading to open 3 days of chat with your specialist."
-        : "Libere a avaliação para abrir os 3 dias de chat com a sua consultora.";
+        ? "Unlock your reading first, then add 3 days of chat with your specialist whenever you’d like."
+        : "Libere a avaliação primeiro e depois adicione 3 dias de chat com a sua consultora quando quiser.";
+    }
+    if (access.reason === "chat_unpaid") {
+      return isEn
+        ? "Unlock 3 days (72h) of 1-on-1 chat with your specialist to start the conversation."
+        : "Libere 3 dias (72h) de chat individual com a sua consultora para iniciar a conversa.";
     }
     if (access.reason === "expired") {
       return isEn
@@ -195,7 +200,15 @@ export function ConsultantChatInvite({
               <PaymentCheckout
                 sku="CHAT_EXTENSION"
                 analysisId={analysisId}
-                title={isEn ? "3 more days of chat" : "Mais 3 dias de chat"}
+                title={
+                  access.reason === "expired"
+                    ? isEn
+                      ? "3 more days of chat"
+                      : "Mais 3 dias de chat"
+                    : isEn
+                      ? "3 days of specialist chat"
+                      : "3 dias de chat com consultora"
+                }
                 onPaid={async () => {
                   const res = await fetch(`/api/analyses/${analysisId}/chat`, {
                     cache: "no-store",
