@@ -198,7 +198,7 @@ function ChatPreview({ isEn }: { isEn: boolean }) {
           {isEn ? "Your consultant" : "Sua consultora"}
         </span>
         <span className="v3-dlv-preview__pill">
-          {isEn ? "72h open" : "72h ativo"}
+          {isEn ? "Replies within 12h" : "Resposta em até 12h"}
         </span>
       </div>
 
@@ -210,8 +210,8 @@ function ChatPreview({ isEn }: { isEn: boolean }) {
         </div>
         <div className="v3-dlv-chat__bubble v3-dlv-chat__bubble--consultant">
           {isEn
-            ? "Not at all! Keep black in trousers or bags and bring moss green or soft cream near your face — instant glow."
-            : "Não precisa! Deixe o preto na calça ou bolsa e traga verde-musgo ou creme perto do rosto — ilumina na hora."}
+            ? "Not at all. Keep black in trousers or bags and bring moss green or soft cream near your face — instant glow."
+            : "Não precisa. Deixe o preto na calça ou bolsa e traga verde-musgo ou creme perto do rosto — ilumina na hora."}
         </div>
       </div>
 

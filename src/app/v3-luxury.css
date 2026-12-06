@@ -2098,6 +2098,12 @@
   text-shadow: 0 8px 28px rgb(20 8 12 / 35%);
 }
 
+[data-glowing-v3] .v3-offer__list-price {
+  margin: 0;
+  font-size: 1.05rem;
+  color: color-mix(in srgb, var(--v3-pearl) 72%, #fff);
+}
+
 [data-glowing-v3] .v3-offer__price-meta {
   font-family: var(--v3-font-editorial);
   font-style: italic;
@@ -2173,6 +2179,10 @@
     gap: 20px;
     align-items: baseline;
   }
+}
+
+[data-glowing-v3] .v3-offer__renewal--premium {
+  background: color-mix(in srgb, var(--v3-baga) 6%, var(--v3-paper));
 }
 
 [data-glowing-v3] .v3-offer__renewal-label {
@@ -4420,6 +4430,16 @@
   border-color: color-mix(in srgb, var(--v3-baga) 32%, transparent);
 }
 
+[data-glowing-v3][data-v3-app] .pay-gate__tier--plan[aria-checked="true"] {
+  box-shadow: 0 0 0 1.5px var(--v3-baga);
+}
+
+[data-glowing-v3][data-v3-app] .pay-gate__tier-badge,
+[data-glowing-v3][data-v3-app] .pay-box__price-tag {
+  background: color-mix(in srgb, var(--v3-baga) 10%, transparent);
+  color: var(--v3-baga);
+}
+
 [data-glowing-v3][data-v3-app] .ar-quick-tools__btn--accent {
   background: var(--v3-baga);
   border-color: var(--v3-baga);
@@ -4600,129 +4620,6 @@
 
 [data-glowing-v3][data-v3-app] .ar-topic-filter--on:hover {
   color: #ffffff;
-}
-
-/* ---------- 1) LOOKS & MAQUIAGEM ---------- */
-[data-glowing-v3][data-v3-app] .ar-look-card {
-  background: #fffdfb;
-  border: 1px solid rgb(107 45 69 / 13%);
-  border-radius: 20px;
-  overflow: hidden;
-  box-shadow: 0 12px 30px rgb(36 24 28 / 4%);
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__head {
-  background: linear-gradient(180deg, #fbf5f1 0%, #fffdfb 100%);
-  border-block-end: 1px solid rgb(107 45 69 / 10%);
-  padding: 16px 22px;
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__title {
-  font-family: var(--v3-font-editorial);
-  font-weight: 400;
-  font-size: 1.2rem;
-  color: var(--v3-ink);
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__count {
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgb(107 45 69 / 8%);
-  color: var(--v3-rose-ink);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-grid {
-  padding: 20px 22px 24px;
-  gap: 18px;
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card {
-  background: #ffffff;
-  border: 1px solid rgb(107 45 69 / 12%);
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 8px 22px rgb(36 24 28 / 5%);
-  padding-bottom: 0;
-  transition: border-color 220ms ease, box-shadow 220ms ease;
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card:hover {
-  border-color: rgb(107 45 69 / 30%);
-  box-shadow: 0 16px 32px rgb(36 24 28 / 9%);
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card__info {
-  padding: 14px 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  text-align: center;
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card__kind {
-  color: var(--v3-rose-ink);
-  font-size: 0.66rem;
-  letter-spacing: 0.14em;
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card__name {
-  font-family: var(--v3-font-editorial);
-  font-size: 1.04rem;
-  font-weight: 400;
-  color: var(--v3-ink);
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card__hex {
-  font-size: 0.72rem;
-  color: #8b7b80;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-[data-glowing-v3][data-v3-app] .ar-garment-card__why {
-  margin: 6px 0 0;
-  padding: 0;
-  font-size: 0.78rem;
-  line-height: 1.45;
-  color: var(--v3-velvet);
-}
-
-[data-glowing-v3][data-v3-app] .ar-fav-btn--corner {
-  background: rgb(255 255 255 / 90%);
-  backdrop-filter: blur(6px);
-  border: 1px solid rgb(107 45 69 / 14%);
-  box-shadow: 0 4px 10px rgb(36 24 28 / 10%);
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__body {
-  padding: 14px 20px 18px;
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__row {
-  padding: 12px 10px;
-  border-radius: 14px;
-  transition: background 160ms ease;
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__row:hover {
-  background: #fbf6f3;
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__dot {
-  width: 38px;
-  height: 38px;
-  border-radius: 999px;
-  border: 2.5px solid #ffffff;
-  box-shadow: 0 4px 10px rgb(36 24 28 / 16%);
-}
-
-[data-glowing-v3][data-v3-app] .ar-look-card__row-value {
-  font-family: var(--v3-font-editorial);
-  font-size: 1rem;
-  font-weight: 400;
-  color: var(--v3-ink);
 }
 
 /* ---------- 2) ORIENTAÇÕES ---------- */

@@ -110,6 +110,8 @@ export function LandingHome({
   ).trim();
   const hasValidAnalysisPrice = rawAnalysisPrice.length > 0;
   const hasValidRenewalPrice = rawRenewalPrice.length > 0;
+  const rawListPrice = activeMarketPricing?.analysisListPriceLabel ?? null;
+  const rawPremiumPrice = activeMarketPricing?.premiumPriceLabel ?? "";
 
   const primaryHref = loggedIn ? "/analyze" : "/register";
   const navCtaLabel = loggedIn
@@ -117,22 +119,22 @@ export function LandingHome({
       ? "New palette"
       : "Nova cartela"
     : isEn
-      ? "Get started"
-      : "Começar";
+      ? "Find my palette"
+      : "Descobrir cartela";
   const heroPrimaryLabel = loggedIn
     ? isEn
       ? "New palette"
       : "Nova cartela"
     : isEn
-      ? "Start my palette"
-      : "Começar minha cartela";
+      ? "Check my photo free"
+      : "Conferir minha foto grátis";
   const offerCtaLabel = loggedIn
     ? isEn
       ? "Start a new analysis"
       : "Iniciar nova avaliação"
     : isEn
-      ? "Start my color analysis"
-      : "Começar minha avaliação";
+      ? "Check my photo & start"
+      : "Conferir minha foto e começar";
 
   const navItems = useMemo(
     () =>
@@ -184,7 +186,7 @@ export function LandingHome({
         {
           n: "1",
           title: "Tell us what you’d like to explore.",
-          desc: "Start with makeup, your wardrobe, or ideas for combining colors.",
+          desc: "Share your goals (makeup, wardrobe, hair, or skin balance) and flag makeup or dyed hair if needed.",
         },
         {
           n: "2",
@@ -194,19 +196,19 @@ export function LandingHome({
         {
           n: "3",
           title: "Open your analysis and palette.",
-          desc: "Once payment is confirmed, open your guide and explore ways to try your colors.",
+          desc: "Once your one-time payment is confirmed, unlock your dossier, Wear × Avoid mirror, 9:16 pocket card, and “Does it match?” tool.",
         },
         {
           n: "4",
-          title: "Optional chat with your consultant.",
-          desc: "Want 1-on-1 guidance? Add 3 days (72 hours) of private consultant chat whenever you wish.",
+          title: "Talk with your consultant.",
+          desc: "Your palette comes with 7 days of chat with a human consultant (replies within 12h). Need more? Add 7 more days anytime.",
         },
       ]
     : [
         {
           n: "1",
           title: "Conte o que você quer explorar.",
-          desc: "Escolha por onde quer começar, entre maquiagem, guarda-roupa e ideias de combinação.",
+          desc: "Informe seus objetivos (maquiagem, guarda-roupa, cabelo ou pele) e sinalize se está de make ou cabelo tingido.",
         },
         {
           n: "2",
@@ -216,12 +218,12 @@ export function LandingHome({
         {
           n: "3",
           title: "Acesse sua avaliação e sua cartela.",
-          desc: "Após confirmar o pagamento, abra seu dossiê e veja formas de experimentar as cores.",
+          desc: "Após confirmar o pagamento único, desbloqueie seu dossiê, o Espelho Usar × Evitar, a cartela 9:16 e o verificador “Combina comigo?”.",
         },
         {
           n: "4",
-          title: "Chat opcional com consultora.",
-          desc: "Quer acompanhamento individual? Libere 3 dias (72 horas) de chat com uma consultora quando quiser.",
+          title: "Converse com sua consultora.",
+          desc: "Sua cartela vem com 7 dias de chat com uma consultora humana (resposta em até 12h). Precisa de mais? Some +7 dias quando quiser.",
         },
       ];
 
@@ -236,8 +238,8 @@ export function LandingHome({
           desc: "Side-by-side Wear × Avoid mirror, 9:16 pocket palette to save on your phone, and “Does it match?” to check garments and lipsticks in-store.",
         },
         {
-          title: "Optional 1-on-1 consultant chat",
-          desc: "Add 3 days (72h) of private chat separately anytime to validate lighting, dyed hair, makeup, or pieces you already own.",
+          title: "A human consultant, included",
+          desc: "7 days of private chat to check lighting, dyed hair, makeup, or pieces you already own, with replies within 12h. Premium adds a video call.",
         },
       ]
     : [
@@ -250,21 +252,25 @@ export function LandingHome({
           desc: "Espelho Usar × Evitar, cartela de bolso 9:16 para salvar no celular e verificador “Combina comigo?” para testar roupas e batons na loja.",
         },
         {
-          title: "Chat individual opcional com consultora",
-          desc: "Contrate à parte 3 dias (72h) de conversa privada sempre que quiser tirar dúvidas sobre luz, cabelo tingido, maquiagem e peças que você já tem.",
+          title: "Consultora humana incluída",
+          desc: "7 dias de conversa privada para tirar dúvidas sobre luz, cabelo tingido, maquiagem e peças que você já tem, com resposta em até 12h. No Premium, tem videochamada.",
         },
       ];
 
   const offerBenefits = isEn
     ? [
-        "Personal color analysis and your palette among the 12 seasons.",
+        "Complete personal color analysis and your palette among the 12 seasons.",
         "Interactive Wear × Avoid mirror, 9:16 pocket card, and “Does it match?” tool.",
-        "Makeup, hair, and wardrobe guide to bring your palette into everyday life.",
+        "Practical guide for makeup, hair, wardrobe, and outfits by occasion.",
+        "7 days of chat with a human consultant, replies within 12h.",
+        "Free photo retake before payment and clear 7-day purchase protection.",
       ]
     : [
         "Avaliação completa de colorimetria e cartela pessoal entre as 12 estações.",
         "Espelho interativo Usar × Evitar, cartela de bolso 9:16 e verificador “Combina comigo?”.",
-        "Guia de maquiagem, cabelo e guarda-roupa para aplicar sua cartela.",
+        "Guia prático de maquiagem, cabelo, guarda-roupa e looks por ocasião.",
+        "7 dias de chat com consultora humana, resposta em até 12h.",
+        "Troca gratuita de foto antes do pagamento e garantia legal de 7 dias (CDC).",
       ];
 
   const clientStories = isEn
@@ -278,7 +284,7 @@ export function LandingHome({
         },
         {
           quote:
-            "I used to buy makeup that washed me out. With my True Winter cartela, the shades I choose actually brighten my face.",
+            "I used to buy makeup that washed me out. With my True Winter palette, the shades I choose actually brighten my face.",
           name: "Camila R.",
           place: "Curitiba",
           season: "True Winter",
@@ -497,35 +503,35 @@ export function LandingHome({
         <div className="v3-hero__copy">
           <p className="v3-eyebrow">
             {isEn
-              ? "Personal color & image consultation"
-              : "Consultoria em colorimetria & imagem"}
+              ? "Online personal color analysis · 12 seasons"
+              : "Colorimetria pessoal online · 12 estações"}
           </p>
           <h1 id="v3-hero-heading" className="v3-hero__h1">
             {isEn ? (
               <>
-                What you wear,
+                The right colors,
                 <br />
-                <em className="v3-em">reveals you</em>.
+                <em className="v3-em">reveal you</em>.
               </>
             ) : (
               <>
-                O que te veste,
+                As cores certas,
                 <br />
-                <em className="v3-em">te revela</em>.
+                <em className="v3-em">revelam você</em>.
               </>
             )}
           </h1>
           <p className="v3-hero__lead">
             {isEn
-              ? "Discover your color palette, refine your makeup and wardrobe choices, and explore combinations with your consultant."
-              : "Descubra sua cartela de cores, explore combinações para maquiagem e guarda-roupa e conte com uma consultora especialista no chat."}
+              ? "Send a photo in natural light, discover your palette among the 12 seasons, and carry pocket tools to choose clothes and makeup with clarity."
+              : "Envie uma foto em luz natural, descubra sua cartela entre as 12 estações e leve ferramentas de bolso para escolher roupas e maquiagem sem erro."}
           </p>
           <div className="v3-hero__actions">
             <SignatureButton href={primaryHref}>
               {heroPrimaryLabel}
             </SignatureButton>
             <a href="#servicos" className="v3-pill-secondary">
-              {isEn ? "View services" : "Ver serviços"}
+              {isEn ? "See what’s included" : "Ver o que recebo"}
             </a>
           </div>
           <ul
@@ -533,8 +539,8 @@ export function LandingHome({
             aria-label={isEn ? "How Glowing works" : "Diferenciais Glowing"}
           >
             <li>{isEn ? "One-time · No subscription" : "Pagamento único · Sem assinatura"}</li>
-            <li>{isEn ? "Photo checked before payment" : "Foto conferida antes de pagar"}</li>
-            <li>{isEn ? "Real consultant in chat" : "Consultora real no chat"}</li>
+            <li>{isEn ? "Free photo check before payment" : "Foto conferida grátis antes de pagar"}</li>
+            <li>{isEn ? "Human consultant · 7-day chat" : "Consultora humana · 7 dias de chat"}</li>
           </ul>
         </div>
 
@@ -729,8 +735,8 @@ export function LandingHome({
                   </h3>
                   <p>
                     {isEn
-                      ? "Discover your palette among the 12 seasons and explore temperature, intensity, and contrast through your shades."
-                      : "Conheça sua cartela entre as 12 estações e explore temperatura, intensidade e contraste a partir dos seus tons."}
+                      ? "Your season among the 12 palettes, with temperature, depth, chroma, and contrast explained in plain language — plus the Wear × Avoid mirror on your own photo."
+                      : "Sua estação entre as 12 cartelas, com temperatura, profundidade, croma e contraste explicados em linguagem simples — e o Espelho Usar × Evitar na sua própria foto."}
                   </p>
                 </div>
               </div>
@@ -783,8 +789,8 @@ export function LandingHome({
                   <h3 className="v3-h3">{isEn ? "Makeup" : "Maquiagem"}</h3>
                   <p>
                     {isEn
-                      ? "Try lipstick, blush, and eyeshadow shades in the finishes you like to wear."
-                      : "Experimente tons de batom, blush e sombra no acabamento que você gosta de usar."}
+                      ? "Lipstick, blush, eyeshadow, and foundation tones matched to your natural undertone — no more buying shades that wash you out."
+                      : "Tons certos de batom, blush, sombra e base para harmonizar com seu subtom natural — sem comprar outro nude que apaga o rosto."}
                   </p>
                 </div>
                 <div className="v3-chapter__detail-frame">
@@ -838,8 +844,8 @@ export function LandingHome({
                   <h3 className="v3-h3">{isEn ? "Fashion" : "Moda"}</h3>
                   <p>
                     {isEn
-                      ? "Pair your shades and neutrals with pieces you already own."
-                      : "Combine seus tons e neutros com as peças que já fazem parte do guarda-roupa."}
+                      ? "Use your 9:16 pocket palette and the “Does it match?” tool to shop with confidence and keep pieces you already love — including black."
+                      : "Use a cartela de bolso 9:16 e o verificador “Combina comigo?” para combinar peças novas e manter o que você já ama no armário — inclusive o preto."}
                   </p>
 
                   <div className="v3-chapter__subblock">
@@ -848,8 +854,8 @@ export function LandingHome({
                     </h3>
                     <p>
                       {isEn
-                        ? "Use the guidance in your analysis to explore combinations that work in everyday life."
-                        : "Use as orientações da sua avaliação para explorar combinações que façam sentido na sua rotina."}
+                        ? "Practical guidance tailored to your goals: everyday outfits, hair & highlights, gentle skin-tone balance, and your sister palette."
+                        : "Orientações práticas conforme seus objetivos no envio: rotina, cabelo e mechas, correção suave de pele e cartela irmã."}
                     </p>
                   </div>
                 </div>
@@ -975,19 +981,19 @@ export function LandingHome({
               {isEn ? (
                 <>
                   Your colors, with clarity
-                  <em> — and guidance</em>
+                  <em> — one-time payment</em>
                 </>
               ) : (
                 <>
                   Suas cores, com clareza
-                  <em> — e acompanhamento</em>
+                  <em> — em pagamento único</em>
                 </>
               )}
             </h2>
             <p className="v3-pricing__lead">
               {isEn
-                ? "Start with your complete personal color analysis and palette — and add 3 days of 1-on-1 consultant chat separately whenever you’d like."
-                : "Comece pela avaliação completa com sua cartela pessoal — e contrate 3 dias de chat individual com consultora à parte quando quiser."}
+                ? "A human consultant for the price of an app: your complete analysis and palette come with 7 days of 1-on-1 chat."
+                : "Consultora humana pelo preço de um app: sua avaliação completa e sua cartela já vêm com 7 dias de chat individual."}
             </p>
           </header>
 
@@ -1003,12 +1009,12 @@ export function LandingHome({
             <div className="v3-offer__grid">
               <div className="v3-offer__intro">
                 <span className="v3-offer__badge">
-                  {isEn ? "Complete analysis" : "Avaliação completa"}
+                  {isEn ? "Essential" : "Essencial"}
                 </span>
                 <h3 className="v3-offer__title">
                   {isEn
-                    ? "Personal color analysis & full palette"
-                    : "Colorimetria pessoal e cartela completa"}
+                    ? "Personal color analysis, full palette & consultant chat"
+                    : "Colorimetria pessoal, cartela completa e chat com consultora"}
                 </h3>
                 <ul className="v3-offer__list">
                   {offerBenefits.map((benefit) => (
@@ -1021,13 +1027,24 @@ export function LandingHome({
                 {hasValidAnalysisPrice ? (
                   <>
                     <p className="v3-offer__price-label">
-                      {isEn ? "One-time" : "Pagamento único"}
+                      {rawListPrice
+                        ? isEn
+                          ? "Launch price · One-time"
+                          : "Preço de lançamento · Pagamento único"
+                        : isEn
+                          ? "One-time"
+                          : "Pagamento único"}
                     </p>
+                    {rawListPrice ? (
+                      <p className="v3-offer__list-price">
+                        <s>{isEn ? `was ${rawListPrice}` : `de ${rawListPrice}`}</s>
+                      </p>
+                    ) : null}
                     <p className="v3-offer__amount">{rawAnalysisPrice}</p>
                     <p className="v3-offer__price-meta">
                       {isEn
-                        ? `Full reading & palette (without chat) · ${currency}`
-                        : `Avaliação e cartela completa (sem chat) · ${currency}`}
+                        ? `Full reading + tools + 7 days of consultant chat · ${currency}`
+                        : `Avaliação completa + ferramentas + 7 dias de chat com consultora · ${currency}`}
                     </p>
                     <div className="v3-offer__cta">
                       <SignatureButton href={primaryHref}>
@@ -1037,11 +1054,11 @@ export function LandingHome({
                     <p className="v3-offer__note">
                       {currency === "BRL"
                         ? isEn
-                          ? "Billed in Brazilian reais. You’ll see the total and payment methods before you pay."
-                          : "Cobrança em reais. Você confere o total e os meios de pagamento antes de pagar."
+                          ? "You only pay after your photo passes our lighting check. Billed in Brazilian reais — check total and methods before paying."
+                          : "Você só paga depois que sua foto passa pela conferência de luz. Cobrança em reais — confira o total e os meios antes de pagar."
                         : isEn
-                          ? "Billed in US dollars. You’ll see the converted total before you pay."
-                          : "Cobrança em dólares. Você confere o total convertido antes de pagar."}
+                          ? "You only pay after your photo passes our lighting check. Billed in US dollars — check the converted total before paying."
+                          : "Você só paga depois que sua foto passa pela conferência de luz. Cobrança em dólares — confira o total convertido antes de pagar."}
                     </p>
                   </>
                 ) : (
@@ -1063,23 +1080,41 @@ export function LandingHome({
               </div>
             </div>
 
+            {rawPremiumPrice ? (
+              <div className="v3-offer__renewal v3-offer__renewal--premium">
+                <p className="v3-offer__renewal-label">
+                  Premium · {rawPremiumPrice}
+                </p>
+                <p>
+                  <strong>
+                    {isEn
+                      ? "Everything in Essential, plus a 30-minute video call. "
+                      : "Tudo do Essencial, mais videochamada de 30 min. "}
+                  </strong>
+                  {isEn
+                    ? "30 days of chat with your consultant and a re-analysis guarantee: if your season doesn't convince you, we redo it. Already have Essential? Upgrade and pay only the difference."
+                    : "30 dias de chat com a consultora e garantia de reanálise: se a estação não te convencer, refazemos. Já tem o Essencial? Faça upgrade pagando só a diferença."}
+                </p>
+              </div>
+            ) : null}
+
             <div className="v3-offer__renewal">
               <p className="v3-offer__renewal-label">
-                {isEn ? "Optional add-on · Specialist chat" : "Adicional opcional · Chat com consultora"}
+                {isEn ? "More chat time" : "Mais tempo de chat"}
               </p>
               <p>
                 <strong>
                   {isEn
                     ? hasValidRenewalPrice
-                      ? `3 days of chat · ${rawRenewalPrice}. `
-                      : "3 days of specialist chat. "
+                      ? `+7 days · ${rawRenewalPrice}. `
+                      : "+7 days of chat. "
                     : hasValidRenewalPrice
-                      ? `3 dias de chat · ${rawRenewalPrice}. `
-                      : "3 dias de chat com consultora. "}
+                      ? `+7 dias · ${rawRenewalPrice}. `
+                      : "+7 dias de chat. "}
                 </strong>
                 {isEn
-                  ? "Add 72 hours of 1-on-1 chat with your specialist anytime with a one-time payment (and renew whenever you wish). Your history always stays available to read."
-                  : "Libere 72 horas de conversa individual com a sua consultora quando quiser, em pagamento avulso (e renove se precisar). Seu histórico fica sempre disponível para leitura."}
+                  ? "Add 7 more days of chat whenever you want, with a one-time payment. Your history always stays available to read."
+                  : "Some mais 7 dias de chat quando quiser, em pagamento avulso. Seu histórico fica sempre disponível para leitura."}
               </p>
             </div>
           </article>
@@ -1190,8 +1225,8 @@ export function LandingHome({
             </h2>
             <p className="v3-cta__lead">
               {isEn
-                ? "One photo to begin. Your complete reading, personal palette, shopping tools — and optional 3-day consultant chat whenever you wish."
-                : "Uma foto para começar. Avaliação completa, cartela pessoal, ferramentas de compra — e chat opcional de 3 dias com consultora quando quiser."}
+                ? "One photo to begin. Your complete reading, personal palette, shopping tools — and 7 days of chat with a human consultant."
+                : "Uma foto para começar. Avaliação completa, cartela pessoal, ferramentas de compra — e 7 dias de chat com consultora humana."}
             </p>
 
             <ul className="v3-cta__swatches" aria-hidden="true">

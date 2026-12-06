@@ -14,7 +14,9 @@ Colorimetria / face / ML: seguir `docs/architecture/colorimetry-ml.md` (provider
 
 Banco online: **Supabase Postgres (free)** — Data API fechada, só Prisma no servidor. Guia: `docs/architecture/supabase.md`.
 
-Pagamentos (Asaas, flag `PAYMENTS_ENABLED`): `docs/architecture/payments-asaas.md` — SKUs ANALYSIS R$67 / REVIEW R$129.
+Pagamentos (**Stripe** — único provedor, flag `PAYMENTS_ENABLED`): `docs/architecture/payments-stripe.md` — SKUs ANALYSIS Essencial R$147 de lançamento, "de R$197" (cartela + 7 dias de chat) / PREMIUM R$397 (+ videochamada 30 min, 30 dias de chat, garantia de reanálise; upgrade paga a diferença) / CHAT_EXTENSION R$49 (+7 dias). Dias de chat gravados no pedido (`PaymentOrder.chatDays`). Asaas foi removido.
+
+Chat com a consultora: **100% humano** (glowing-desk). Sem resposta automática de IA.
 
 ## Autonomia total (Jarvis = este agente)
 

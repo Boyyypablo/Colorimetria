@@ -71,6 +71,6 @@ Scrap de e-commerce (Zara, Shein, etc.) **não entra**: ToS + direito de imagem.
 5. **Landing honesta** — sem simulação no rosto até haver VTO
 6. Detector de formato de rosto **depois** do day 1 (BlazeFace já é o padrão)
 
-Estudo completo (preço R$ 67 / revisão R$ 129, o que entra no lançamento): canvas `diagnostico-lancamento`.
+Preços e regras de cobrança atuais (Stripe, Essencial R$ 147 de R$ 197 / Premium R$ 397 / R$ 49 por +7 dias de chat): [`payments-stripe.md`](./payments-stripe.md).
 
 Fora de escopo curto: VTO pago, scrap de loja, fine-tune de LLM, módulo 09, app nativo, quiz de temperamento na paleta.

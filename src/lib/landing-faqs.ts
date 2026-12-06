@@ -17,12 +17,12 @@ export function buildLandingFaqs({
   const hasRenewalPrice = price.length > 0;
 
   const renewalAnswerEn = hasRenewalPrice
-    ? `You can still read your conversation. If you’d like to continue, add 3 days (72 hours) for ${price} with a one-time payment. The new window starts when payment is confirmed.`
-    : "You can still read your conversation. You can check the renewal price in your chat to add 3 days (72 hours), starting when payment is confirmed.";
+    ? `You can still read your conversation. If you’d like to continue, add 7 more days for ${price} with a one-time payment. If your chat is still open, the days are added to the end.`
+    : "You can still read your conversation. You can check the price in your chat to add 7 more days, starting when payment is confirmed.";
 
   const renewalAnswerPt = hasRenewalPrice
-    ? `O histórico fica disponível para leitura. Se quiser continuar, libere mais 3 dias (72 horas) por ${price}, em um pagamento avulso. O prazo começa quando o pagamento é confirmado.`
-    : "O histórico fica disponível para leitura. Você confere o valor da renovação no chat para liberar mais 3 dias (72 horas), com o prazo começando assim que o pagamento for confirmado.";
+    ? `O histórico fica disponível para leitura. Se quiser continuar, some mais 7 dias por ${price}, em um pagamento avulso. Se o chat ainda estiver aberto, os dias entram no fim do prazo atual.`
+    : "O histórico fica disponível para leitura. Você confere o valor no chat para somar mais 7 dias, com o prazo começando assim que o pagamento for confirmado.";
 
   if (isEn) {
     return [
@@ -34,12 +34,12 @@ export function buildLandingFaqs({
       {
         id: "accuracy-vs-apps",
         q: "Why won’t my season flip with every selfie like automated filter apps?",
-        a: "Automated selfie apps often jump between seasons when taken under yellow indoor lamps or with makeup. Glowing checks lighting quality before charging, lets you flag makeup, dyed hair, or indoor light, and offers optional 3-day 1-on-1 chat with a real color specialist whenever you want extra guidance.",
+        a: "Automated selfie apps often jump between seasons when taken under yellow indoor lamps or with makeup. Glowing checks lighting quality before charging, lets you flag makeup, dyed hair, or indoor light, and every palette comes with 7 days of 1-on-1 chat with a real color specialist.",
       },
       {
         id: "skin-tones",
         q: "Does it work for all skin tones, including neutral and olive undertones?",
-        a: "Yes. Automated tools often push deeper or olive skin tones into default Deep Winter or Deep Autumn buckets. Glowing evaluates temperature, depth, chroma, and contrast together — and if you add consultant chat, a real specialist helps refine nuances so your palette feels genuinely accurate.",
+        a: "Yes. Automated tools often push deeper or olive skin tones into default Deep Winter or Deep Autumn buckets. Glowing evaluates temperature, depth, chroma, and contrast together — and in the chat, a real specialist helps refine nuances so your palette feels genuinely accurate.",
       },
       {
         id: "shopping-tools",
@@ -49,24 +49,27 @@ export function buildLandingFaqs({
       {
         id: "no-subscription",
         q: "Is there a subscription or recurring charge?",
-        a: "No. You make a single one-time payment only after your photo passes our quality check. Nothing auto-renews — your palette stays open in My palettes, and consultant chat is an optional one-time add-on for 3 days (72 hours) whenever you want it.",
+        a: "No. You make a single one-time payment only after your photo passes our quality check. Nothing auto-renews — your palette stays open in My palettes, it already includes 7 days of consultant chat, and you can add 7 more days with a one-time payment whenever you want.",
       },
       {
         id: "team",
         q: "Who provides the analysis and supports me?",
-        a: "Glowing provides your personal color analysis and palette. Whenever you choose to add consultant chat, a color specialist from our team helps you understand your palette and try combinations in everyday life.",
+        a: "Glowing provides your personal color analysis and palette. A color specialist from our team answers your chat (within 12h) and helps you understand your palette and try combinations in everyday life.",
       },
       {
         id: "palette",
         q: "What comes with my palette?",
-        a: "Your palette among the 12 seasons, an explanation of its characteristics, shopping tools (pocket card and color matcher), and ideas for clothing and makeup. Find it in My palettes. One-on-one consultant chat is available separately as a 3-day add-on.",
+        a: "Your palette among the 12 seasons, an explanation of its characteristics, shopping tools (pocket card and color matcher), and ideas for clothing and makeup. Find it in My palettes. It comes with 7 days of one-on-one chat with your consultant.",
       },
       {
         id: "window-start",
-        q: "How does the 3-day consultant chat work?",
-        a: hasRenewalPrice
-          ? `Consultant chat is optional and unlocked separately for ${price} (one-time payment). Your 72 hours begin as soon as the chat payment is confirmed and run continuously from that moment.`
-          : "Consultant chat is optional and unlocked separately with a one-time payment. Your 72 hours begin as soon as the chat payment is confirmed and run continuously from that moment.",
+        q: "How does the consultant chat work?",
+        a: "Your 7 days of chat begin as soon as your palette payment is confirmed and run continuously. A human consultant replies within 12 hours — no bots. Premium comes with 30 days.",
+      },
+      {
+        id: "premium",
+        q: "What’s the difference between Essential and Premium?",
+        a: "Essential includes your full palette, tools and 7 days of chat. Premium adds a 30-minute video call with your consultant, 30 days of chat and a re-analysis guarantee: if your season doesn’t convince you, we redo it. Already have Essential? Upgrade and pay only the difference.",
       },
       {
         id: "window-end",
@@ -95,12 +98,12 @@ export function buildLandingFaqs({
     {
       id: "accuracy-vs-apps",
       q: "Por que não muda de estação a cada foto como em apps automáticos?",
-      a: "Apps 100% automáticos costumam oscilar muito sob lâmpada amarela ou maquiagem. No Glowing, conferimos a qualidade da luz antes da cobrança, você pode sinalizar maquiagem, cabelo tingido ou luz interna, e ainda pode contratar à parte 3 dias de chat com uma consultora real quando quiser validar detalhes.",
+      a: "Apps 100% automáticos costumam oscilar muito sob lâmpada amarela ou maquiagem. No Glowing, conferimos a qualidade da luz antes da cobrança, você pode sinalizar maquiagem, cabelo tingido ou luz interna, e toda cartela vem com 7 dias de chat com uma consultora de verdade para validar detalhes.",
     },
     {
       id: "skin-tones",
       q: "Funciona para todos os tons de pele e subtons neutros ou oliva?",
-      a: "Sim. Ferramentas automáticas costumam simplificar peles negras, morenas ou com subtom oliva em poucas estações padrão. Aqui avaliamos temperatura, profundidade, croma e contraste em conjunto — e, se você contratar o chat, uma consultora ajuda a ajustar nuances reais da sua pele.",
+      a: "Sim. Ferramentas automáticas costumam simplificar peles negras, morenas ou com subtom oliva em poucas estações padrão. Aqui avaliamos temperatura, profundidade, croma e contraste em conjunto — e, no chat, uma consultora ajuda a ajustar nuances reais da sua pele.",
     },
     {
       id: "shopping-tools",
@@ -110,24 +113,27 @@ export function buildLandingFaqs({
     {
       id: "no-subscription",
       q: "Tem assinatura ou cobrança recorrente?",
-      a: "Não. É um pagamento único, feito só depois que sua foto passa pela conferência. Não existe renovação automática: sua cartela continua disponível em Minhas cartelas, e o chat de 3 dias com consultora é um adicional avulso e opcional.",
+      a: "Não. É um pagamento único, feito só depois que sua foto passa pela conferência. Não existe renovação automática: sua cartela continua disponível em Minhas cartelas, já vem com 7 dias de chat com consultora, e você pode somar mais 7 dias em pagamento avulso quando quiser.",
     },
     {
       id: "team",
       q: "Quem faz a avaliação e me acompanha?",
-      a: "O Glowing oferece a avaliação de colorimetria e a cartela. Quando você optar por liberar o chat, uma consultora especialista da equipe ajuda você a entender a cartela e experimentar combinações no dia a dia.",
+      a: "O Glowing oferece a avaliação de colorimetria e a cartela. Uma consultora especialista da equipe responde o seu chat (em até 12h) e ajuda você a entender a cartela e experimentar combinações no dia a dia.",
     },
     {
       id: "palette",
       q: "O que vem na minha cartela?",
-      a: "Sua cartela entre as 12 estações, uma explicação sobre suas características, ferramentas práticas (cartela de bolso e verificador de cor) e ideias para roupas e maquiagem. Encontre tudo em Minhas cartelas. O chat com consultora (3 dias) pode ser adicionado separadamente quando quiser.",
+      a: "Sua cartela entre as 12 estações, uma explicação sobre suas características, ferramentas práticas (cartela de bolso e verificador de cor) e ideias para roupas e maquiagem. Encontre tudo em Minhas cartelas. Ela vem com 7 dias de chat individual com a consultora.",
     },
     {
       id: "window-start",
-      q: "Como funciona o chat de 3 dias com a consultora?",
-      a: hasRenewalPrice
-        ? `O chat com consultora é opcional e contratado à parte por ${price} (pagamento avulso). As 72 horas começam assim que o pagamento do chat é confirmado e correm continuamente a partir desse momento.`
-        : "O chat com consultora é opcional e contratado à parte em pagamento avulso. As 72 horas começam assim que o pagamento do chat é confirmado e correm continuamente a partir desse momento.",
+      q: "Como funciona o chat com a consultora?",
+      a: "Os 7 dias de chat começam assim que o pagamento da cartela é confirmado e correm sem pausa. Quem responde é uma consultora humana, em até 12 horas, sem robô. No Premium, são 30 dias.",
+    },
+    {
+      id: "premium",
+      q: "Qual a diferença entre o Essencial e o Premium?",
+      a: "O Essencial traz a cartela completa, as ferramentas e 7 dias de chat. O Premium soma uma videochamada de 30 min com a consultora, 30 dias de chat e garantia de reanálise: se a estação não te convencer, refazemos. Já tem o Essencial? Faça upgrade pagando só a diferença.",
     },
     {
       id: "window-end",

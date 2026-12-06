@@ -5,26 +5,27 @@ Produto web de **colorimetria pessoal** (*Colorimetria & Estética*): análise s
 ## Stack
 
 - Next.js (App Router) + TypeScript + Tailwind
-- **PostgreSQL** (Docker local **5433**; produção **Supabase free** `sa-east-1`) + Prisma
+- **PostgreSQL** no **Supabase free** `sa-east-1` + Prisma (só servidor; Docker local descontinuado)
 - Auth.js (email/senha) — **sem** Supabase Auth no browser
 - Storage local privado em `uploads/` (API autenticada)
-- Análise pelo sistema + validação humana em `/consultant` (sem LLM)
+- Análise pelo sistema + atendimento humano no painel isolado `glowing-desk/` (2FA)
+- Pagamentos: **Stripe** Hosted Checkout (Essencial R$ 147 de R$ 197 com 7 dias de chat · Premium R$ 397 · +7 dias de chat R$ 49) — [`docs/architecture/payments-stripe.md`](docs/architecture/payments-stripe.md)
+- Chat com a consultora **100% humano** (sem resposta automática de IA)
 - Looks de roupa: catálogo próprio na análise. VTO cloud estacionado sem crédito.
 
 ## Subir o ambiente
 
 ```bash
-# 1) Postgres (porta 5433 — evita conflito com outros Postgres locais)
-npm run db:up
+# 1) .env com DATABASE_URL do Supabase (veja docs/architecture/supabase.md)
+cp .env.example .env
 
-# 2) Dependências (se ainda não)
+# 2) Dependências
 npm install
 
-# 3) Migrar + seed (12 paletas + usuários demo)
-npx prisma migrate dev --name init
-npm run db:seed
+# 3) Migrations
+npm run db:deploy
 
-# 4) App
+# 4) App (clientes em :3000) — painel da consultora: cd glowing-desk && npm run dev (:3001)
 npm run dev
 ```
 
@@ -42,14 +43,13 @@ Só existem no Postgres de **localhost**. O seed **não** cria admin/consultora 
 
 ## Variáveis
 
-Copie `.env.example` → `.env`. Principal: `DATABASE_URL` (padrão `localhost:5433`).
+Copie `.env.example` → `.env`. Principal: `DATABASE_URL` (Supabase). Pagamentos: `PAYMENTS_ENABLED` + chaves `STRIPE_*`.
 
 ## Testes externos via túnel (sem VPS)
 
-Com o app local + Postgres Docker, exponha só a porta 3000:
+Com o app local, exponha só a porta 3000:
 
 ```bash
-npm run db:up
 npm run dev
 # em outro terminal:
 npm run tunnel
@@ -65,7 +65,6 @@ Requisito: [cloudflared](https://developers.cloudflare.com/cloudflare-one/connec
 Projeto `colometria` já criado (São Paulo). Schema + 12 paletas + lockdown da Data API.
 
 1. Cole a `DATABASE_URL` do dashboard em `.env.production` (veja `docs/architecture/supabase.md`)
-2. Local continua com Docker (`db:up` + `.env`)
 3. **Nunca** exponha chave `anon` / `service_role` no front
 
 ## Deploy em VPS (Docker)

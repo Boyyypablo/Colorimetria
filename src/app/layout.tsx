@@ -37,18 +37,46 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 
   if (market.locale === "en") {
+    const title = "Online Personal Color Analysis | 12-Season Palette Glowing";
+    const description =
+      "Find your 12-season color palette with natural-light photo check before you pay. One-time payment, Wear × Avoid mirror, 9:16 pocket card & real consultant.";
     return {
-      title: "Glowing — Personal Color & Image Consultation",
-      description:
-        "Personal color and image consultation: discover your 12-season palette, practical wardrobe and makeup direction, and optional 3-day 1-on-1 chat with a specialist.",
+      title,
+      description,
       icons,
+      openGraph: {
+        title,
+        description,
+        type: "website",
+        locale: "en_US",
+        siteName: "Glowing",
+      },
+      twitter: {
+        card: "summary_large_image",
+        title,
+        description,
+      },
     };
   }
+  const title = "Colorimetria Pessoal Online | Cartela 12 Estações Glowing";
+  const description =
+    "Descubra sua cartela nas 12 estações com foto conferida em luz natural antes de pagar. Espelho Usar × Evitar, cartela 9:16 e 7 dias de chat com consultora humana.";
   return {
-    title: "Glowing — Colorimetria & Estética",
-    description:
-      "Consultoria em colorimetria e imagem: descubra sua cartela nas 12 estações, recomendações práticas de guarda-roupa e maquiagem e chat opcional de 3 dias com consultora.",
+    title,
+    description,
     icons,
+    openGraph: {
+      title,
+      description,
+      type: "website",
+      locale: "pt_BR",
+      siteName: "Glowing",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
   };
 }
 
