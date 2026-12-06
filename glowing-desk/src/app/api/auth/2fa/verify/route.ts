@@ -17,7 +17,7 @@ import {
   clearStaffAuthFailures,
   recordStaffAuthFailure,
 } from "@/lib/security/lockout";
-import { getDeskSession } from "@/lib/security/session";
+import { getDeskSession, rotateToVerifiedSession } from "@/lib/security/session";
 import { verifyTotpCode } from "@/lib/security/totp";
 
 export const runtime = "nodejs";
@@ -117,9 +117,11 @@ export async function POST(request: Request) {
     }
 
     await clearStaffAuthFailures(lockoutKeys);
-    await prisma.deskSession.update({
-      where: { id: session.id },
-      data: { stage: "VERIFIED", lastSeenAt: now },
+    await rotateToVerifiedSession({
+      previousSessionId: session.id,
+      userId: session.user.id,
+      ip,
+      userAgent: request.headers.get("user-agent"),
     });
     await writeStaffAuditLog({
       actorId: session.user.id,
@@ -176,16 +178,16 @@ export async function POST(request: Request) {
   }
 
   await clearStaffAuthFailures(lockoutKeys);
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: session.user.id },
-      data: { totpLastStep: verification.step },
-    }),
-    prisma.deskSession.update({
-      where: { id: session.id },
-      data: { stage: "VERIFIED", lastSeenAt: now },
-    }),
-  ]);
+  await prisma.user.update({
+    where: { id: session.user.id },
+    data: { totpLastStep: verification.step },
+  });
+  await rotateToVerifiedSession({
+    previousSessionId: session.id,
+    userId: session.user.id,
+    ip,
+    userAgent: request.headers.get("user-agent"),
+  });
 
   await writeStaffAuditLog({
     actorId: session.user.id,

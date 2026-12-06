@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { normalizeHex, resolveColorName } from "@/lib/color/color-names";
 import {
@@ -8,11 +8,15 @@ import {
   type PublicDeskAttachment,
   type StoredDeskAttachment,
 } from "./attachments";
-import { resolveChatAccess } from "./chat-access";
+import {
+  resolveChatAccessForAnalyses,
+  type ChatAccess,
+} from "./chat-access";
 import {
   URGENT_WINDOW_MS,
-  computeAgeFromBirthDate,
+  filterAndSortConsultantQueue,
   formatSharedMessagePreview,
+  type ConsultantQueueFilter,
   type ConsultantQueueItem,
 } from "./chat-window";
 import { extractPublicLinks } from "./pii-filter";
@@ -43,37 +47,32 @@ export type ConsultantTimelineEntry =
       createdAt: string;
     };
 
-export type ClientDossierSwatch = {
-  hex: string;
-  name: string;
-};
-
-export type ClientDossier = {
-  clientName: string;
-  avatarUrl: string | null;
-  age: number | null;
-  city: string | null;
-  state: string | null;
-  about: string | null;
-  intention: string | null;
-  contextLabel: string | null;
-  seasonName: string | null;
-  seasonDescription: string | null;
-  swatches: ClientDossierSwatch[];
-};
-
 export type ConsultantConversationDetail = {
   thread: ConsultantQueueItem;
   messages: ConsultantTimelineEntry[];
-  dossier: ClientDossier;
+  /** Há mensagens mais antigas que as carregadas (use `before`). */
+  hasOlder: boolean;
+  /** Última leitura da cliente (para marcar "Lida" nas respostas). */
+  clientLastReadAt: string | null;
   serverNow: string;
 };
 
-const CONTEXT_LABELS: Record<string, string> = {
-  casual: "Casual",
-  trabalho: "Trabalho",
-  noite: "Noite",
+export type ConsultantInboxPage = {
+  items: ConsultantQueueItem[];
+  nextCursor: string | null;
+  counts: { pending: number };
+  consultants: Array<{ id: string; name: string }>;
+  serverNow: string;
 };
+
+export const INBOX_PAGE_SIZE = 50;
+/** "A responder" é ordenada em memória (janela de chat vem dos pagamentos): teto de segurança. */
+export const PENDING_QUEUE_CAP = 300;
+export const THREAD_PAGE_SIZE = 50;
+/** Mensagens recentes por conversa usadas para prévia e tempo de espera na fila. */
+const QUEUE_RECENT_MESSAGES = 20;
+
+const SHARED_ROLES = ["CLIENT", "CONSULTANT"] as const;
 
 type AutoReportMeta = Record<string, unknown> & {
   recentStaffKeys?: Record<string, string>;
@@ -101,7 +100,7 @@ export function computeSharedWaitingSince(
   return firstUnansweredClient ? firstUnansweredClient.toISOString() : null;
 }
 
-function safeClientDisplayName(
+export function safeClientDisplayName(
   userName: string | null | undefined,
   threadClientLabel: string | null | undefined,
 ): string {
@@ -118,7 +117,12 @@ function isLegacyTransferSystemBody(body: string): boolean {
   );
 }
 
-function extractDossierSwatches(
+export type ClientDossierSwatch = {
+  hex: string;
+  name: string;
+};
+
+export function extractDossierSwatches(
   recommendations: unknown,
   seasonUseColors: unknown,
 ): ClientDossierSwatch[] {
@@ -171,41 +175,130 @@ function extractDossierSwatches(
   return out;
 }
 
-export async function listConsultantConversations(): Promise<{
-  items: ConsultantQueueItem[];
-  consultants: Array<{ id: string; name: string }>;
-  serverNow: string;
-}> {
-  const now = new Date();
-  const [threads, consultantsRaw] = await Promise.all([
-    prisma.deskThread.findMany({
-      include: {
-        assignedConsultant: { select: { id: true, name: true } },
-        review: { select: { seasonName: true } },
-        messages: {
-          where: { role: { in: ["CLIENT", "CONSULTANT"] } },
-          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-          select: {
-            id: true,
-            role: true,
-            body: true,
-            attachments: true,
-            createdAt: true,
-          },
-        },
-      },
-      orderBy: [{ lastMessageAt: "desc" }, { createdAt: "desc" }],
-      take: 100,
-    }),
-    prisma.user.findMany({
-      where: { role: { in: ["CONSULTANT", "ADMIN"] } },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+const NO_ACCESS_INFO: ChatAccess = {
+  canSend: true,
+  reason: "payments_off",
+  trialEndsAt: null,
+  daysLeft: 0,
+};
 
+type QueueThreadRow = {
+  id: string;
+  analysisId: string;
+  clientLabel: string;
+  status: "OPEN" | "WAITING" | "CLOSED";
+  unreadForConsultant: number;
+  lastMessageAt: Date | null;
+  createdAt: Date;
+  archivedAt: Date | null;
+  assignedConsultantId: string | null;
+  assignedConsultant: { id: string; name: string | null } | null;
+  review: { seasonName: string | null } | null;
+  /** Mensagens compartilhadas mais recentes, em ordem DESC. */
+  messages: Array<{
+    id: string;
+    role: "CLIENT" | "CONSULTANT" | "SYSTEM";
+    body: string;
+    attachments: Prisma.JsonValue;
+    createdAt: Date;
+  }>;
+};
+
+type QueueAnalysisRow = {
+  id: string;
+  userId: string;
+  user: { name: string | null };
+  season: { namePt: string } | null;
+  overrideSeason: { namePt: string } | null;
+};
+
+/** Monta o item da fila a partir de dados já carregados (sem consultas). */
+export function buildQueueItem(
+  thread: QueueThreadRow,
+  analysis: QueueAnalysisRow | undefined,
+  access: ChatAccess,
+  tags: string[],
+  now: Date,
+): ConsultantQueueItem {
+  const remainingMs = access.trialEndsAt
+    ? new Date(access.trialEndsAt).getTime() - now.getTime()
+    : null;
+  const endingSoon =
+    access.reason === "trial" &&
+    remainingMs != null &&
+    remainingMs > 0 &&
+    remainingMs <= URGENT_WINDOW_MS;
+
+  const shared = [...thread.messages]
+    .filter((m) => m.role === "CLIENT" || m.role === "CONSULTANT")
+    .reverse();
+  const lastShared = shared[shared.length - 1] ?? null;
+  const lastClient =
+    [...shared].reverse().find((m) => m.role === "CLIENT") ?? null;
+
+  const hasPendingReply =
+    thread.status === "WAITING" || lastShared?.role === "CLIENT";
+
+  return {
+    id: thread.id,
+    analysisId: thread.analysisId,
+    clientId: analysis?.userId ?? null,
+    clientName: safeClientDisplayName(analysis?.user?.name, thread.clientLabel),
+    seasonName:
+      analysis?.overrideSeason?.namePt ||
+      analysis?.season?.namePt ||
+      thread.review?.seasonName ||
+      null,
+    status: thread.status,
+    hasPendingReply,
+    hasUnreadFromClient: thread.unreadForConsultant > 0,
+    unreadForConsultant: thread.unreadForConsultant,
+    endingSoon,
+    canClientSend: access.canSend,
+    trialEndsAt: access.trialEndsAt,
+    accessReason: access.reason,
+    premium: Boolean(access.premium),
+    waitingSince: hasPendingReply ? computeSharedWaitingSince(shared) : null,
+    lastMessageAt:
+      lastShared?.createdAt.toISOString() ??
+      thread.lastMessageAt?.toISOString() ??
+      thread.createdAt.toISOString(),
+    lastClientMessageId: lastClient?.id ?? null,
+    lastMessagePreview: formatSharedMessagePreview(
+      lastShared?.body,
+      lastShared ? parseStoredAttachments(lastShared.attachments).length : 0,
+    ),
+    assignedConsultantId: thread.assignedConsultantId,
+    assignedConsultantName: thread.assignedConsultant?.name?.trim() || null,
+    archivedAt: thread.archivedAt?.toISOString() ?? null,
+    tags,
+  };
+}
+
+const queueThreadInclude = {
+  assignedConsultant: { select: { id: true, name: true } },
+  review: { select: { seasonName: true } },
+  messages: {
+    where: { role: { in: [...SHARED_ROLES] } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: QUEUE_RECENT_MESSAGES,
+    select: {
+      id: true,
+      role: true,
+      body: true,
+      attachments: true,
+      createdAt: true,
+    },
+  },
+} satisfies Prisma.DeskThreadInclude;
+
+/** Carrega análises, acesso ao chat (1 consulta) e etiquetas e monta os itens da fila. */
+async function hydrateQueueItems(
+  threads: QueueThreadRow[],
+  now: Date,
+): Promise<ConsultantQueueItem[]> {
   const analysisIds = [...new Set(threads.map((t) => t.analysisId))];
-  const analyses =
+  const analyses: QueueAnalysisRow[] =
     analysisIds.length > 0
       ? await prisma.analysis.findMany({
           where: { id: { in: analysisIds } },
@@ -218,199 +311,314 @@ export async function listConsultantConversations(): Promise<{
           },
         })
       : [];
-
   const analysisMap = new Map(analyses.map((a) => [a.id, a]));
 
-  const items: ConsultantQueueItem[] = await Promise.all(
-    threads.map(async (thread) => {
-      const analysis = analysisMap.get(thread.analysisId);
-      const access = analysis
-        ? await resolveChatAccess(analysis.userId, analysis.id)
-        : {
-            canSend: true,
-            reason: "payments_off" as const,
-            trialEndsAt: null,
-            daysLeft: 0,
-          };
+  const userIds = [...new Set(analyses.map((a) => a.userId))];
+  const [accessMap, tagRows] = await Promise.all([
+    resolveChatAccessForAnalyses(
+      analyses.map((a) => ({ analysisId: a.id, userId: a.userId })),
+      now,
+    ),
+    userIds.length > 0
+      ? prisma.clientTag.findMany({
+          where: { clientId: { in: userIds } },
+          orderBy: { label: "asc" },
+          select: { clientId: true, label: true },
+        })
+      : Promise.resolve([] as Array<{ clientId: string; label: string }>),
+  ]);
 
-      const remainingMs = access.trialEndsAt
-        ? new Date(access.trialEndsAt).getTime() - now.getTime()
-        : null;
-      const endingSoon =
-        access.reason === "trial" &&
-        remainingMs != null &&
-        remainingMs > 0 &&
-        remainingMs <= URGENT_WINDOW_MS;
+  const tagsByClient = new Map<string, string[]>();
+  for (const t of tagRows) {
+    const list = tagsByClient.get(t.clientId) ?? [];
+    list.push(t.label);
+    tagsByClient.set(t.clientId, list);
+  }
 
-      // Apenas mensagens compartilhadas (CLIENT/CONSULTANT) entram em pendência, waitingSince e prévia
-      const sharedMessages = thread.messages;
-      const lastShared = sharedMessages[sharedMessages.length - 1] ?? null;
-      const lastClient =
-        [...sharedMessages].reverse().find((m) => m.role === "CLIENT") ?? null;
+  return threads.map((thread) => {
+    const analysis = analysisMap.get(thread.analysisId);
+    return buildQueueItem(
+      thread,
+      analysis,
+      (analysis && accessMap.get(analysis.id)) || NO_ACCESS_INFO,
+      (analysis && tagsByClient.get(analysis.userId)) || [],
+      now,
+    );
+  });
+}
 
-      const hasPendingReply =
-        thread.status === "WAITING" || lastShared?.role === "CLIENT";
-      const waitingSince = hasPendingReply
-        ? computeSharedWaitingSince(sharedMessages)
-        : null;
+export type ListConversationsOptions = {
+  filter?: ConsultantQueueFilter;
+  q?: string;
+  tag?: string;
+  /** Só conversas da consultora ou sem responsável. */
+  mineOrUnassigned?: boolean;
+  consultantId?: string;
+  /** id da última conversa da página anterior (filtros que não são "A responder"). */
+  cursor?: string;
+};
 
-      const lastSharedAtts = lastShared
-        ? parseStoredAttachments(lastShared.attachments).length
-        : 0;
+/** Filtro do banco equivalente a filterAndSortConsultantQueue (sem a busca). */
+export function buildQueueWhere(
+  opts: Pick<ListConversationsOptions, "filter" | "mineOrUnassigned" | "consultantId">,
+): Prisma.DeskThreadWhereInput {
+  const filter = opts.filter ?? "pending";
+  const and: Prisma.DeskThreadWhereInput[] = [];
 
-      return {
-        id: thread.id,
-        analysisId: thread.analysisId,
-        clientName: safeClientDisplayName(
-          analysis?.user?.name,
-          thread.clientLabel,
-        ),
-        seasonName:
-          analysis?.overrideSeason?.namePt ||
-          analysis?.season?.namePt ||
-          thread.review?.seasonName ||
-          null,
-        status: thread.status,
-        hasPendingReply,
-        hasUnreadFromClient: thread.unreadForConsultant > 0,
-        unreadForConsultant: thread.unreadForConsultant,
-        endingSoon,
-        trialEndsAt: access.trialEndsAt,
-        accessReason: access.reason,
-        waitingSince,
-        lastMessageAt:
-          lastShared?.createdAt.toISOString() ??
-          thread.lastMessageAt?.toISOString() ??
-          thread.createdAt.toISOString(),
-        lastClientMessageId: lastClient?.id ?? null,
-        lastMessagePreview: formatSharedMessagePreview(
-          lastShared?.body,
-          lastSharedAtts,
-        ),
-        assignedConsultantId: thread.assignedConsultantId,
-        assignedConsultantName:
-          thread.assignedConsultant?.name?.trim() || null,
-        archivedAt: thread.archivedAt?.toISOString() ?? null,
-      };
+  if (filter === "archived") {
+    and.push({ archivedAt: { not: null } });
+  } else {
+    and.push({ archivedAt: null });
+    if (filter === "pending") and.push({ status: "WAITING" });
+    if (filter === "answered") and.push({ status: { not: "WAITING" } });
+  }
+
+  if (opts.mineOrUnassigned && opts.consultantId) {
+    and.push({
+      OR: [
+        { assignedConsultantId: null },
+        { assignedConsultantId: opts.consultantId },
+      ],
+    });
+  }
+
+  return { AND: and };
+}
+
+/** Busca no servidor: nome da cliente, estação e texto das mensagens; filtro por etiqueta. */
+async function buildSearchWhere(
+  q: string | undefined,
+  tag: string | undefined,
+): Promise<Prisma.DeskThreadWhereInput | null> {
+  const and: Prisma.DeskThreadWhereInput[] = [];
+
+  if (tag) {
+    const tagged = await prisma.analysis.findMany({
+      where: { user: { clientTags: { some: { label: tag } } } },
+      select: { id: true },
+      take: 2000,
+    });
+    and.push({ analysisId: { in: tagged.map((a) => a.id) } });
+  }
+
+  if (q) {
+    const byName = await prisma.analysis.findMany({
+      where: { user: { name: { contains: q, mode: "insensitive" } } },
+      select: { id: true },
+      take: 500,
+    });
+    and.push({
+      OR: [
+        { clientLabel: { contains: q, mode: "insensitive" } },
+        { review: { seasonName: { contains: q, mode: "insensitive" } } },
+        {
+          messages: {
+            some: {
+              role: { in: [...SHARED_ROLES] },
+              body: { contains: q, mode: "insensitive" },
+            },
+          },
+        },
+        ...(byName.length > 0
+          ? [{ analysisId: { in: byName.map((a) => a.id) } }]
+          : []),
+      ],
+    });
+  }
+
+  return and.length > 0 ? { AND: and } : null;
+}
+
+export async function listConsultantConversations(
+  opts: ListConversationsOptions = {},
+): Promise<ConsultantInboxPage> {
+  const now = new Date();
+  const filter = opts.filter ?? "pending";
+  const q = opts.q?.trim().slice(0, 80) || undefined;
+  const tag = opts.tag?.trim().slice(0, 40) || undefined;
+
+  const baseWhere = buildQueueWhere(opts);
+  const searchWhere = await buildSearchWhere(q, tag);
+  const where: Prisma.DeskThreadWhereInput = searchWhere
+    ? { AND: [baseWhere, searchWhere] }
+    : baseWhere;
+
+  const pendingWhere = buildQueueWhere({
+    filter: "pending",
+    mineOrUnassigned: opts.mineOrUnassigned,
+    consultantId: opts.consultantId,
+  });
+
+  const isPending = filter === "pending";
+  const [threads, pendingCount, consultantsRaw] = await Promise.all([
+    prisma.deskThread.findMany({
+      where,
+      include: queueThreadInclude,
+      orderBy: [
+        { lastMessageAt: { sort: "desc", nulls: "last" } },
+        { id: "desc" },
+      ],
+      take: isPending ? PENDING_QUEUE_CAP : INBOX_PAGE_SIZE + 1,
+      ...(!isPending && opts.cursor
+        ? { cursor: { id: opts.cursor }, skip: 1 }
+        : {}),
     }),
-  );
+    prisma.deskThread.count({ where: pendingWhere }),
+    prisma.user.findMany({
+      where: { role: { in: ["CONSULTANT", "ADMIN"] }, deactivatedAt: null },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
-  const consultants = consultantsRaw.map((c) => ({
-    id: c.id,
-    name: c.name?.trim() || "Consultora Glowing",
-  }));
+  const hasMore = !isPending && threads.length > INBOX_PAGE_SIZE;
+  const pageThreads = hasMore ? threads.slice(0, INBOX_PAGE_SIZE) : threads;
+
+  const hydrated = await hydrateQueueItems(pageThreads as QueueThreadRow[], now);
+  // A ordenação de "A responder" depende da janela de chat (calculada acima).
+  const items = isPending
+    ? filterAndSortConsultantQueue(hydrated, { filter: "pending" })
+    : hydrated;
 
   return {
     items,
-    consultants,
+    nextCursor: hasMore ? pageThreads[pageThreads.length - 1]!.id : null,
+    counts: { pending: pendingCount },
+    consultants: consultantsRaw.map((c) => ({
+      id: c.id,
+      name: c.name?.trim() || "Consultora Glowing",
+    })),
     serverNow: now.toISOString(),
   };
 }
 
-export async function getConsultantConversation(
+/** Item da fila de UMA conversa (usado após ações e no detalhe). */
+export async function getConversationQueueItem(
   threadId: string,
-): Promise<ConsultantConversationDetail | null> {
+  now: Date = new Date(),
+): Promise<ConsultantQueueItem | null> {
   const thread = await prisma.deskThread.findUnique({
     where: { id: threadId },
-    include: {
-      assignedConsultant: { select: { id: true, name: true } },
-      review: { select: { seasonName: true } },
-      messages: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          role: true,
-          body: true,
-          attachments: true,
-          externalLinks: true,
-          createdAt: true,
-          author: { select: { name: true } },
-        },
-      },
-      transfers: {
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          note: true,
-          createdAt: true,
-          from: { select: { name: true } },
-          to: { select: { name: true } },
-        },
-      },
-    },
+    include: queueThreadInclude,
   });
   if (!thread) return null;
+  const [item] = await hydrateQueueItems([thread as QueueThreadRow], now);
+  return item ?? null;
+}
 
-  const analysis = await prisma.analysis.findUnique({
-    where: { id: thread.analysisId },
-    select: {
-      id: true,
-      userId: true,
-      context: true,
-      intention: true,
-      recommendations: true,
-      user: {
-        select: {
-          name: true,
-          avatarPath: true,
-          birthDate: true,
-          city: true,
-          state: true,
-          about: true,
-        },
-      },
-      season: {
-        select: { namePt: true, description: true, useColors: true },
-      },
-      overrideSeason: {
-        select: { namePt: true, description: true, useColors: true },
-      },
-    },
+/** Coluna nova; conversas antigas guardavam o "lido" no JSON da revisão. */
+function legacyLastSeenMessageId(legacyAutoReport: unknown): string | null {
+  if (!legacyAutoReport || typeof legacyAutoReport !== "object") return null;
+  const legacyId = (legacyAutoReport as { clientRead?: { lastSeenMessageId?: unknown } })
+    .clientRead?.lastSeenMessageId;
+  return typeof legacyId === "string" ? legacyId : null;
+}
+
+/** Usa as mensagens já carregadas; só consulta o banco se a lida for mais antiga. */
+async function resolveClientLastReadAt(
+  threadId: string,
+  column: Date | null,
+  legacyAutoReport: unknown,
+  loaded: ReadonlyArray<{ id: string; createdAt: Date }>,
+): Promise<Date | null> {
+  if (column) return column;
+  const legacyId = legacyLastSeenMessageId(legacyAutoReport);
+  if (!legacyId) return null;
+  const inPage = loaded.find((m) => m.id === legacyId);
+  if (inPage) return inPage.createdAt;
+  const msg = await prisma.deskMessage.findFirst({
+    where: { id: legacyId, threadId },
+    select: { createdAt: true },
+  });
+  return msg?.createdAt ?? null;
+}
+
+const detailThreadInclude = {
+  ...queueThreadInclude,
+  review: { select: { seasonName: true, autoReport: true } },
+} satisfies Prisma.DeskThreadInclude;
+
+/**
+ * Detalhe da conversa. Conversa, mensagens e encaminhamentos saem em paralelo
+ * (antes eram 4 etapas em fila); no pooler cada consulta custa ~4 idas ao banco.
+ */
+export async function getConsultantConversation(
+  threadId: string,
+  opts?: { before?: string; limit?: number },
+): Promise<ConsultantConversationDetail | null> {
+  const now = new Date();
+  const limit = Math.min(Math.max(opts?.limit ?? THREAD_PAGE_SIZE, 1), 200);
+  const before = opts?.before ? new Date(opts.before) : null;
+  const validBefore = before && !Number.isNaN(before.getTime()) ? before : null;
+
+  const threadPromise = prisma.deskThread.findUnique({
+    where: { id: threadId },
+    include: detailThreadInclude,
+  });
+  const itemPromise = threadPromise.then(async (thread) => {
+    if (!thread) return null;
+    const [hydrated] = await hydrateQueueItems([thread as QueueThreadRow], now);
+    return hydrated ?? null;
   });
 
-  const now = new Date();
-  const access = analysis
-    ? await resolveChatAccess(analysis.userId, analysis.id)
-    : {
-        canSend: true,
-        reason: "payments_off" as const,
-        trialEndsAt: null,
-        daysLeft: 0,
-      };
+  const [thread, item, rowsDesc, transfersInRange] = await Promise.all([
+    threadPromise,
+    itemPromise,
+    prisma.deskMessage.findMany({
+      where: {
+        threadId,
+        ...(validBefore ? { createdAt: { lt: validBefore } } : {}),
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      take: limit + 1,
+      select: {
+        id: true,
+        role: true,
+        body: true,
+        attachments: true,
+        externalLinks: true,
+        createdAt: true,
+        author: { select: { name: true } },
+      },
+    }),
+    // Poucos por conversa: o corte pelo início da página é feito em memória.
+    prisma.deskThreadTransfer.findMany({
+      where: {
+        threadId,
+        ...(validBefore ? { createdAt: { lt: validBefore } } : {}),
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        note: true,
+        createdAt: true,
+        from: { select: { name: true } },
+        to: { select: { name: true } },
+      },
+    }),
+  ]);
+  if (!thread || !item) return null;
 
-  const remainingMs = access.trialEndsAt
-    ? new Date(access.trialEndsAt).getTime() - now.getTime()
-    : null;
-  const endingSoon =
-    access.reason === "trial" &&
-    remainingMs != null &&
-    remainingMs > 0 &&
-    remainingMs <= URGENT_WINDOW_MS;
+  const hasOlder = rowsDesc.length > limit;
+  const rows = (hasOlder ? rowsDesc.slice(0, limit) : rowsDesc).reverse();
 
-  const sharedMessages = thread.messages.filter(
-    (m) => m.role === "CLIENT" || m.role === "CONSULTANT",
+  const clientLastReadAt = await resolveClientLastReadAt(
+    threadId,
+    thread.clientLastReadAt,
+    thread.review?.autoReport,
+    rows,
   );
-  const lastShared = sharedMessages[sharedMessages.length - 1] ?? null;
-  const lastClient =
-    [...sharedMessages].reverse().find((m) => m.role === "CLIENT") ?? null;
-  const hasPendingReply =
-    thread.status === "WAITING" || lastShared?.role === "CLIENT";
 
-  const clientName = safeClientDisplayName(
-    analysis?.user?.name,
-    thread.clientLabel,
-  );
-  const effectiveSeason = analysis?.overrideSeason || analysis?.season || null;
-  const seasonName =
-    effectiveSeason?.namePt || thread.review?.seasonName || null;
+  // Encaminhamentos dentro do intervalo carregado.
+  const oldestLoaded = hasOlder ? rows[0]?.createdAt : undefined;
+  const transfers = oldestLoaded
+    ? transfersInRange.filter((t) => t.createdAt >= oldestLoaded)
+    : transfersInRange;
 
-  // Monta linha do tempo da equipe combinando mensagens + notas internas + DeskThreadTransfer
-  // Deduplicando mensagens SYSTEM legadas que correspondem a um DeskThreadTransfer já presente.
-  const transferTimestamps = thread.transfers.map((t) => t.createdAt.getTime());
-
+  const transferTimestamps = transfers.map((t) => t.createdAt.getTime());
   const timeline: ConsultantTimelineEntry[] = [];
 
-  for (const m of thread.messages) {
+  for (const m of rows) {
     if (m.role === "CLIENT" || m.role === "CONSULTANT") {
       const storedLinks = Array.isArray(m.externalLinks)
         ? m.externalLinks.filter((u): u is string => typeof u === "string")
@@ -422,7 +630,7 @@ export async function getConsultantConversation(
         authorName:
           m.role === "CONSULTANT"
             ? m.author?.name?.trim() || "Consultora"
-            : clientName,
+            : item.clientName,
         attachments: toPublicAttachments(m.id, m.attachments),
         externalLinks:
           storedLinks.length > 0 ? storedLinks : extractPublicLinks(m.body),
@@ -446,10 +654,9 @@ export async function getConsultantConversation(
     // Deduplica eventos legados de encaminhamento quando já há DeskThreadTransfer próximo (±15s)
     if (isLegacyTransferSystemBody(m.body)) {
       const mTime = m.createdAt.getTime();
-      const hasMatchingTransfer = transferTimestamps.some(
-        (ts) => Math.abs(ts - mTime) <= 15_000,
-      );
-      if (hasMatchingTransfer) continue;
+      if (transferTimestamps.some((ts) => Math.abs(ts - mTime) <= 15_000)) {
+        continue;
+      }
     }
 
     // Qualquer SYSTEM legado residual fica visível apenas para equipe como registro interno
@@ -462,7 +669,7 @@ export async function getConsultantConversation(
     });
   }
 
-  for (const tr of thread.transfers) {
+  for (const tr of transfers) {
     timeline.push({
       id: `transfer:${tr.id}`,
       kind: "transfer",
@@ -480,62 +687,11 @@ export async function getConsultantConversation(
     return a.id.localeCompare(b.id);
   });
 
-  const lastSharedAtts = lastShared
-    ? parseStoredAttachments(lastShared.attachments).length
-    : 0;
-
-  const dossier: ClientDossier = {
-    clientName,
-    avatarUrl: analysis?.user?.avatarPath
-      ? `/api/uploads/${analysis.user.avatarPath}`
-      : null,
-    age: computeAgeFromBirthDate(analysis?.user?.birthDate, now),
-    city: analysis?.user?.city?.trim() || null,
-    state: analysis?.user?.state?.trim() || null,
-    about: analysis?.user?.about?.trim() || null,
-    intention: analysis?.intention?.trim() || null,
-    contextLabel: analysis?.context
-      ? CONTEXT_LABELS[analysis.context] || analysis.context
-      : null,
-    seasonName,
-    seasonDescription: effectiveSeason?.description?.trim() || null,
-    swatches: extractDossierSwatches(
-      analysis?.recommendations,
-      effectiveSeason?.useColors,
-    ),
-  };
-
   return {
-    thread: {
-      id: thread.id,
-      analysisId: thread.analysisId,
-      clientName,
-      seasonName,
-      status: thread.status,
-      hasPendingReply,
-      hasUnreadFromClient: thread.unreadForConsultant > 0,
-      unreadForConsultant: thread.unreadForConsultant,
-      endingSoon,
-      trialEndsAt: access.trialEndsAt,
-      accessReason: access.reason,
-      waitingSince: hasPendingReply
-        ? computeSharedWaitingSince(sharedMessages)
-        : null,
-      lastMessageAt:
-        lastShared?.createdAt.toISOString() ??
-        thread.lastMessageAt?.toISOString() ??
-        thread.createdAt.toISOString(),
-      lastClientMessageId: lastClient?.id ?? null,
-      lastMessagePreview: formatSharedMessagePreview(
-        lastShared?.body,
-        lastSharedAtts,
-      ),
-      assignedConsultantId: thread.assignedConsultantId,
-      assignedConsultantName: thread.assignedConsultant?.name?.trim() || null,
-      archivedAt: thread.archivedAt?.toISOString() ?? null,
-    },
+    thread: item,
     messages: timeline,
-    dossier,
+    hasOlder,
+    clientLastReadAt: clientLastReadAt?.toISOString() ?? null,
     serverNow: now.toISOString(),
   };
 }
@@ -550,6 +706,44 @@ export async function markConversationReadByConsultant(
   });
 }
 
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+  );
+}
+
+/**
+ * Já existe mensagem com esta chave? Olha a coluna única e, para envios antigos,
+ * as chaves que ficavam no JSON `autoReport.recentStaffKeys` (somente leitura).
+ */
+function findMessageByKey(threadId: string, key: string | null) {
+  if (!key) return Promise.resolve(null);
+  return prisma.deskMessage.findUnique({
+    where: { threadId_idempotencyKey: { threadId, idempotencyKey: key } },
+    select: { id: true },
+  });
+}
+
+function isLegacyStaffKey(key: string, legacyAutoReport: unknown): boolean {
+  const legacy = asMeta(legacyAutoReport).recentStaffKeys;
+  return Boolean(legacy && typeof legacy === "object" && legacy[key]);
+}
+
+/** Conversa + mensagem já gravada com a chave, em paralelo (1 etapa em vez de 2). */
+async function loadThreadForWrite(threadId: string, key: string | null) {
+  const [existing, byKey] = await Promise.all([
+    prisma.deskThread.findUnique({
+      where: { id: threadId },
+      include: { review: { select: { autoReport: true } } },
+    }),
+    findMessageByKey(threadId, key),
+  ]);
+  const duplicate = Boolean(
+    key && (byKey || (existing && isLegacyStaffKey(key, existing.review?.autoReport))),
+  );
+  return { existing, duplicate };
+}
+
 /** Grava resposta pública da consultora (texto e/ou até 3 imagens) e resolve pendência. */
 export async function replyToConversation(input: {
   threadId: string;
@@ -558,81 +752,74 @@ export async function replyToConversation(input: {
   attachments?: StoredDeskAttachment[];
   externalLinks?: string[];
   idempotencyKey?: string;
-}): Promise<ConsultantConversationDetail> {
-  const existing = await prisma.deskThread.findUnique({
-    where: { id: input.threadId },
-    include: { review: { select: { id: true, autoReport: true } } },
-  });
+}): Promise<{
+  detail: ConsultantConversationDetail;
+  inserted: boolean;
+  /** Id da resposta gravada agora (null em reenvio idempotente). */
+  messageId: string | null;
+}> {
+  const key = input.idempotencyKey?.trim() || null;
+  const { existing, duplicate } = await loadThreadForWrite(input.threadId, key);
   if (!existing) throw new Error("THREAD_NOT_FOUND");
   if (existing.archivedAt) throw new Error("THREAD_ARCHIVED");
 
-  const meta = asMeta(existing.review?.autoReport);
-  const key = input.idempotencyKey?.trim();
-  const recentKeys =
-    meta.recentStaffKeys && typeof meta.recentStaffKeys === "object"
-      ? { ...meta.recentStaffKeys }
-      : {};
+  let inserted = false;
+  let messageId: string | null = null;
 
-  if (key && recentKeys[key]) {
-    const detail = await getConsultantConversation(input.threadId);
-    if (!detail) throw new Error("THREAD_NOT_FOUND");
-    return detail;
+  if (!duplicate) {
+    const links = input.externalLinks ?? extractPublicLinks(input.body);
+    // Já tem responsável: pula as 2 consultas de atribuição.
+    const mayClaim = existing.assignedConsultantId === null;
+    try {
+      await prisma.$transaction(async (tx) => {
+        const msg = await tx.deskMessage.create({
+          data: {
+            threadId: input.threadId,
+            role: "CONSULTANT",
+            body: input.body,
+            attachments:
+              input.attachments && input.attachments.length > 0
+                ? (input.attachments as unknown as Prisma.InputJsonValue)
+                : undefined,
+            externalLinks: links.length > 0 ? links : undefined,
+            authorId: input.consultantId,
+            idempotencyKey: key,
+          },
+        });
+        messageId = msg.id;
+
+        // Atribuição atômica: só assume se ainda estiver sem responsável.
+        await tx.deskThread.update({
+          where: { id: input.threadId },
+          data: {
+            status: "OPEN",
+            unreadForConsultant: 0,
+            lastMessageAt: msg.createdAt,
+            archivedAt: null,
+          },
+        });
+        if (!mayClaim) return;
+        const claimed = await tx.deskThread.updateMany({
+          where: { id: input.threadId, assignedConsultantId: null },
+          data: { assignedConsultantId: input.consultantId },
+        });
+        if (claimed.count > 0) {
+          await tx.deskReview.updateMany({
+            where: { id: existing.reviewId, assignedConsultantId: null },
+            data: { assignedConsultantId: input.consultantId },
+          });
+        }
+      });
+      inserted = true;
+    } catch (err) {
+      // Mesmo envio repetido em paralelo: a chave única já gravou a primeira.
+      if (!isUniqueViolation(err)) throw err;
+    }
   }
-
-  const links = input.externalLinks ?? extractPublicLinks(input.body);
-
-  await prisma.$transaction(async (tx) => {
-    const msg = await tx.deskMessage.create({
-      data: {
-        threadId: input.threadId,
-        role: "CONSULTANT",
-        body: input.body,
-        attachments:
-          input.attachments && input.attachments.length > 0
-            ? (input.attachments as unknown as Prisma.InputJsonValue)
-            : undefined,
-        externalLinks: links.length > 0 ? links : undefined,
-        authorId: input.consultantId,
-      },
-    });
-
-    if (key) {
-      recentKeys[key] = msg.id;
-      const entries = Object.entries(recentKeys).slice(-25);
-      await tx.deskReview.update({
-        where: { id: existing.reviewId },
-        data: {
-          autoReport: {
-            ...meta,
-            recentStaffKeys: Object.fromEntries(entries),
-          } as Prisma.InputJsonValue,
-        },
-      });
-    }
-
-    await tx.deskThread.update({
-      where: { id: input.threadId },
-      data: {
-        status: "OPEN",
-        unreadForConsultant: 0,
-        lastMessageAt: msg.createdAt,
-        archivedAt: null,
-        assignedConsultantId:
-          existing.assignedConsultantId ?? input.consultantId,
-      },
-    });
-
-    if (!existing.assignedConsultantId) {
-      await tx.deskReview.updateMany({
-        where: { id: existing.reviewId },
-        data: { assignedConsultantId: input.consultantId },
-      });
-    }
-  });
 
   const detail = await getConsultantConversation(input.threadId);
   if (!detail) throw new Error("THREAD_NOT_FOUND");
-  return detail;
+  return { detail, inserted, messageId: inserted ? messageId : null };
 }
 
 /**
@@ -645,50 +832,26 @@ export async function saveInternalNote(input: {
   body: string;
   idempotencyKey?: string;
 }): Promise<ConsultantConversationDetail> {
-  const existing = await prisma.deskThread.findUnique({
-    where: { id: input.threadId },
-    include: { review: { select: { id: true, autoReport: true } } },
-  });
+  const key = input.idempotencyKey?.trim() || null;
+  const { existing, duplicate } = await loadThreadForWrite(input.threadId, key);
   if (!existing) throw new Error("THREAD_NOT_FOUND");
 
-  const meta = asMeta(existing.review?.autoReport);
-  const key = input.idempotencyKey?.trim();
-  const recentKeys =
-    meta.recentStaffKeys && typeof meta.recentStaffKeys === "object"
-      ? { ...meta.recentStaffKeys }
-      : {};
-
-  if (key && recentKeys[key]) {
-    const detail = await getConsultantConversation(input.threadId);
-    if (!detail) throw new Error("THREAD_NOT_FOUND");
-    return detail;
-  }
-
-  await prisma.$transaction(async (tx) => {
-    const msg = await tx.deskMessage.create({
-      data: {
-        threadId: input.threadId,
-        role: "SYSTEM",
-        body: input.body,
-        attachments: { __internal: "note" } as Prisma.InputJsonValue,
-        authorId: input.consultantId,
-      },
-    });
-
-    if (key) {
-      recentKeys[key] = msg.id;
-      const entries = Object.entries(recentKeys).slice(-25);
-      await tx.deskReview.update({
-        where: { id: existing.reviewId },
+  if (!duplicate) {
+    try {
+      await prisma.deskMessage.create({
         data: {
-          autoReport: {
-            ...meta,
-            recentStaffKeys: Object.fromEntries(entries),
-          } as Prisma.InputJsonValue,
+          threadId: input.threadId,
+          role: "SYSTEM",
+          body: input.body,
+          attachments: { __internal: "note" } as Prisma.InputJsonValue,
+          authorId: input.consultantId,
+          idempotencyKey: key,
         },
       });
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
     }
-  });
+  }
 
   const detail = await getConsultantConversation(input.threadId);
   if (!detail) throw new Error("THREAD_NOT_FOUND");
@@ -755,6 +918,7 @@ export async function updateConversationStatus(input: {
       where: {
         id: input.toConsultantId,
         role: { in: ["CONSULTANT", "ADMIN"] },
+        deactivatedAt: null,
       },
       select: { id: true, name: true },
     });

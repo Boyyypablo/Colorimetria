@@ -82,6 +82,7 @@ export async function POST(request: Request) {
       role: true,
       passwordHash: true,
       totpEnabledAt: true,
+      deactivatedAt: true,
     },
   });
 
@@ -90,8 +91,9 @@ export async function POST(request: Request) {
     user?.passwordHash || DUMMY_BCRYPT_HASH,
   );
 
-  // Contas USER são rejeitadas com exatamente a mesma resposta genérica
-  if (!user || !passwordValid || !isStaffRole(user.role)) {
+  // Contas USER e contas da equipe desativadas recebem exatamente a mesma resposta genérica
+  const deactivated = Boolean(user?.deactivatedAt);
+  if (!user || !passwordValid || !isStaffRole(user.role) || deactivated) {
     const afterFailure = await recordStaffAuthFailure(lockoutKeys);
     await writeStaffAuditLog({
       actorId: user && isStaffRole(user.role) ? user.id : null,
@@ -99,6 +101,7 @@ export async function POST(request: Request) {
       ip,
       metadata: {
         nonStaffRejected: Boolean(user && !isStaffRole(user.role)),
+        ...(deactivated ? { deactivatedRejected: true } : {}),
       },
     });
     if (afterFailure.locked) {

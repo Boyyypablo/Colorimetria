@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
+import {
+  applySeasonOverride,
+  undertoneLabelForTemperature,
+} from "@/lib/desk/season-override";
+import { listValidationQueue, type ValidationFilter } from "@/lib/desk/validations";
 import { writeStaffAuditLog } from "@/lib/security/audit";
 import {
   extractClientIp,
@@ -18,33 +23,25 @@ const schema = z.object({
   approved: z.boolean().default(true),
 });
 
-export async function GET() {
+const FILTERS: ReadonlySet<ValidationFilter> = new Set([
+  "pending",
+  "approved",
+  "all",
+]);
+
+export async function GET(request: Request) {
   const session = await getDeskSession({ requireVerified: true });
   if (!session) {
     return NextResponse.json({ error: "Não autenticada." }, { status: 401 });
   }
 
-  const queue = await prisma.analysis.findMany({
-    where: { status: { in: ["NEEDS_REVIEW", "READY"] } },
-    orderBy: [{ status: "asc" }, { createdAt: "asc" }],
-    include: {
-      user: { select: { name: true } },
-      season: { select: { id: true, namePt: true } },
-      overrideSeason: { select: { id: true, namePt: true } },
-    },
-    take: 50,
-  });
+  const url = new URL(request.url);
+  const raw = url.searchParams.get("status") as ValidationFilter | null;
+  const filter: ValidationFilter = raw && FILTERS.has(raw) ? raw : "pending";
+  const q = url.searchParams.get("q")?.trim().slice(0, 80) || undefined;
 
-  return NextResponse.json({
-    queue: queue.map((item) => ({
-      id: item.id,
-      clientName: item.user.name?.trim() || "Cliente",
-      seasonName: item.overrideSeason?.namePt || item.season?.namePt || null,
-      status: item.status,
-      confidence: item.confidence,
-      createdAt: item.createdAt.toISOString(),
-    })),
-  });
+  const queue = await listValidationQueue({ filter, q });
+  return NextResponse.json(queue);
 }
 
 export async function POST(request: Request) {
@@ -80,22 +77,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Estação inválida." }, { status: 400 });
   }
 
-  const prevRecs =
-    analysis.recommendations &&
-    typeof analysis.recommendations === "object" &&
-    !Array.isArray(analysis.recommendations)
-      ? (analysis.recommendations as Record<string, unknown>)
-      : {};
+  const nextRecommendations = applySeasonOverride(
+    analysis.recommendations,
+    season,
+    {
+      predictedSeasonId: analysis.seasonId,
+      overrideSeasonId: analysis.overrideSeasonId,
+    },
+  ) as Prisma.InputJsonValue;
 
-  const nextRecommendations = {
-    ...prevRecs,
-    useColors: season.useColors,
-    avoidColors: season.avoidColors,
-    clothing: season.clothing,
-    lipstick: season.lipstick,
-    eyeshadow: season.eyeshadow,
-    base: season.base,
-  } as Prisma.InputJsonValue;
+  const seasonChanged =
+    (analysis.overrideSeasonId ?? analysis.seasonId) !== overrideSeasonId;
+
+  const thread = await prisma.deskThread.findFirst({
+    where: { analysisId },
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
 
   const [review, updated] = await prisma.$transaction([
     prisma.consultantReview.create({
@@ -114,11 +112,9 @@ export async function POST(request: Request) {
         recommendations: nextRecommendations,
         consultantApproved: approved,
         status: approved ? "APPROVED" : "NEEDS_REVIEW",
-        undertoneLabel:
-          season.temperature.toLowerCase().includes("quente") ||
-          season.temperature.toLowerCase().includes("warm")
-            ? "quente"
-            : "frio",
+        undertoneLabel: seasonChanged
+          ? undertoneLabelForTemperature(season.temperature)
+          : analysis.undertoneLabel,
       },
       select: {
         id: true,
@@ -134,6 +130,22 @@ export async function POST(request: Request) {
         labelSource: "consultant_review",
       },
     }),
+    // Registro interno na conversa (nunca visível à cliente: SYSTEM + marcador de nota).
+    ...(thread
+      ? [
+          prisma.deskMessage.create({
+            data: {
+              threadId: thread.id,
+              role: "SYSTEM",
+              body: approved
+                ? `Cartela validada: ${season.namePt}${seasonChanged ? " (estação ajustada pela equipe)" : ""}.`
+                : `Cartela devolvida para revisão (estação sugerida: ${season.namePt}).`,
+              attachments: { __internal: "note" } as Prisma.InputJsonValue,
+              authorId: session.user.id,
+            },
+          }),
+        ]
+      : []),
   ]);
 
   await writeStaffAuditLog({
@@ -141,7 +153,7 @@ export async function POST(request: Request) {
     action: "REVIEW_SUBMITTED",
     targetId: analysisId,
     ip: extractClientIp(request),
-    metadata: { overrideSeasonId, approved },
+    metadata: { overrideSeasonId, approved, seasonChanged },
   });
 
   return NextResponse.json({ review, analysis: updated });

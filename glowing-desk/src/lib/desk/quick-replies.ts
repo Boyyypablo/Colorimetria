@@ -1,20 +1,39 @@
 /**
- * Cinco modelos de respostas rápidas editáveis do painel da consultora (UX-DESK-1).
- * Interpola primeiro nome e estação efetiva com fallbacks limpos — nunca expõe chaves.
+ * Respostas rápidas do painel (editáveis, salvas em DeskQuickReply).
+ * Este arquivo roda no navegador: só preenche os marcadores — sem acesso ao banco.
+ *
+ * Marcadores aceitos no texto:
+ * - {saudacao} → "Olá, Ana!" (ou "Olá!" sem nome)
+ * - {nome}     → primeiro nome (ou vazio)
+ * - {cartela}  → "cartela Inverno Frio" (ou "sua cartela")
+ * - {estacao}  → "Inverno Frio" (ou "sua estação")
  */
 
-export type QuickReplyId =
-  | "welcome"
-  | "makeup"
-  | "work"
-  | "hair"
-  | "closing";
+export type QuickReplyRecord = {
+  id: string;
+  title: string;
+  body: string;
+  /** null = resposta da equipe (editada por ADMIN). */
+  ownerId: string | null;
+  sortOrder: number;
+};
 
 export type QuickReplyTemplate = {
-  id: QuickReplyId;
+  id: string;
   label: string;
   body: string;
+  shared: boolean;
 };
+
+export const QUICK_REPLY_PLACEHOLDERS = [
+  { token: "{saudacao}", hint: "Olá, Ana!" },
+  { token: "{nome}", hint: "Ana" },
+  { token: "{cartela}", hint: "cartela Inverno Frio" },
+  { token: "{estacao}", hint: "Inverno Frio" },
+] as const;
+
+export const QUICK_REPLY_TITLE_MAX = 60;
+export const QUICK_REPLY_BODY_MAX = 1500;
 
 export function extractFirstName(clientName?: string | null): string | null {
   const cleaned = (clientName || "").trim();
@@ -24,42 +43,48 @@ export function extractFirstName(clientName?: string | null): string | null {
   return first && first.length >= 2 ? first : null;
 }
 
-export function buildQuickReplies(input: {
-  clientName?: string | null;
-  seasonName?: string | null;
-}): QuickReplyTemplate[] {
-  const firstName = extractFirstName(input.clientName);
-  const greeting = firstName ? `Olá, ${firstName}!` : "Olá!";
-  const season = input.seasonName?.trim() || null;
+export function renderQuickReply(
+  body: string,
+  ctx: { clientName?: string | null; seasonName?: string | null },
+): string {
+  const firstName = extractFirstName(ctx.clientName);
+  const season = ctx.seasonName?.trim() || null;
+  return body
+    .replace(/\{saudacao\}/g, firstName ? `Olá, ${firstName}!` : "Olá!")
+    .replace(/\{nome\}/g, firstName ?? "")
+    .replace(/\{cartela\}/g, season ? `cartela ${season}` : "sua cartela")
+    .replace(/\{estacao\}/g, season ?? "sua estação")
+    .replace(/ {2,}/g, " ")
+    .replace(/ ([,.!?])/g, "$1")
+    .trim();
+}
 
-  const bySeason = season ? `pela cartela ${season}` : "pela sua cartela";
-  const theSeason = season ? `a cartela ${season}` : "a sua cartela";
+/** Lista para o menu: as da consultora primeiro, depois as da equipe. */
+export function buildQuickReplies(
+  records: QuickReplyRecord[],
+  ctx: { clientName?: string | null; seasonName?: string | null },
+): QuickReplyTemplate[] {
+  return [...records]
+    .sort((a, b) => {
+      const aShared = a.ownerId === null ? 1 : 0;
+      const bShared = b.ownerId === null ? 1 : 0;
+      if (aShared !== bShared) return aShared - bShared;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return a.title.localeCompare(b.title, "pt-BR");
+    })
+    .map((r) => ({
+      id: r.id,
+      label: r.title,
+      body: renderQuickReply(r.body, ctx),
+      shared: r.ownerId === null,
+    }));
+}
 
-  return [
-    {
-      id: "welcome",
-      label: "Boas-vindas",
-      body: `${greeting} Que bom ter você por aqui. Podemos começar ${bySeason}. O que você gostaria de explorar primeiro: roupas, maquiagem ou cabelo?`,
-    },
-    {
-      id: "makeup",
-      label: "Maquiagem/batom",
-      body: `${greeting} Vamos olhar ${theSeason} junto com o efeito que você quer no batom. Você prefere um tom discreto para o dia a dia ou um destaque?`,
-    },
-    {
-      id: "work",
-      label: "Trabalho/neutros",
-      body: `${greeting} Para usar ${theSeason} no trabalho, podemos começar por um neutro e escolher uma cor para usar perto do rosto. Qual peça você usa mais?`,
-    },
-    {
-      id: "hair",
-      label: "Cabelo/tom",
-      body: `${greeting} Podemos usar ${theSeason} como referência para conversar sobre o cabelo. Qual é seu tom atual e que tipo de mudança você imagina?`,
-    },
-    {
-      id: "closing",
-      label: "Fechamento gentil",
-      body: `${greeting} Espero que essas orientações ajudem você a aproveitar ${theSeason}. Vale experimentar uma cor de cada vez com as peças que você já tem.`,
-    },
-  ];
+/** Quem pode editar: a dona; respostas da equipe só ADMIN. */
+export function canEditQuickReply(
+  record: { ownerId: string | null },
+  actor: { id: string; role: string },
+): boolean {
+  if (record.ownerId === null) return actor.role === "ADMIN";
+  return record.ownerId === actor.id;
 }

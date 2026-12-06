@@ -19,6 +19,11 @@ export function isStaffRole(role: Role | null | undefined): boolean {
   return Boolean(role && ALLOWED_STAFF_ROLES.has(role));
 }
 
+/** ADMIN gerencia equipe, auditoria e respostas rápidas da equipe; CONSULTANT não. */
+export function isAdminRole(role: Role | null | undefined): boolean {
+  return role === "ADMIN";
+}
+
 export type ActiveDeskSession = {
   id: string;
   stage: DeskSessionStage;
@@ -32,6 +37,7 @@ export type ActiveDeskSession = {
     totpEnabledAt: Date | null;
     totpLastStep: number | null;
     totpSecretEnc: string | null;
+    deactivatedAt: Date | null;
   };
 };
 
@@ -127,6 +133,7 @@ export async function validateDeskSessionToken(
           totpEnabledAt: true,
           totpLastStep: true,
           totpSecretEnc: true,
+          deactivatedAt: true,
         },
       },
     },
@@ -134,6 +141,8 @@ export async function validateDeskSessionToken(
 
   if (!session) return null;
   if (!isStaffRole(session.user.role)) return null;
+  // Conta desativada pelo ADMIN: nenhuma sessão vale, mesmo que ainda não revogada.
+  if (session.user.deactivatedAt) return null;
 
   if (isDeskSessionExpiredOrIdle(session, now)) {
     if (!session.revokedAt) {
@@ -196,4 +205,61 @@ export async function revokeAllDeskSessionsForUser(
     data: { revokedAt: new Date() },
   });
   return res.count;
+}
+
+/** Sessões ativas (não revogadas, não expiradas) da pessoa — tela "Minha conta". */
+export async function listActiveDeskSessions(
+  userId: string,
+  now: Date = new Date(),
+): Promise<
+  Array<{
+    id: string;
+    userAgent: string | null;
+    createdAt: Date;
+    lastSeenAt: Date;
+    expiresAt: Date;
+  }>
+> {
+  const rows = await prisma.deskSession.findMany({
+    where: { userId, revokedAt: null, expiresAt: { gt: now } },
+    orderBy: { lastSeenAt: "desc" },
+    select: {
+      id: true,
+      userAgent: true,
+      createdAt: true,
+      lastSeenAt: true,
+      expiresAt: true,
+      revokedAt: true,
+    },
+    take: 50,
+  });
+  return rows
+    .filter((r) => !isDeskSessionExpiredOrIdle(r, now))
+    .map((r) => ({
+      id: r.id,
+      userAgent: r.userAgent,
+      createdAt: r.createdAt,
+      lastSeenAt: r.lastSeenAt,
+      expiresAt: r.expiresAt,
+    }));
+}
+
+/**
+ * Depois do 2FA: emite um token NOVO já verificado e revoga o da etapa de login.
+ * Evita fixação de sessão (um token capturado antes do 2FA nunca vira sessão válida).
+ */
+export async function rotateToVerifiedSession(input: {
+  previousSessionId: string;
+  userId: string;
+  ip?: string | null;
+  userAgent?: string | null;
+}): Promise<void> {
+  const created = await createDeskSession({
+    userId: input.userId,
+    stage: "VERIFIED",
+    ip: input.ip,
+    userAgent: input.userAgent,
+  });
+  await revokeDeskSession(input.previousSessionId);
+  await setDeskSessionCookie(created.rawToken, created.expiresAt);
 }

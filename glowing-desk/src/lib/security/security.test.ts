@@ -504,9 +504,16 @@ describe("Login staff-only, lockout no Supabase, 2FA backup codes e DeskSession"
     );
     expect(res1.status).toBe(200);
 
-    // Agora a sessão está VERIFIED
+    // Token rotacionado após o 2FA: o da etapa de login deixa de valer
+    // (anti-fixação) e o cookie passa a ter um token novo já VERIFIED.
     expect(
-      await validateDeskSessionToken(created.rawToken, { requireVerified: true }),
+      await validateDeskSessionToken(created.rawToken, { requireVerified: false }),
+    ).toBeNull();
+    const rotatedToken = cookieJar.get(getDeskSessionCookieName());
+    expect(rotatedToken).toBeTruthy();
+    expect(rotatedToken).not.toBe(created.rawToken);
+    expect(
+      await validateDeskSessionToken(rotatedToken!, { requireVerified: true }),
     ).not.toBeNull();
 
     // Tentar reutilizar o mesmo código de recuperação em nova sessão falha

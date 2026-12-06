@@ -9,6 +9,7 @@
     "dev": "next dev -p 3001",
     "build": "node scripts/vercel-build.mjs",
     "start": "next start -p 3001",
+    "theme:dark": "npx tsx scripts/build-dark-theme.ts",
     "lint": "eslint",
     "test": "vitest run",
     "postinstall": "prisma generate"

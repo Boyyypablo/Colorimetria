@@ -27,7 +27,12 @@ export default function DeskLoginPage() {
       };
 
       if (!res.ok) {
-        setError(data.error || "Credenciais inválidas.");
+        setError(
+          data.error ||
+            (res.status >= 500
+              ? "O painel está com um problema no servidor. Tente de novo em instantes."
+              : "Credenciais inválidas."),
+        );
         return;
       }
 

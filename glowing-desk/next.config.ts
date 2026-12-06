@@ -4,13 +4,17 @@ import type { NextConfig } from "next";
 
 const deskRoot = path.dirname(fileURLToPath(import.meta.url));
 
+// O React usa eval() só em desenvolvimento (rastros de erro entre servidor e
+// navegador). Em produção a CSP continua sem 'unsafe-eval'.
+const isDev = process.env.NODE_ENV === "development";
+
 const CSP = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",

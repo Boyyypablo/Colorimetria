@@ -17,7 +17,7 @@ import {
   clearStaffAuthFailures,
   recordStaffAuthFailure,
 } from "@/lib/security/lockout";
-import { getDeskSession } from "@/lib/security/session";
+import { getDeskSession, rotateToVerifiedSession } from "@/lib/security/session";
 import {
   buildOtpAuthUri,
   generateBackupCodes,
@@ -192,14 +192,13 @@ export async function POST(request: Request) {
         totpLastStep: verification.step,
       },
     }),
-    prisma.deskSession.update({
-      where: { id: session.id },
-      data: {
-        stage: "VERIFIED",
-        lastSeenAt: now,
-      },
-    }),
   ]);
+  await rotateToVerifiedSession({
+    previousSessionId: session.id,
+    userId: session.user.id,
+    ip,
+    userAgent: request.headers.get("user-agent"),
+  });
 
   await writeStaffAuditLog({
     actorId: session.user.id,

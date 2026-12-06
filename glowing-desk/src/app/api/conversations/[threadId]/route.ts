@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import sharp from "sharp";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -12,11 +12,13 @@ import {
 } from "@/lib/desk/attachments";
 import {
   getConsultantConversation,
+  getConversationQueueItem,
   markConversationReadByConsultant,
   replyToConversation,
   saveInternalNote,
   updateConversationStatus,
 } from "@/lib/desk/consultant-inbox";
+import { notifyClientAppOfReply } from "@/lib/desk/notify-client-app";
 import { checkPersonalContact } from "@/lib/desk/pii-filter";
 import { writeStaffAuditLog } from "@/lib/security/audit";
 import {
@@ -66,7 +68,7 @@ async function stripMetadataAndNormalize(
   return pipeline.jpeg({ quality: 88 }).toBuffer();
 }
 
-export async function GET(_request: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
   const session = await getDeskSession({ requireVerified: true });
   if (!session) {
     return NextResponse.json(
@@ -76,7 +78,8 @@ export async function GET(_request: Request, { params }: Params) {
   }
 
   const { threadId } = await params;
-  const detail = await getConsultantConversation(threadId);
+  const before = new URL(request.url).searchParams.get("before") || undefined;
+  const detail = await getConsultantConversation(threadId, { before });
   if (!detail) {
     return NextResponse.json(
       { error: "Conversa não encontrada." },
@@ -84,6 +87,36 @@ export async function GET(_request: Request, { params }: Params) {
     );
   }
   return NextResponse.json(detail);
+}
+
+/**
+ * Resposta enviada com o chat da cliente encerrado (permitido, com aviso no painel):
+ * fica registrada na auditoria para acompanhamento.
+ */
+async function auditReplyAfterClose(input: {
+  inserted: boolean;
+  canClientSend: boolean | undefined;
+  consultantId: string;
+  threadId: string;
+  ip: string;
+}) {
+  if (!input.inserted || input.canClientSend !== false) return;
+  await writeStaffAuditLog({
+    actorId: input.consultantId,
+    action: "REPLY_AFTER_CLOSE",
+    targetId: input.threadId,
+    ip: input.ip,
+    metadata: { afterClose: true },
+  });
+}
+
+/**
+ * Depois de responder à consultora, avisa o app da cliente (e-mail "sua consultora
+ * respondeu", decidido lá). Só para resposta nova; nunca atrasa nem derruba o envio.
+ */
+function scheduleClientReplyNotice(threadId: string, messageId: string | null) {
+  if (!messageId) return;
+  after(() => notifyClientAppOfReply({ threadId, messageId }));
 }
 
 export async function POST(request: Request, { params }: Params) {
@@ -221,7 +254,7 @@ export async function POST(request: Request, { params }: Params) {
         });
       }
 
-      const detail = await replyToConversation({
+      const { detail, inserted, messageId } = await replyToConversation({
         threadId,
         consultantId: session.user.id,
         body,
@@ -229,6 +262,18 @@ export async function POST(request: Request, { params }: Params) {
         externalLinks,
         idempotencyKey,
       });
+      if (!inserted) {
+        // Reenvio da mesma mensagem: descarta as imagens duplicadas recém-salvas.
+        await Promise.all(savedPaths.map((p) => deleteUpload(p)));
+      }
+      await auditReplyAfterClose({
+        inserted,
+        canClientSend: detail.thread.canClientSend,
+        consultantId: session.user.id,
+        threadId,
+        ip: extractClientIp(request),
+      });
+      scheduleClientReplyNotice(threadId, messageId);
       return NextResponse.json(detail, { status: 201 });
     } catch {
       await Promise.all(savedPaths.map((p) => deleteUpload(p)));
@@ -262,13 +307,21 @@ export async function POST(request: Request, { params }: Params) {
       return NextResponse.json({ error: pii.message }, { status: 422 });
     }
 
-    const detail = await replyToConversation({
+    const { detail, inserted, messageId } = await replyToConversation({
       threadId,
       consultantId: session.user.id,
       body: parsed.data.body,
       externalLinks: pii.externalLinks,
       idempotencyKey: parsed.data.idempotencyKey,
     });
+    await auditReplyAfterClose({
+      inserted,
+      canClientSend: detail.thread.canClientSend,
+      consultantId: session.user.id,
+      threadId,
+      ip: extractClientIp(request),
+    });
+    scheduleClientReplyNotice(threadId, messageId);
     return NextResponse.json(detail, { status: 201 });
   } catch (err) {
     if (err instanceof Error && err.message === "THREAD_NOT_FOUND") {
@@ -314,15 +367,16 @@ export async function PATCH(request: Request, { params }: Params) {
 
   try {
     if (parsed.data.action === "mark_read") {
+      // Só o item da fila: o painel já tem as mensagens (evita remontar a conversa).
       await markConversationReadByConsultant(threadId);
-      const detail = await getConsultantConversation(threadId);
-      if (!detail) {
+      const thread = await getConversationQueueItem(threadId);
+      if (!thread) {
         return NextResponse.json(
           { error: "Conversa não encontrada." },
           { status: 404 },
         );
       }
-      return NextResponse.json(detail);
+      return NextResponse.json({ thread });
     }
 
     const detail = await updateConversationStatus({
