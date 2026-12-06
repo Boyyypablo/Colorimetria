@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
-import { AsaasError } from "@/lib/payments/asaas";
 import {
   serializePaymentOrder,
   syncPaymentOrder,
@@ -33,15 +32,11 @@ export async function GET(request: Request, { params }: Params) {
       sync &&
       order.status !== "PAID" &&
       order.status !== "REFUNDED" &&
-      Boolean(order.stripeSessionId || order.asaasPaymentId);
+      Boolean(order.stripeSessionId);
     const fresh = canSync ? await syncPaymentOrder(order) : order;
     return NextResponse.json({ order: serializePaymentOrder(fresh) });
   } catch (err) {
-    if (
-      err instanceof AsaasError ||
-      err instanceof StripeConfigError ||
-      isStripeApiError(err)
-    ) {
+    if (err instanceof StripeConfigError || isStripeApiError(err)) {
       return NextResponse.json(
         {
           order: serializePaymentOrder(order),

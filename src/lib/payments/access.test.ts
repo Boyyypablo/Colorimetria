@@ -26,7 +26,7 @@ describe("acesso ao resultado da análise", () => {
     ).toBe("needs_retake");
   });
 
-  it("bloqueia resultado atrás do pagamento de R$ 67 quando foto é boa ou aceitável", () => {
+  it("bloqueia resultado atrás do pagamento da análise quando foto é boa ou aceitável", () => {
     expect(
       evaluateAnalysisAccess({
         paymentsOn: true,

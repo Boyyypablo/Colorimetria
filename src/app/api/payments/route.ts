@@ -6,30 +6,31 @@ import {
   normalizeLocale,
   resolveMarketFromRequest,
 } from "@/lib/i18n/locale";
-import { AsaasError, normalizeCpfCnpj } from "@/lib/payments/asaas";
 import { photoNeedsRetake } from "@/lib/payments/access";
 import {
   appBaseUrl,
   paymentProvider,
   paymentsEnabled,
+  resolvePriceCentsForSku,
 } from "@/lib/payments/config";
 import {
   createOrReusePaymentOrder,
   findReusableOrder,
+  premiumUpgradeAmountCents,
   serializePaymentOrder,
 } from "@/lib/payments/orders";
 import { isStripeApiError, StripeConfigError } from "@/lib/payments/stripe";
+import { UNLOCK_SKUS, isUnlockSku } from "@/lib/desk/chat-plans";
 import { clientSafeErrorMessage } from "@/lib/security/redact";
 
 export const runtime = "nodejs";
 
+// REVIEW é legado (acesso sem prazo): só existe em pedidos antigos, não se compra mais.
 const bodySchema = z.object({
-  sku: z.enum(["ANALYSIS", "CHAT_EXTENSION", "REVIEW"]),
+  sku: z.enum(["ANALYSIS", "PREMIUM", "CHAT_EXTENSION"]),
   analysisId: z.string().min(1).optional().nullable(),
   currency: z.enum(["BRL", "USD"]).optional(),
   locale: z.enum(["pt", "en"]).optional(),
-  cpfCnpj: z.string().max(18).optional().nullable(),
-  billingType: z.enum(["PIX", "CREDIT_CARD", "UNDEFINED"]).optional(),
 });
 
 export async function GET(request: Request) {
@@ -48,18 +49,39 @@ export async function GET(request: Request) {
   const sku = searchParams.get("sku");
   const analysisId = searchParams.get("analysisId");
 
-  if (sku === "ANALYSIS" || sku === "CHAT_EXTENSION" || sku === "REVIEW") {
+  if (
+    sku === "ANALYSIS" ||
+    sku === "PREMIUM" ||
+    sku === "CHAT_EXTENSION" ||
+    sku === "REVIEW"
+  ) {
     const order = await findReusableOrder({
       userId: session.user.id,
       sku,
       analysisId: analysisId || null,
     });
+    // Cotação do servidor: no Premium, quem já pagou o Essencial vê só a diferença.
+    const listed = await resolvePriceCentsForSku(sku, market.currency);
+    const upgradeCents =
+      sku === "PREMIUM"
+        ? await premiumUpgradeAmountCents({
+            userId: session.user.id,
+            analysisId: analysisId || null,
+            currency: market.currency,
+            premiumAmountCents: listed.amountCents,
+          })
+        : null;
     return NextResponse.json({
       enabled: paymentsEnabled(),
       provider: paymentProvider(),
       currency: market.currency,
       locale: market.locale,
       order: order ? serializePaymentOrder(order) : null,
+      quote: {
+        amountCents: upgradeCents ?? listed.amountCents,
+        currency: market.currency,
+        upgrade: upgradeCents !== null,
+      },
     });
   }
 
@@ -82,7 +104,7 @@ export async function GET(request: Request) {
   const orphans = await prisma.paymentOrder.findMany({
     where: {
       userId: session.user.id,
-      sku: "ANALYSIS",
+      sku: { in: [...UNLOCK_SKUS] },
       status: "PAID",
       analysisId: null,
     },
@@ -148,34 +170,33 @@ export async function POST(request: Request) {
     );
   }
 
-  const provider = paymentProvider();
-  const { sku, analysisId, billingType } = parsed.data;
+  const { sku, analysisId } = parsed.data;
   const requestedLocale = normalizeLocale(parsed.data.locale);
   // Moeda é determinada exclusivamente pela localização/país da visitante (desacoplada do idioma PT/EN).
   const currency = detectedMarket.currency;
   const locale = requestedLocale ?? detectedMarket.locale;
   const isEn = locale === "en";
 
-  if (provider === "asaas" && currency !== "BRL") {
-    return NextResponse.json(
-      {
-        error: isEn
-          ? "USD checkout is currently unavailable. Please try again shortly."
-          : "Checkout em USD indisponível neste provedor.",
+  if (isUnlockSku(sku) && analysisId) {
+    const alreadyPremium = await prisma.paymentOrder.findFirst({
+      where: {
+        userId: session.user.id,
+        analysisId,
+        sku: "PREMIUM",
+        status: "PAID",
       },
-      { status: 400 },
-    );
-  }
-
-  let normalizedCpfCnpj: string | null = null;
-  if (provider === "asaas") {
-    normalizedCpfCnpj = normalizeCpfCnpj(parsed.data.cpfCnpj || "");
-    if (normalizedCpfCnpj.length !== 11 && normalizedCpfCnpj.length !== 14) {
-      return NextResponse.json({ error: "CPF/CNPJ inválido." }, { status: 400 });
+      select: { id: true },
+    });
+    if (alreadyPremium && sku === "ANALYSIS") {
+      return NextResponse.json(
+        {
+          error: isEn
+            ? "This analysis is already Premium."
+            : "Esta análise já é Premium.",
+        },
+        { status: 409 },
+      );
     }
-  }
-
-  if (sku === "ANALYSIS" && analysisId) {
     const analysis = await prisma.analysis.findUnique({
       where: { id: analysisId },
     });
@@ -197,7 +218,7 @@ export async function POST(request: Request) {
     }
   }
 
-  if (sku === "CHAT_EXTENSION" || sku === "REVIEW") {
+  if (sku === "CHAT_EXTENSION") {
     if (!analysisId) {
       return NextResponse.json(
         {
@@ -232,13 +253,10 @@ export async function POST(request: Request) {
       userId: user.id,
       userEmail: user.email,
       userName: user.name,
-      asaasCustomerId: user.asaasCustomerId,
       sku,
       analysisId: analysisId || null,
       currency,
       locale,
-      cpfCnpj: normalizedCpfCnpj,
-      billingType: billingType || "PIX",
       baseUrl: appBaseUrl(request.url),
     });
     const serialized = serializePaymentOrder(order);
@@ -255,8 +273,6 @@ export async function POST(request: Request) {
         err.statusCode && err.statusCode >= 400 && err.statusCode < 500
           ? err.statusCode
           : 502;
-    } else if (err instanceof AsaasError) {
-      status = err.status >= 400 && err.status < 500 ? err.status : 502;
     }
     return NextResponse.json(
       {

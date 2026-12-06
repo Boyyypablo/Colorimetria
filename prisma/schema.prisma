@@ -1,5 +1,7 @@
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Relações em um único SQL (LATERAL JOIN) em vez de BEGIN/DEALLOCATE/N SELECTs/COMMIT no pgbouncer.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {
@@ -67,6 +69,8 @@ enum PaymentSku {
   ANALYSIS
   REVIEW
   CHAT_EXTENSION
+  /// Pacote Premium: cartela + videochamada de 30 min + 30 dias de chat + garantia de reanálise.
+  PREMIUM
 }
 
 enum PaymentOrderStatus {
@@ -79,51 +83,56 @@ enum PaymentOrderStatus {
 }
 
 model User {
-  id            String    @id @default(cuid())
-  email         String    @unique
-  name          String?
-  passwordHash  String
-  role          Role      @default(USER)
+  id               String    @id @default(cuid())
+  email            String    @unique
+  name             String?
+  passwordHash     String
+  role             Role      @default(USER)
   /// Foto de perfil (caminho relativo em uploads/, ex. userId/avatar-….jpg)
-  avatarPath    String?
+  avatarPath       String?
   /// Data de nascimento — idade calculada na UI
-  birthDate     DateTime?
-  city          String?
+  birthDate        DateTime?
+  city             String?
   /// UF brasileira (2 letras) ou região
-  state         String?
+  state            String?
   /// Bio / o que busca na colorimetria (visível à consultora)
-  about         String?
-  /// Customer id no Asaas (legado — reuso entre cobranças).
-  asaasCustomerId String?
+  about            String?
   /// Customer id na Stripe (opcional para reuso entre cobranças).
   stripeCustomerId String?
   /// Segredo TOTP criptografado (AES-256-GCM) para 2FA obrigatório da equipe.
-  totpSecretEnc   String?
-  totpEnabledAt   DateTime?
+  totpSecretEnc    String?
+  totpEnabledAt    DateTime?
   /// Último step de 30s aceito no TOTP (proteção anti-replay).
-  totpLastStep    Int?
-  emailVerifiedAt DateTime?
-  lgpdConsentAt   DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  totpLastStep     Int?
+  emailVerifiedAt  DateTime?
+  lgpdConsentAt    DateTime?
+  /// Equipe desativada no glowing-desk (login recusado, sessões revogadas). Nunca apagar.
+  deactivatedAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  analyses       Analysis[]
-  reviews        ConsultantReview[] @relation("Reviewer")
-  simulationJobs SimulationJob[]
-  accounts       Account[]
-  sessions       Session[]
-  colorProfile   UserColorProfile?
-  feedbackEvents FeedbackEvent[]
-  analysisSamples AnalysisSample[]
-  paymentOrders  PaymentOrder[]
-  deskThreadsAssigned DeskThread[] @relation("DeskThreadAssignee")
-  deskReviewsAssigned DeskReview[] @relation("DeskReviewAssignee")
-  deskMessages        DeskMessage[] @relation("DeskMessageAuthor")
-  deskTransfersFrom   DeskThreadTransfer[] @relation("DeskTransferFrom")
-  deskTransfersTo     DeskThreadTransfer[] @relation("DeskTransferTo")
+  analyses             Analysis[]
+  reviews              ConsultantReview[]    @relation("Reviewer")
+  simulationJobs       SimulationJob[]
+  accounts             Account[]
+  sessions             Session[]
+  colorProfile         UserColorProfile?
+  feedbackEvents       FeedbackEvent[]
+  analysisSamples      AnalysisSample[]
+  paymentOrders        PaymentOrder[]
+  deskThreadsAssigned  DeskThread[]          @relation("DeskThreadAssignee")
+  deskReviewsAssigned  DeskReview[]          @relation("DeskReviewAssignee")
+  deskMessages         DeskMessage[]         @relation("DeskMessageAuthor")
+  deskTransfersFrom    DeskThreadTransfer[]  @relation("DeskTransferFrom")
+  deskTransfersTo      DeskThreadTransfer[]  @relation("DeskTransferTo")
   staffTotpBackupCodes StaffTotpBackupCode[]
   deskSessions         DeskSession[]
-  staffAuditLogs       StaffAuditLog[] @relation("StaffAuditActor")
+  staffAuditLogs       StaffAuditLog[]       @relation("StaffAuditActor")
+  deskQuickReplies     DeskQuickReply[]      @relation("DeskQuickReplyOwner")
+  clientNotes          ClientNote[]          @relation("ClientNoteClient")
+  clientNotesAuthored  ClientNote[]          @relation("ClientNoteAuthor")
+  clientTags           ClientTag[]           @relation("ClientTagClient")
+  clientTagsCreated    ClientTag[]           @relation("ClientTagCreator")
 }
 
 model Account {
@@ -239,7 +248,7 @@ model Analysis {
   @@index([status])
 }
 
-/// Cobrança (1 ANALYSIS = 1 análise; 1 REVIEW = 1 consultoria individual).
+/// Cobrança Stripe (ANALYSIS = libera a cartela; CHAT_EXTENSION = +72h de chat; REVIEW = legado).
 model PaymentOrder {
   id                    String             @id @default(cuid())
   userId                String
@@ -247,19 +256,17 @@ model PaymentOrder {
   amountCents           Int
   currency              String             @default("BRL")
   status                PaymentOrderStatus @default(PENDING)
-  /// Provedor do pagamento: "stripe" (atual) ou "asaas" (legado).
-  provider              String             @default("asaas")
+  /// Provedor do pagamento (único: "stripe").
+  provider              String             @default("stripe")
   stripeSessionId       String?            @unique
   stripePaymentIntentId String?            @unique
-  asaasPaymentId        String?            @unique
-  asaasCustomerId       String?
   billingType           String?
   invoiceUrl            String?
-  pixQrCode             String?            @db.Text
-  pixCopyPaste          String?            @db.Text
   analysisId            String?
   paidAt                DateTime?
   expiresAt             DateTime?
+  /// Dias de chat que este pedido concede, gravados na compra. Null = regra legada (análise sem chat, extensão 72h).
+  chatDays              Int?
   createdAt             DateTime           @default(now())
   updatedAt             DateTime           @updatedAt
 
@@ -401,18 +408,22 @@ model DeskReview {
 
 /// Conversa do desk. Nunca hard-delete: use archivedAt.
 model DeskThread {
-  id                   String           @id @default(cuid())
-  analysisId           String
-  reviewId             String           @unique
-  clientLabel          String
-  status               DeskThreadStatus @default(OPEN)
-  assignedConsultantId String?
-  unreadForConsultant  Int              @default(0)
-  lastMessageAt        DateTime?
+  id                    String           @id @default(cuid())
+  analysisId            String
+  reviewId              String           @unique
+  clientLabel           String
+  status                DeskThreadStatus @default(OPEN)
+  assignedConsultantId  String?
+  unreadForConsultant   Int              @default(0)
+  lastMessageAt         DateTime?
+  /// Última leitura da cliente (substitui autoReport.clientRead).
+  clientLastReadAt      DateTime?
+  /// Último aviso por e-mail de resposta da consultora (no máximo 1 a cada 30 min).
+  clientEmailNotifiedAt DateTime?
   /// Arquivada some da lista ativa; histórico permanece.
-  archivedAt           DateTime?
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
+  archivedAt            DateTime?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
 
   review             DeskReview           @relation(fields: [reviewId], references: [id], onDelete: Restrict)
   assignedConsultant User?                @relation("DeskThreadAssignee", fields: [assignedConsultantId], references: [id], onDelete: SetNull)
@@ -425,18 +436,21 @@ model DeskThread {
 }
 
 model DeskMessage {
-  id            String          @id @default(cuid())
-  threadId      String
-  role          DeskMessageRole
-  body          String
-  attachments   Json?
-  externalLinks Json?
-  authorId      String?
-  createdAt     DateTime        @default(now())
+  id             String          @id @default(cuid())
+  threadId       String
+  role           DeskMessageRole
+  body           String
+  attachments    Json?
+  externalLinks  Json?
+  authorId       String?
+  /// Chave de idempotência do envio (cliente ou equipe); única por conversa.
+  idempotencyKey String?
+  createdAt      DateTime        @default(now())
 
   thread DeskThread @relation(fields: [threadId], references: [id], onDelete: Restrict)
   author User?      @relation("DeskMessageAuthor", fields: [authorId], references: [id], onDelete: SetNull)
 
+  @@unique([threadId, idempotencyKey])
   @@index([threadId, createdAt])
 }
 
@@ -512,4 +526,50 @@ model StaffAuditLog {
 
   @@index([actorId, createdAt])
   @@index([action, createdAt])
+}
+
+/// Respostas rápidas do desk. ownerId nulo = modelo da equipe (editado por ADMIN).
+model DeskQuickReply {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  ownerId   String?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner User? @relation("DeskQuickReplyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, sortOrder])
+}
+
+/// Nota interna sobre a cliente (vale para todas as análises dela). Nunca visível à cliente.
+model ClientNote {
+  id        String   @id @default(cuid())
+  clientId  String
+  authorId  String?
+  body      String
+  pinned    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client User  @relation("ClientNoteClient", fields: [clientId], references: [id], onDelete: Cascade)
+  author User? @relation("ClientNoteAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([clientId, createdAt])
+}
+
+/// Etiqueta interna da cliente (ex.: "VIP", "noiva"). Nunca visível à cliente.
+model ClientTag {
+  id          String   @id @default(cuid())
+  clientId    String
+  label       String
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  client    User  @relation("ClientTagClient", fields: [clientId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("ClientTagCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([clientId, label])
+  @@index([label])
 }

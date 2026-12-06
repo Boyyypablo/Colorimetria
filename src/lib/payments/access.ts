@@ -62,7 +62,9 @@ export async function resolveAnalysisAccess(input: {
     select: { sku: true },
   });
 
-  const hasPaidAnalysis = orders.some((o) => o.sku === "ANALYSIS");
+  const hasPaidAnalysis = orders.some(
+    (o) => o.sku === "ANALYSIS" || o.sku === "PREMIUM",
+  );
   const hasPaidReview = orders.some((o) => o.sku === "REVIEW");
 
   const state = evaluateAnalysisAccess({

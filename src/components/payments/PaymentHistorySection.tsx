@@ -9,7 +9,7 @@ import {
 
 export type PaymentHistoryItem = {
   id: string;
-  sku: "ANALYSIS" | "CHAT_EXTENSION" | "REVIEW";
+  sku: "ANALYSIS" | "PREMIUM" | "CHAT_EXTENSION" | "REVIEW";
   amountCents: number;
   currency?: string;
   status: string;
@@ -51,18 +51,18 @@ function billingLabel(
     }
     return isEn ? "Card, Pix or Link (Stripe)" : "Cartão, Pix ou Link (Stripe)";
   }
-  if (billingType === "PIX") return "Pix";
-  if (billingType === "CREDIT_CARD") return isEn ? "Card" : "Cartão";
-  if (billingType === "UNDEFINED") return isEn ? "Pix or card" : "Pix ou cartão";
-  return billingType;
+  return "";
 }
 
 function skuTitle(sku: PaymentHistoryItem["sku"], isEn: boolean): string {
   if (sku === "ANALYSIS") {
-    return isEn ? "Full color reading & palette" : "Avaliação completa e cartela";
+    return isEn ? "Essential color analysis" : "Colorimetria Essencial";
+  }
+  if (sku === "PREMIUM") {
+    return isEn ? "Premium color analysis" : "Colorimetria Premium";
   }
   if (sku === "CHAT_EXTENSION") {
-    return isEn ? "3 days of specialist chat" : "3 dias de chat com consultora";
+    return isEn ? "Specialist chat extension" : "Extensão do chat com consultora";
   }
   return isEn ? "1-on-1 Color Consultation" : "Consultoria individual";
 }
@@ -187,7 +187,8 @@ export function PaymentHistorySection({
                           ? "View reading"
                           : "Ver leitura"}
                     </Link>
-                  ) : order.sku === "ANALYSIS" && order.status === "PAID" ? (
+                  ) : (order.sku === "ANALYSIS" || order.sku === "PREMIUM") &&
+                    order.status === "PAID" ? (
                     <Link
                       href={`/analyze?orderId=${order.id}`}
                       className="btn btn-primary"

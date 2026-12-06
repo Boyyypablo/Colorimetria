@@ -8,10 +8,18 @@ import {
   normalizeCurrency,
   type AppCurrency,
 } from "@/lib/i18n/locale";
+import {
+  CHAT_WINDOW_DAYS,
+  CONSULTANT_RESPONSE_HOURS,
+  PREMIUM_CHAT_DAYS,
+  PREMIUM_VIDEO_CALL_MINUTES,
+} from "@/lib/desk/chat-plans";
+
+export type CheckoutSku = "ANALYSIS" | "PREMIUM" | "CHAT_EXTENSION" | "REVIEW";
 
 export type PaymentOrderView = {
   id: string;
-  sku: "ANALYSIS" | "CHAT_EXTENSION" | "REVIEW";
+  sku: CheckoutSku;
   provider?: string;
   amountCents: number;
   currency: string;
@@ -20,8 +28,6 @@ export type PaymentOrderView = {
   checkoutUrl?: string | null;
   invoiceUrl: string | null;
   stripeSessionId?: string | null;
-  pixQrCode: string | null;
-  pixCopyPaste: string | null;
   analysisId: string | null;
   paidAt: string | null;
   expiresAt: string | null;
@@ -30,19 +36,28 @@ export type PaymentOrderView = {
 
 type Config = {
   enabled: boolean;
-  provider?: "stripe" | "asaas";
+  provider?: "stripe";
   locale?: "pt" | "en";
   currency?: AppCurrency;
   analysisPriceCents: number;
   chatExtensionPriceCents: number;
   reviewPriceCents: number;
   analysisPriceLabel: string;
+  analysisListPriceLabel?: string | null;
+  premiumPriceLabel?: string;
   chatExtensionPriceLabel: string;
   reviewPriceLabel: string;
 };
 
+/** Valor cotado pelo servidor para esta compra (ex.: upgrade Premium = só a diferença). */
+type Quote = {
+  amountCents: number;
+  currency: string;
+  upgrade?: boolean;
+};
+
 type Props = {
-  sku: "ANALYSIS" | "CHAT_EXTENSION" | "REVIEW";
+  sku: CheckoutSku;
   analysisId?: string;
   title?: string;
   compact?: boolean;
@@ -77,6 +92,7 @@ export function PaymentCheckout({
   const [configError, setConfigError] = useState(false);
   const [configReloadTick, setConfigReloadTick] = useState(0);
   const [order, setOrder] = useState<PaymentOrderView | null>(null);
+  const [quote, setQuote] = useState<Quote | null>(null);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +102,7 @@ export function PaymentCheckout({
 
   const onPaidCalledRef = useRef<string | null>(null);
   const isRenewal = sku === "CHAT_EXTENSION" || sku === "REVIEW";
+  const isPremium = sku === "PREMIUM";
 
   const notifyPaidOnce = useCallback(
     (paidOrder: PaymentOrderView) => {
@@ -201,6 +218,7 @@ export function PaymentCheckout({
       if (analysisId) qs.set("analysisId", analysisId);
       const res = await fetch(`/api/payments?${qs}`, { cache: "no-store" });
       const data = await res.json();
+      if (!cancelled && data.quote) setQuote(data.quote as Quote);
       if (cancelled || !data.order) return;
       const existing = data.order as PaymentOrderView;
       setOrder(existing);
@@ -327,22 +345,42 @@ export function PaymentCheckout({
       ? (normalizeCurrency(order.currency) ?? currency)
       : (config?.currency ?? currency);
 
+  const quoteMatches =
+    quote && normalizeCurrency(quote.currency) === (config?.currency ?? currency);
+  const isUpgrade = isPremium && Boolean(quote?.upgrade && quoteMatches);
+
   const priceLabel =
     order && (hasOpenOrder || order.status === "PAID")
       ? formatMoneyFromCents(order.amountCents, effectiveCurrency)
-      : sku === "ANALYSIS"
-        ? config?.analysisPriceLabel || ""
-        : config?.chatExtensionPriceLabel || config?.reviewPriceLabel || "";
+      : quote && quoteMatches
+        ? formatMoneyFromCents(quote.amountCents, effectiveCurrency)
+        : sku === "ANALYSIS"
+          ? config?.analysisPriceLabel || ""
+          : isPremium
+            ? config?.premiumPriceLabel || ""
+            : config?.chatExtensionPriceLabel || config?.reviewPriceLabel || "";
+
+  // "de R$ 197" só antes de existir pedido (o pedido guarda o valor que vale).
+  const listPriceLabel =
+    sku === "ANALYSIS" && !order ? (config?.analysisListPriceLabel ?? null) : null;
 
   const heading =
     title ||
     (sku === "ANALYSIS"
       ? isEn
-        ? `Your complete personal color analysis${priceLabel ? ` — ${priceLabel}` : ""}`
-        : `Sua avaliação completa de colorimetria${priceLabel ? ` — ${priceLabel}` : ""}`
-      : isEn
-        ? `3 days of specialist chat${priceLabel ? ` — ${priceLabel}` : ""}`
-        : `3 dias de chat com consultora${priceLabel ? ` — ${priceLabel}` : ""}`);
+        ? "Essential color analysis"
+        : "Colorimetria Essencial"
+      : isPremium
+        ? isUpgrade
+          ? isEn
+            ? "Upgrade to Premium"
+            : "Upgrade para o Premium"
+          : isEn
+            ? "Premium color analysis"
+            : "Colorimetria Premium"
+        : isEn
+          ? `+${CHAT_WINDOW_DAYS} days of specialist chat`
+          : `+${CHAT_WINDOW_DAYS} dias de chat com consultora`);
 
   if (order?.status === "PAID") {
     return (
@@ -356,11 +394,15 @@ export function PaymentCheckout({
         <p className="pay-box__hint">
           {isRenewal
             ? isEn
-              ? "All set. Three days (72h) of specialist chat are open, starting now."
-              : "Tudo certo. Seus 3 dias (72h) de chat com a consultora estão abertos a partir de agora."
-            : isEn
-              ? "All set. Your full color reading and palette are now open."
-              : "Tudo certo. Sua avaliação completa e sua cartela já estão abertas."}
+              ? `All set. ${CHAT_WINDOW_DAYS} more days of specialist chat are open.`
+              : `Tudo certo. Mais ${CHAT_WINDOW_DAYS} dias de chat com a consultora estão abertos.`
+            : isPremium
+              ? isEn
+                ? `All set. You're Premium: ${PREMIUM_CHAT_DAYS} days of chat are open. Your consultant will schedule the video call with you in the chat.`
+                : `Tudo certo. Você é Premium: ${PREMIUM_CHAT_DAYS} dias de chat abertos. A consultora combina a videochamada com você pelo chat.`
+              : isEn
+                ? `All set. Your palette is open, plus ${CHAT_WINDOW_DAYS} days of chat with your consultant.`
+                : `Tudo certo. Sua cartela está aberta, com ${CHAT_WINDOW_DAYS} dias de chat com a consultora.`}
         </p>
       </div>
     );
@@ -369,26 +411,40 @@ export function PaymentCheckout({
   const benefits = isRenewal
     ? isEn
       ? [
-          "3 days (72 hours) of 1-on-1 chat with your specialist",
-          "Guidance on clothes, makeup, hair, and pieces you own",
+          `${CHAT_WINDOW_DAYS} more days of 1-on-1 chat with your specialist`,
+          `Replies within ${CONSULTANT_RESPONSE_HOURS}h`,
           "Conversation history kept open to reread anytime",
         ]
       : [
-          "3 dias (72 horas) de chat individual com consultora",
-          "Dúvidas sobre roupas, maquiagem, cabelo e peças do seu armário",
+          `Mais ${CHAT_WINDOW_DAYS} dias de chat individual com a consultora`,
+          `Resposta em até ${CONSULTANT_RESPONSE_HOURS}h`,
           "Histórico da conversa salvo para reler quando quiser",
         ]
-    : isEn
-      ? [
-          "Your season among the 12 palettes",
-          "Interactive Wear × Avoid mirror & 9:16 pocket palette",
-          "Tailored guide for clothes, makeup, hair, and shopping",
-        ]
-      : [
-          "Sua estação entre as 12 cartelas",
-          "Espelho interativo Usar × Evitar e cartela de bolso 9:16",
-          "Guia completo de roupas, maquiagem, cabelo e compras",
-        ];
+    : isPremium
+      ? isEn
+        ? [
+            isUpgrade ? "Everything you already have, plus:" : "Everything in Essential, plus:",
+            `${PREMIUM_VIDEO_CALL_MINUTES}-minute video call with your consultant`,
+            `${PREMIUM_CHAT_DAYS} days of chat (replies within ${CONSULTANT_RESPONSE_HOURS}h)`,
+            "Re-analysis guarantee: if your season doesn't feel right, we redo it",
+          ]
+        : [
+            isUpgrade ? "Tudo o que você já tem, mais:" : "Tudo do Essencial, mais:",
+            `Videochamada de ${PREMIUM_VIDEO_CALL_MINUTES} min com a consultora`,
+            `${PREMIUM_CHAT_DAYS} dias de chat (resposta em até ${CONSULTANT_RESPONSE_HOURS}h)`,
+            "Garantia de reanálise: se a estação não te convencer, refazemos",
+          ]
+      : isEn
+        ? [
+            "Your season among the 12 palettes, checked by a consultant",
+            "Interactive mirror, pocket palette and outfits by occasion",
+            `${CHAT_WINDOW_DAYS} days of chat with a human consultant (replies within ${CONSULTANT_RESPONSE_HOURS}h)`,
+          ]
+        : [
+            "Sua estação entre as 12 cartelas, conferida por consultora",
+            "Espelho interativo, cartela de bolso e looks por ocasião",
+            `${CHAT_WINDOW_DAYS} dias de chat com consultora humana (resposta em até ${CONSULTANT_RESPONSE_HOURS}h)`,
+          ];
 
   const isConfirmingReturn = returnNotice === "success_syncing";
   const ctaDisabled = loading || !config || !priceLabel || isConfirmingReturn;
@@ -411,11 +467,15 @@ export function PaymentCheckout({
             : `Continuar pagamento — ${priceLabel}`
           : isRenewal
             ? isEn
-              ? `Unlock 3 days of chat · ${priceLabel}`
-              : `Liberar 3 dias de chat · ${priceLabel}`
-            : isEn
-              ? `Unlock my color analysis · ${priceLabel}`
-              : `Liberar minha avaliação · ${priceLabel}`;
+              ? `Add ${CHAT_WINDOW_DAYS} days of chat · ${priceLabel}`
+              : `Liberar +${CHAT_WINDOW_DAYS} dias de chat · ${priceLabel}`
+            : isPremium
+              ? isEn
+                ? `${isUpgrade ? "Upgrade" : "Go Premium"} · ${priceLabel}`
+                : `${isUpgrade ? "Fazer upgrade" : "Quero o Premium"} · ${priceLabel}`
+              : isEn
+                ? `Unlock my color analysis · ${priceLabel}`
+                : `Liberar minha avaliação · ${priceLabel}`;
 
   return (
     <div className={`pay-box${compact ? " pay-box--compact" : ""}`}>
@@ -428,16 +488,39 @@ export function PaymentCheckout({
         </span>
       </p>
       <h2 className="pay-box__title">{heading}</h2>
+      {priceLabel ? (
+        <p className="pay-box__price">
+          {listPriceLabel ? (
+            <s className="pay-box__price-list">
+              {isEn ? `was ${listPriceLabel}` : `de ${listPriceLabel}`}
+            </s>
+          ) : null}
+          <strong>{listPriceLabel ? (isEn ? `now ${priceLabel}` : `por ${priceLabel}`) : priceLabel}</strong>
+          {listPriceLabel ? (
+            <span className="pay-box__price-tag">
+              {isEn ? "Launch price" : "Preço de lançamento"}
+            </span>
+          ) : isUpgrade ? (
+            <span className="pay-box__price-tag">
+              {isEn ? "You only pay the difference" : "Você paga só a diferença"}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
       {!compact ? (
         <>
           <p className="pay-box__hint">
             {isRenewal
               ? isEn
-                ? "One payment opens 3 days (72h) of private chat with your specialist, counted from confirmation."
-                : "Um pagamento avulso abre 3 dias (72h) de chat individual com a sua consultora, contados desde a confirmação."
-              : isEn
-                ? "One payment unlocks your full reading, personal palette, and shopping tools (consultant chat is optional and added separately)."
-                : "Um pagamento único libera sua avaliação completa, cartela pessoal e ferramentas de compra (o chat com consultora é opcional e contratado à parte)."}
+                ? `One payment adds ${CHAT_WINDOW_DAYS} days of private chat with your specialist. If your chat is still open, the days are added to the end.`
+                : `Um pagamento avulso soma ${CHAT_WINDOW_DAYS} dias de chat com a sua consultora. Se o chat ainda estiver aberto, os dias entram no fim do prazo atual.`
+              : isPremium
+                ? isEn
+                  ? "For when you want to talk it through live: the consultant reviews your palette with you on video."
+                  : "Para quem quer conversar ao vivo: a consultora repassa a cartela com você por vídeo."
+                : isEn
+                  ? `One payment unlocks your full reading, personal palette and tools, with ${CHAT_WINDOW_DAYS} days of chat with a human consultant.`
+                  : `Um pagamento único libera sua avaliação completa, cartela pessoal e ferramentas, com ${CHAT_WINDOW_DAYS} dias de chat com consultora humana.`}
           </p>
 
           <ul className="pay-box__benefits">
@@ -463,8 +546,8 @@ export function PaymentCheckout({
         <div className="pay-box__notice pay-box__notice--info" role="status">
           {isRenewal
             ? isEn
-              ? "Confirming your payment. When it clears, 3 days of chat open."
-              : "Confirmando o pagamento. Quando a confirmação chegar, seus 3 dias de chat abrem."
+              ? `Confirming your payment. When it clears, ${CHAT_WINDOW_DAYS} more days of chat open.`
+              : `Confirmando o pagamento. Quando a confirmação chegar, mais ${CHAT_WINDOW_DAYS} dias de chat abrem.`
             : isEn
               ? "Confirming your payment. When it clears, your palette opens."
               : "Confirmando o pagamento. Quando a confirmação chegar, sua cartela abre."}
@@ -534,11 +617,11 @@ export function PaymentCheckout({
       <p className="pay-box__legal">
         {effectiveCurrency === "BRL"
           ? isEn
-            ? "Billed in Brazilian reais (BRL). In Brazil, online purchases carry a 7-day statutory withdrawal period (CDC, art. 49). Your specialist chat runs for 72 hours per unlock."
-            : "No Brasil, você tem 7 dias corridos após a compra para pedir cancelamento e reembolso integral (CDC, art. 49). Esse prazo é da compra. O chat com a consultora dura 72 horas por liberação."
+            ? "Billed in Brazilian reais (BRL). In Brazil, online purchases carry a 7-day statutory withdrawal period (CDC, art. 49). The chat days count from payment confirmation."
+            : "No Brasil, você tem 7 dias corridos após a compra para pedir cancelamento e reembolso integral (CDC, art. 49). Esse prazo é da compra. Os dias de chat contam a partir da confirmação do pagamento."
           : isEn
-            ? "Prices in US dollars (USD). The 3 days are your time with a specialist. Any refund period is the one shown at checkout."
-            : "Valores convertidos para dólares americanos (USD). Os 3 dias são o período de chat com sua consultora."}
+            ? "Prices in US dollars (USD). The chat days are your time with a specialist. Any refund period is the one shown at checkout."
+            : "Valores convertidos para dólares americanos (USD). Os dias de chat são o período com sua consultora."}
       </p>
     </div>
   );

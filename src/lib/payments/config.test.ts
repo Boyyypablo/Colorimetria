@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  brlAnalysisListPriceCents,
   formatBrlFromCents,
   formatPriceFromCents,
   paymentProvider,
@@ -31,16 +32,11 @@ describe("payments config (BRL base + USD convertido)", () => {
     expect(paymentsEnabled()).toBe(false);
   });
 
-  it("usa stripe como provedor padrão e aceita asaas explicitamente", () => {
-    delete process.env.PAYMENT_PROVIDER;
+  it("stripe é o único provedor de pagamento", () => {
     expect(paymentProvider()).toBe("stripe");
-    process.env.PAYMENT_PROVIDER = "stripe";
-    expect(paymentProvider()).toBe("stripe");
-    process.env.PAYMENT_PROVIDER = "asaas";
-    expect(paymentProvider()).toBe("asaas");
   });
 
-  it("preços default: BRL R$ 150 / R$ 70 e USD convertido a partir do BRL", () => {
+  it("preços default: Essencial R$ 147 (de R$ 197), Premium R$ 397, extensão R$ 49 e USD convertido", () => {
     delete process.env.PAYMENT_PRICE_ANALYSIS_CENTS_BRL;
     delete process.env.PAYMENT_PRICE_ANALYSIS_CENTS_USD;
     delete process.env.PAYMENT_PRICE_ANALYSIS_CENTS;
@@ -49,17 +45,31 @@ describe("payments config (BRL base + USD convertido)", () => {
     delete process.env.PAYMENT_PRICE_REVIEW_CENTS_BRL;
     delete process.env.PAYMENT_PRICE_REVIEW_CENTS_USD;
     delete process.env.PAYMENT_PRICE_REVIEW_CENTS;
-    delete process.env.ASAAS_ANALYSIS_PRICE_CENTS;
-    delete process.env.ASAAS_REVIEW_PRICE_CENTS;
+    delete process.env.PAYMENT_PRICE_PREMIUM_CENTS_BRL;
+    delete process.env.PAYMENT_PRICE_ANALYSIS_LIST_CENTS_BRL;
     process.env.BRL_TO_USD_RATE = "0.175";
 
-    expect(priceCentsForSku("ANALYSIS", "BRL")).toBe(15000);
-    expect(priceCentsForSku("CHAT_EXTENSION", "BRL")).toBe(7000);
-    expect(priceCentsForSku("REVIEW", "BRL")).toBe(7000);
+    expect(priceCentsForSku("ANALYSIS", "BRL")).toBe(14700);
+    expect(priceCentsForSku("PREMIUM", "BRL")).toBe(39700);
+    expect(priceCentsForSku("CHAT_EXTENSION", "BRL")).toBe(4900);
+    expect(brlAnalysisListPriceCents()).toBe(19700);
 
-    // 150 * 0.175 = 26.25 -> US$ 26 (2600); 70 * 0.175 = 12.25 -> US$ 12 (1200)
+    // 147 * 0.175 = 25.7 -> US$ 26; 397 * 0.175 = 69.5 -> US$ 69/70; 49 * 0.175 = 8.6 -> US$ 9
     expect(priceCentsForSku("ANALYSIS", "USD")).toBe(2600);
-    expect(priceCentsForSku("CHAT_EXTENSION", "USD")).toBe(1200);
+    expect(priceCentsForSku("CHAT_EXTENSION", "USD")).toBe(900);
+  });
+
+  it("nomes antigos de env (oferta R$ 150 / R$ 70) são ignorados; âncora some quando o preço sobe", () => {
+    process.env.PAYMENT_PRICE_ANALYSIS_CENTS = "15000";
+    process.env.PAYMENT_PRICE_REVIEW_CENTS = "7000";
+    process.env.STRIPE_PRICE_REVIEW_BRL = "price_old_review";
+    expect(priceCentsForSku("ANALYSIS", "BRL")).toBe(14700);
+    expect(priceCentsForSku("CHAT_EXTENSION", "BRL")).toBe(4900);
+    expect(stripePriceIdForSku("CHAT_EXTENSION", "BRL")).toBeNull();
+
+    process.env.PAYMENT_PRICE_ANALYSIS_CENTS_BRL = "19700";
+    expect(brlAnalysisListPriceCents()).toBeNull();
+    expect(publicPaymentsConfig({ currency: "BRL" }).analysisListPriceLabel).toBeNull();
   });
 
   it("respeita overrides opcionais por moeda nas env vars", () => {
@@ -104,11 +114,10 @@ describe("payments config (BRL base + USD convertido)", () => {
   it("publicPaymentsConfig mantém idioma desacoplado de moeda e não vaza secrets", () => {
     process.env.PAYMENTS_ENABLED = "true";
     process.env.BRL_TO_USD_RATE = "0.2";
-    process.env.ASAAS_API_KEY = "secret-should-not-appear";
     process.env.STRIPE_SECRET_KEY = "sk_test_fake_secret_should_not_appear";
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_fake_secret_should_not_appear";
 
-    // Visitante no Brasil escolheu inglês -> locale EN mas moeda BRL (R$ 150 / R$ 70)
+    // Visitante no Brasil escolheu inglês -> locale EN mas moeda BRL (R$ 147 de R$ 197 / R$ 49)
     const cfgEnBr = publicPaymentsConfig({
       locale: "en",
       currency: "BRL",
@@ -117,18 +126,22 @@ describe("payments config (BRL base + USD convertido)", () => {
     expect(cfgEnBr.enabled).toBe(true);
     expect(cfgEnBr.locale).toBe("en");
     expect(cfgEnBr.currency).toBe("BRL");
-    expect(cfgEnBr.analysisPriceLabel).toBe("R$ 150");
-    expect(cfgEnBr.chatExtensionPriceLabel).toBe("R$ 70");
+    expect(cfgEnBr.analysisPriceLabel).toBe("R$ 147");
+    expect(cfgEnBr.analysisListPriceLabel).toBe("R$ 197");
+    expect(cfgEnBr.premiumPriceLabel).toBe("R$ 397");
+    expect(cfgEnBr.chatExtensionPriceLabel).toBe("R$ 49");
+    expect(cfgEnBr.chatWindowDays).toBe(7);
+    expect(cfgEnBr.premiumChatDays).toBe(30);
 
-    // Visitante nos EUA -> USD convertido de BRL com taxa 0.2 (US$ 30 / US$ 14)
+    // Visitante nos EUA -> USD convertido de BRL com taxa 0.2 (147 -> US$ 29 / 49 -> US$ 10)
     const cfgUs = publicPaymentsConfig({
       locale: "en",
       currency: "USD",
       country: "US",
     });
     expect(cfgUs.currency).toBe("USD");
-    expect(cfgUs.analysisPriceLabel).toBe("US$ 30");
-    expect(cfgUs.chatExtensionPriceLabel).toBe("US$ 14");
+    expect(cfgUs.analysisPriceLabel).toBe("US$ 29");
+    expect(cfgUs.chatExtensionPriceLabel).toBe("US$ 10");
 
     const serialized = JSON.stringify({ cfgEnBr, cfgUs });
     expect(serialized).not.toContain("secret-should-not-appear");

@@ -11,16 +11,40 @@ import {
   getCachedOrFallbackBrlToUsdRate,
   type FxRateResult,
 } from "@/lib/payments/fx";
+import {
+  CHAT_WINDOW_DAYS,
+  CHAT_WINDOW_HOURS,
+  CONSULTANT_RESPONSE_HOURS,
+  PREMIUM_CHAT_DAYS,
+  PREMIUM_VIDEO_CALL_MINUTES,
+} from "@/lib/desk/chat-plans";
 
-export type PaymentProviderName = "stripe" | "asaas";
+/** Provedor único de pagamento: Stripe Hosted Checkout. */
+export type PaymentProviderName = "stripe";
 
+/**
+ * Preços em centavos de BRL (dez/2026):
+ * - ANALYSIS (Essencial): R$ 147 de lançamento, ancorado em "de R$ 197" (preço cheio).
+ *   Fim do lançamento: definir PAYMENT_PRICE_ANALYSIS_CENTS_BRL=19700 (a âncora some sozinha).
+ * - PREMIUM: R$ 397 (videochamada + 30 dias de chat + garantia de reanálise).
+ * - CHAT_EXTENSION: R$ 49 por +7 dias.
+ */
 export const DEFAULT_BRL_PRICES_CENTS = {
-  ANALYSIS: 15000,
-  CHAT_EXTENSION: 7000,
+  ANALYSIS: 14700,
+  PREMIUM: 39700,
+  CHAT_EXTENSION: 4900,
 } as const;
 
-export const CHAT_WINDOW_DAYS = 3;
-export const CHAT_WINDOW_HOURS = 72;
+/** Preço "de" (âncora) do Essencial. Só aparece quando é maior que o preço cobrado. */
+export const DEFAULT_BRL_ANALYSIS_LIST_PRICE_CENTS = 19700;
+
+export {
+  CHAT_WINDOW_DAYS,
+  CHAT_WINDOW_HOURS,
+  CONSULTANT_RESPONSE_HOURS,
+  PREMIUM_CHAT_DAYS,
+  PREMIUM_VIDEO_CALL_MINUTES,
+};
 
 /** Feature flag — com false, gates liberam (dev/demo). */
 export function paymentsEnabled(): boolean {
@@ -28,8 +52,6 @@ export function paymentsEnabled(): boolean {
 }
 
 export function paymentProvider(): PaymentProviderName {
-  const raw = process.env.PAYMENT_PROVIDER?.trim().toLowerCase();
-  if (raw === "asaas") return "asaas";
   return "stripe";
 }
 
@@ -54,14 +76,17 @@ export function stripePriceIdForSku(
         ? process.env.STRIPE_PRICE_ANALYSIS_USD
         : (process.env.STRIPE_PRICE_ANALYSIS_BRL ??
           process.env.STRIPE_PRICE_ANALYSIS);
-  } else if (sku === "CHAT_EXTENSION") {
+  } else if (sku === "PREMIUM") {
     raw =
       currency === "USD"
-        ? (process.env.STRIPE_PRICE_CHAT_EXTENSION_USD ??
-          process.env.STRIPE_PRICE_REVIEW_USD)
-        : (process.env.STRIPE_PRICE_CHAT_EXTENSION_BRL ??
-          process.env.STRIPE_PRICE_REVIEW_BRL ??
-          process.env.STRIPE_PRICE_REVIEW);
+        ? process.env.STRIPE_PRICE_PREMIUM_USD
+        : process.env.STRIPE_PRICE_PREMIUM_BRL;
+  } else if (sku === "CHAT_EXTENSION") {
+    // Sem fallback para STRIPE_PRICE_REVIEW*: esses Price IDs eram da oferta antiga (R$ 70 / 72h).
+    raw =
+      currency === "USD"
+        ? process.env.STRIPE_PRICE_CHAT_EXTENSION_USD
+        : process.env.STRIPE_PRICE_CHAT_EXTENSION_BRL;
   } else {
     raw =
       currency === "USD"
@@ -97,23 +122,6 @@ export function appBaseUrl(requestUrl?: string): string {
   return "http://localhost:3000";
 }
 
-export function asaasBaseUrl(): string {
-  return (
-    process.env.ASAAS_BASE_URL?.replace(/\/$/, "") ||
-    "https://sandbox.asaas.com/api/v3"
-  );
-}
-
-export function asaasApiKey(): string | null {
-  const key = process.env.ASAAS_API_KEY?.trim();
-  return key || null;
-}
-
-export function asaasWebhookToken(): string | null {
-  const token = process.env.ASAAS_WEBHOOK_TOKEN?.trim();
-  return token || null;
-}
-
 function parsePositiveCentsOrNull(raw: string | undefined): number | null {
   if (raw == null || raw.trim() === "") return null;
   const n = Number(raw);
@@ -124,26 +132,41 @@ function parsePositiveCents(raw: string | undefined, fallback: number): number {
   return parsePositiveCentsOrNull(raw) ?? fallback;
 }
 
+/**
+ * Override só pelos nomes com sufixo _BRL. Os nomes antigos sem sufixo
+ * (PAYMENT_PRICE_ANALYSIS_CENTS / PAYMENT_PRICE_REVIEW_CENTS) fixavam a oferta antiga e são ignorados.
+ */
 export function brlPriceCentsForSku(sku: PaymentSku): number {
   if (sku === "ANALYSIS") {
-    const raw =
-      process.env.PAYMENT_PRICE_ANALYSIS_CENTS_BRL ??
-      process.env.PAYMENT_PRICE_ANALYSIS_CENTS ??
-      process.env.ASAAS_ANALYSIS_PRICE_CENTS;
-    return parsePositiveCents(raw, DEFAULT_BRL_PRICES_CENTS.ANALYSIS);
+    return parsePositiveCents(
+      process.env.PAYMENT_PRICE_ANALYSIS_CENTS_BRL,
+      DEFAULT_BRL_PRICES_CENTS.ANALYSIS,
+    );
   }
+  if (sku === "PREMIUM") {
+    return parsePositiveCents(
+      process.env.PAYMENT_PRICE_PREMIUM_CENTS_BRL,
+      DEFAULT_BRL_PRICES_CENTS.PREMIUM,
+    );
+  }
+  return parsePositiveCents(
+    process.env.PAYMENT_PRICE_CHAT_EXTENSION_CENTS_BRL,
+    DEFAULT_BRL_PRICES_CENTS.CHAT_EXTENSION,
+  );
+}
 
-  const raw =
-    process.env.PAYMENT_PRICE_CHAT_EXTENSION_CENTS_BRL ??
-    process.env.PAYMENT_PRICE_REVIEW_CENTS_BRL ??
-    process.env.PAYMENT_PRICE_REVIEW_CENTS ??
-    process.env.ASAAS_REVIEW_PRICE_CENTS;
-  return parsePositiveCents(raw, DEFAULT_BRL_PRICES_CENTS.CHAT_EXTENSION);
+/** Preço "de" do Essencial em BRL, ou null quando não há desconto a mostrar. */
+export function brlAnalysisListPriceCents(): number | null {
+  const list = parsePositiveCents(
+    process.env.PAYMENT_PRICE_ANALYSIS_LIST_CENTS_BRL,
+    DEFAULT_BRL_ANALYSIS_LIST_PRICE_CENTS,
+  );
+  return list > brlPriceCentsForSku("ANALYSIS") ? list : null;
 }
 
 /**
  * Calcula o preço em centavos para BRL ou USD.
- * - BRL: R$ 150 (15000) e R$ 70 (7000) com override opcional por env.
+ * - BRL: Essencial R$ 147, Premium R$ 397 e extensão R$ 49, com override opcional por env.
  * - USD: respeita override explícito `PAYMENT_PRICE_*_CENTS_USD` se definido;
  *   caso contrário, converte o valor em BRL usando a taxa BRL->USD (cache/ao vivo ou fallback `BRL_TO_USD_RATE`).
  */
@@ -157,13 +180,13 @@ export function priceCentsForSku(
     return brlCents;
   }
 
-  const explicitUsd =
+  const explicitUsd = parsePositiveCentsOrNull(
     sku === "ANALYSIS"
-      ? parsePositiveCentsOrNull(process.env.PAYMENT_PRICE_ANALYSIS_CENTS_USD)
-      : parsePositiveCentsOrNull(
-          process.env.PAYMENT_PRICE_CHAT_EXTENSION_CENTS_USD ??
-            process.env.PAYMENT_PRICE_REVIEW_CENTS_USD,
-        );
+      ? process.env.PAYMENT_PRICE_ANALYSIS_CENTS_USD
+      : sku === "PREMIUM"
+        ? process.env.PAYMENT_PRICE_PREMIUM_CENTS_USD
+        : process.env.PAYMENT_PRICE_CHAT_EXTENSION_CENTS_USD,
+  );
   if (explicitUsd !== null) {
     return explicitUsd;
   }
@@ -206,6 +229,11 @@ export function formatPriceFromCents(
 export type MarketPricingSummary = {
   currency: AppCurrency;
   analysisPriceCents: number;
+  /** Preço "de" do Essencial (âncora), null sem desconto. */
+  analysisListPriceCents: number | null;
+  analysisListPriceLabel: string | null;
+  premiumPriceCents: number;
+  premiumPriceLabel: string;
   chatExtensionPriceCents: number;
   reviewPriceCents: number;
   analysisPriceLabel: string;
@@ -224,6 +252,17 @@ export function marketPricingForCurrency(
     brlToUsdRate,
   );
   const analysisPriceLabel = formatMoneyFromCents(analysisPriceCents, currency);
+  const brlList = brlAnalysisListPriceCents();
+  const analysisListPriceCents =
+    brlList === null
+      ? null
+      : currency === "BRL"
+        ? brlList
+        : convertBrlCentsToUsdCents(
+            brlList,
+            brlToUsdRate ?? getCachedOrFallbackBrlToUsdRate(),
+          );
+  const premiumPriceCents = priceCentsForSku("PREMIUM", currency, brlToUsdRate);
   const chatExtensionPriceLabel = formatMoneyFromCents(
     chatExtensionPriceCents,
     currency,
@@ -231,6 +270,16 @@ export function marketPricingForCurrency(
   return {
     currency,
     analysisPriceCents,
+    analysisListPriceCents:
+      analysisListPriceCents !== null && analysisListPriceCents > analysisPriceCents
+        ? analysisListPriceCents
+        : null,
+    analysisListPriceLabel:
+      analysisListPriceCents !== null && analysisListPriceCents > analysisPriceCents
+        ? formatMoneyFromCents(analysisListPriceCents, currency)
+        : null,
+    premiumPriceCents,
+    premiumPriceLabel: formatMoneyFromCents(premiumPriceCents, currency),
     chatExtensionPriceCents,
     reviewPriceCents: chatExtensionPriceCents,
     analysisPriceLabel,
@@ -264,7 +313,14 @@ export function publicPaymentsConfig(options?: {
     fxSource: options?.fxSource ?? "fallback",
     chatWindowDays: CHAT_WINDOW_DAYS,
     chatWindowHours: CHAT_WINDOW_HOURS,
+    premiumChatDays: PREMIUM_CHAT_DAYS,
+    premiumVideoCallMinutes: PREMIUM_VIDEO_CALL_MINUTES,
+    consultantResponseHours: CONSULTANT_RESPONSE_HOURS,
     analysisPriceCents: active.analysisPriceCents,
+    analysisListPriceCents: active.analysisListPriceCents,
+    analysisListPriceLabel: active.analysisListPriceLabel,
+    premiumPriceCents: active.premiumPriceCents,
+    premiumPriceLabel: active.premiumPriceLabel,
     chatExtensionPriceCents: active.chatExtensionPriceCents,
     reviewPriceCents: active.reviewPriceCents,
     analysisPriceLabel: active.analysisPriceLabel,

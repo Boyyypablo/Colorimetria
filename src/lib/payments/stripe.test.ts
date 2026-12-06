@@ -55,7 +55,7 @@ describe("stripe checkout params (BRL e USD)", () => {
     expect(item?.price_data?.currency).toBe("brl");
     expect(item?.price_data?.unit_amount).toBe(15000);
     expect(item?.price_data?.product_data?.name).toBe(
-      "Avaliação completa e cartela — Glowing",
+      "Colorimetria Essencial — Glowing",
     );
   });
 
@@ -80,7 +80,7 @@ describe("stripe checkout params (BRL e USD)", () => {
     expect(analysisParams.line_items?.[0]?.price_data?.currency).toBe("usd");
     expect(analysisParams.line_items?.[0]?.price_data?.unit_amount).toBe(7900);
     expect(analysisParams.line_items?.[0]?.price_data?.product_data?.name).toBe(
-      "Full color reading and palette — Glowing",
+      "Essential color analysis — Glowing",
     );
 
     const renewParams = buildCheckoutSessionParams({

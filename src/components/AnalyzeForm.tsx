@@ -128,7 +128,7 @@ export function AnalyzeForm() {
           if (
             !cancelled &&
             res.ok &&
-            data.order?.sku === "ANALYSIS" &&
+            (data.order?.sku === "ANALYSIS" || data.order?.sku === "PREMIUM") &&
             data.order?.status === "PAID" &&
             !data.order?.analysisId
           ) {

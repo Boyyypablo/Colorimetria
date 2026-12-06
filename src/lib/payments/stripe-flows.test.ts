@@ -23,7 +23,7 @@ const {
   >();
   const mockUsers = new Map<
     string,
-    { id: string; email: string; name: string | null; asaasCustomerId: string | null }
+    { id: string; email: string; name: string | null }
   >();
   let orderSeq = 1;
 
@@ -46,15 +46,12 @@ const {
       provider: partial.provider ?? "stripe",
       stripeSessionId: partial.stripeSessionId ?? null,
       stripePaymentIntentId: partial.stripePaymentIntentId ?? null,
-      asaasPaymentId: partial.asaasPaymentId ?? null,
-      asaasCustomerId: partial.asaasCustomerId ?? null,
       billingType: partial.billingType ?? "STRIPE_CHECKOUT",
       invoiceUrl: partial.invoiceUrl ?? null,
-      pixQrCode: partial.pixQrCode ?? null,
-      pixCopyPaste: partial.pixCopyPaste ?? null,
       analysisId: partial.analysisId ?? null,
       paidAt: partial.paidAt ?? null,
       expiresAt: partial.expiresAt ?? null,
+      chatDays: partial.chatDays ?? null,
       createdAt: partial.createdAt ?? now,
       updatedAt: partial.updatedAt ?? now,
     };
@@ -233,7 +230,6 @@ beforeEach(() => {
   vi.clearAllMocks();
 
   process.env.PAYMENTS_ENABLED = "true";
-  process.env.PAYMENT_PROVIDER = "stripe";
   process.env.STRIPE_WEBHOOK_SECRET = TEST_WEBHOOK_SECRET;
   delete process.env.PAYMENT_PRICE_ANALYSIS_CENTS;
   delete process.env.PAYMENT_PRICE_REVIEW_CENTS;
@@ -242,7 +238,6 @@ beforeEach(() => {
     id: "usr_1",
     email: "maria@example.com",
     name: "Maria",
-    asaasCustomerId: null,
   });
   mockAuth.mockResolvedValue({ user: { id: "usr_1" } });
 });
@@ -252,7 +247,83 @@ afterEach(() => {
 });
 
 describe("POST /api/payments (Stripe Hosted Checkout)", () => {
-  it("cria sessão Stripe sem exigir CPF/CNPJ e permite REVIEW mesmo com análise APPROVED", async () => {
+  it("REVIEW é legado: não se compra mais (acesso sem prazo)", async () => {
+    mockAnalyses.set("ana_legacy", {
+      id: "ana_legacy",
+      userId: "usr_1",
+      status: "APPROVED",
+      photoQuality: { qualityBand: "boa", faceDetected: true },
+    });
+    const req = new Request("http://localhost:3000/api/payments", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ sku: "REVIEW", analysisId: "ana_legacy" }),
+    });
+    const res = await createPaymentRoute(req);
+    expect(res.status).toBe(400);
+    expect(mockCreateSession).not.toHaveBeenCalled();
+  });
+
+  it("Essencial grava 7 dias de chat; upgrade para Premium cobra só a diferença e grava 30 dias", async () => {
+    mockAnalyses.set("ana_up", {
+      id: "ana_up",
+      userId: "usr_1",
+      status: "READY",
+      photoQuality: { qualityBand: "boa", faceDetected: true },
+    });
+    const essential = makeOrder({
+      id: "ord_essential",
+      userId: "usr_1",
+      sku: "ANALYSIS",
+      amountCents: 14700,
+      status: "PAID",
+      analysisId: "ana_up",
+      paidAt: new Date(),
+      chatDays: 7,
+    });
+    ordersStore.set(essential.id, essential);
+
+    mockCreateSession.mockResolvedValueOnce({
+      id: "cs_test_upgrade",
+      url: "https://checkout.stripe.com/c/pay/cs_test_upgrade",
+      status: "open",
+      payment_status: "unpaid",
+      payment_intent: null,
+      expires_at: Math.floor(Date.now() / 1000) + 3600,
+    });
+
+    const res = await createPaymentRoute(
+      new Request("http://localhost:3000/api/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sku: "PREMIUM", analysisId: "ana_up" }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.order.sku).toBe("PREMIUM");
+    expect(json.order.amountCents).toBe(39700 - 14700);
+    expect(ordersStore.get(json.order.id)?.chatDays).toBe(30);
+    const sessionInput = mockCreateSession.mock.calls[0]?.[0] as { upgrade?: boolean };
+    expect(sessionInput.upgrade).toBe(true);
+
+    // Já Premium: comprar o Essencial de novo é bloqueado.
+    ordersStore.set(json.order.id, {
+      ...ordersStore.get(json.order.id)!,
+      status: "PAID",
+      paidAt: new Date(),
+    });
+    const again = await createPaymentRoute(
+      new Request("http://localhost:3000/api/payments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sku: "ANALYSIS", analysisId: "ana_up" }),
+      }),
+    );
+    expect(again.status).toBe(409);
+  });
+
+  it("cria sessão Stripe sem exigir CPF/CNPJ (Premium cheio, sem Essencial antes)", async () => {
     mockAnalyses.set("ana_approved", {
       id: "ana_approved",
       userId: "usr_1",
@@ -273,7 +344,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        sku: "REVIEW",
+        sku: "PREMIUM",
         analysisId: "ana_approved",
       }),
     });
@@ -282,9 +353,10 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.url).toBe("https://checkout.stripe.com/c/pay/cs_test_review_1");
-    expect(json.order.sku).toBe("REVIEW");
+    expect(json.order.sku).toBe("PREMIUM");
     expect(json.order.provider).toBe("stripe");
-    expect(json.order.amountCents).toBe(7000);
+    expect(json.order.amountCents).toBe(39700);
+    expect(ordersStore.get(json.order.id)?.chatDays).toBe(30);
     expect(json.order.status).toBe("AWAITING_PAYMENT");
   });
 
@@ -302,7 +374,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
       id: "ord_ext_paid_1",
       userId: "usr_1",
       sku: "CHAT_EXTENSION",
-      amountCents: 7000,
+      amountCents: 4900,
       currency: "BRL",
       status: "PAID",
       provider: "stripe",
@@ -338,7 +410,9 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(json.order.id).not.toBe(previousPaid.id);
     expect(json.order.sku).toBe("CHAT_EXTENSION");
     expect(json.order.currency).toBe("USD");
-    expect(json.order.amountCents).toBe(1200);
+    // R$ 49 convertido pela taxa fallback do teste
+    expect(json.order.amountCents).toBe(900);
+    expect(ordersStore.get(json.order.id)?.chatDays).toBe(7);
     expect(json.order.status).toBe("AWAITING_PAYMENT");
   });
 
@@ -378,7 +452,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.order.currency).toBe("BRL");
-    expect(json.order.amountCents).toBe(7000);
+    expect(json.order.amountCents).toBe(4900);
   });
 
   it("gera nova sessão quando a sessão pendente anterior expirou na Stripe", async () => {
@@ -393,7 +467,7 @@ describe("POST /api/payments (Stripe Hosted Checkout)", () => {
       id: "ord_stale",
       userId: "usr_1",
       sku: "ANALYSIS",
-      amountCents: 6700,
+      amountCents: 14700,
       status: "AWAITING_PAYMENT",
       provider: "stripe",
       stripeSessionId: "cs_test_expired_old",

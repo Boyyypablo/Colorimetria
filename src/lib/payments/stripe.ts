@@ -6,6 +6,12 @@ import {
   stripeSecretKey,
   stripeWebhookSecret,
 } from "@/lib/payments/config";
+import {
+  CHAT_WINDOW_DAYS,
+  CONSULTANT_RESPONSE_HOURS,
+  PREMIUM_CHAT_DAYS,
+  PREMIUM_VIDEO_CALL_MINUTES,
+} from "@/lib/desk/chat-plans";
 
 export class StripeConfigError extends Error {
   constructor(message: string) {
@@ -33,6 +39,7 @@ export function getStripeClient(): Stripe {
 export function skuCheckoutCopy(
   sku: PaymentSku,
   locale: AppLocale = "pt",
+  options?: { upgrade?: boolean },
 ): {
   name: string;
   description: string;
@@ -40,42 +47,58 @@ export function skuCheckoutCopy(
   if (sku === "ANALYSIS") {
     if (locale === "en") {
       return {
-        name: "Full color reading and palette — Glowing",
-        description:
-          "Complete personal color reading, your 12-season palette, interactive mirror, pocket card, and wardrobe & makeup guide.",
+        name: "Essential color analysis — Glowing",
+        description: `Your 12-season palette, interactive mirror, pocket card, outfits and makeup guide, plus ${CHAT_WINDOW_DAYS} days of chat with a human consultant (replies within ${CONSULTANT_RESPONSE_HOURS}h).`,
       };
     }
     return {
-      name: "Avaliação completa e cartela — Glowing",
-      description:
-        "Avaliação completa de colorimetria, sua cartela pessoal nas 12 estações, espelho interativo, cartela de bolso e guia de guarda-roupa e maquiagem.",
+      name: "Colorimetria Essencial — Glowing",
+      description: `Sua cartela nas 12 estações, espelho interativo, cartela de bolso, looks e guia de maquiagem, com ${CHAT_WINDOW_DAYS} dias de chat com consultora humana (resposta em até ${CONSULTANT_RESPONSE_HOURS}h).`,
+    };
+  }
+
+  if (sku === "PREMIUM") {
+    if (locale === "en") {
+      return {
+        name: options?.upgrade
+          ? "Upgrade to Premium — Glowing"
+          : "Premium color analysis — Glowing",
+        description: `Everything in Essential, plus a ${PREMIUM_VIDEO_CALL_MINUTES}-minute video call with your consultant, ${PREMIUM_CHAT_DAYS} days of chat and a free re-analysis guarantee.`,
+      };
+    }
+    return {
+      name: options?.upgrade
+        ? "Upgrade para o Premium — Glowing"
+        : "Colorimetria Premium — Glowing",
+      description: `Tudo do Essencial, mais videochamada de ${PREMIUM_VIDEO_CALL_MINUTES} min com a consultora, ${PREMIUM_CHAT_DAYS} dias de chat e garantia de reanálise.`,
     };
   }
 
   if (locale === "en") {
     return {
-      name: "3 days of consultant chat — Glowing",
-      description:
-        "One-time unlock adding 3 days (72 hours) of one-on-one chat with your color consultant.",
+      name: `+${CHAT_WINDOW_DAYS} days of consultant chat — Glowing`,
+      description: `One-time payment adding ${CHAT_WINDOW_DAYS} days of one-on-one chat with your color consultant.`,
     };
   }
   return {
-    name: "3 dias de chat com consultora — Glowing",
-    description:
-      "Liberação avulsa de 3 dias (72 horas) de chat individual com sua consultora de colorimetria.",
+    name: `+${CHAT_WINDOW_DAYS} dias de chat com consultora — Glowing`,
+    description: `Pagamento avulso que soma ${CHAT_WINDOW_DAYS} dias de chat individual com a sua consultora de colorimetria.`,
   };
 }
 
 export function buildCheckoutLineItems(
   sku: PaymentSku,
   amountCents: number,
-  options?: { currency?: AppCurrency; locale?: AppLocale },
+  options?: { currency?: AppCurrency; locale?: AppLocale; upgrade?: boolean },
 ): Stripe.Checkout.SessionCreateParams.LineItem[] {
   const currency: AppCurrency = options?.currency ?? "BRL";
   const locale: AppLocale =
     options?.locale ?? (currency === "USD" ? "en" : "pt");
 
-  const configuredPriceId = stripePriceIdForSku(sku, currency);
+  // Upgrade cobra a diferença: nunca usa o Price ID fixo do Premium.
+  const configuredPriceId = options?.upgrade
+    ? null
+    : stripePriceIdForSku(sku, currency);
   if (configuredPriceId) {
     return [
       {
@@ -85,7 +108,7 @@ export function buildCheckoutLineItems(
     ];
   }
 
-  const copy = skuCheckoutCopy(sku, locale);
+  const copy = skuCheckoutCopy(sku, locale, { upgrade: options?.upgrade });
   return [
     {
       price_data: {
@@ -132,6 +155,8 @@ export type CreateStripeSessionInput = {
   locale?: AppLocale;
   analysisId?: string | null;
   baseUrl: string;
+  /** Upgrade Essencial → Premium (cobra a diferença). */
+  upgrade?: boolean;
 };
 
 /**
@@ -159,6 +184,7 @@ export function buildCheckoutSessionParams(
     userId: input.userId,
     analysisId: input.analysisId ?? "",
     kind: input.sku,
+    ...(input.upgrade ? { upgrade: "1" } : {}),
     currency,
     locale,
   };
@@ -171,6 +197,7 @@ export function buildCheckoutSessionParams(
     line_items: buildCheckoutLineItems(input.sku, input.amountCents, {
       currency,
       locale,
+      upgrade: input.upgrade,
     }),
     metadata,
     payment_intent_data: {
