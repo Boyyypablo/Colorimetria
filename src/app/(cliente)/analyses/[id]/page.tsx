@@ -3,7 +3,6 @@ import { StudioHeader } from "@/components/studio/StudioHeader";
 import { AnalysisResultView } from "@/components/analysis/AnalysisResultView";
 import { AnalysisLockedGate } from "@/components/analysis/AnalysisLockedGate";
 import { auth } from "@/lib/auth";
-import { getFreshUserRole, isStaffRole } from "@/lib/auth-helpers";
 import {
   buildAnalysisResultViewProps,
   buildPaywallTeaser,
@@ -27,7 +26,28 @@ const STATUS_STYLE: Record<string, { color: string; bg: string }> = {
 };
 
 export default async function AnalysisPage({ params }: Params) {
-  const [session, market] = await Promise.all([auth(), getServerMarket()]);
+  const { id } = await params;
+  // Sessão, mercado e análise em paralelo; nada é exibido antes de checar a dona.
+  const [session, market, analysis] = await Promise.all([
+    auth(),
+    getServerMarket(),
+    prisma.analysis.findUnique({
+      where: { id },
+      include: {
+        season: true,
+        overrideSeason: true,
+        reviews: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          include: { reviewer: { select: { name: true } } },
+        },
+        feedbackEvents: {
+          orderBy: { createdAt: "asc" },
+          select: { target: true, kind: true },
+        },
+      },
+    }),
+  ]);
   if (!session?.user?.id) redirect("/login");
   const isEn = market.locale === "en";
 
@@ -45,47 +65,28 @@ export default async function AnalysisPage({ params }: Params) {
         APPROVED: "Validada",
       };
 
-  const { id } = await params;
-  const analysis = await prisma.analysis.findUnique({
-    where: { id },
-    include: {
-      season: true,
-      overrideSeason: true,
-      reviews: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        include: { reviewer: { select: { name: true } } },
-      },
-      feedbackEvents: {
-        orderBy: { createdAt: "asc" },
-        select: { target: true, kind: true },
-      },
-    },
-  });
-
   if (!analysis) notFound();
 
+  // Só a dona vê a cartela aqui; a equipe atende pelo app glowing-desk/.
   const isOwner = analysis.userId === session.user.id;
-  const isStaff = isOwner
-    ? false
-    : isStaffRole(await getFreshUserRole(session.user.id));
-
-  if (isStaff && !isOwner) {
-    redirect(`/consultant/reviews/${id}`);
-  }
   if (!isOwner) redirect("/dashboard");
 
-  const paymentsCfg = await resolvePublicPaymentsConfig({
-    locale: market.locale,
-    currency: market.currency,
-    country: market.country,
-  });
-
-  const access = await resolveAnalysisAccess({
-    analysisId: analysis.id,
-    userId: analysis.userId,
-    photoQuality: analysis.photoQuality,
-  });
+  // Preço, liberação e chat dependem só da análise: uma etapa em vez de três.
+  // (O chat só é usado na cartela liberada; ler junto custa menos que esperar.)
+  const [paymentsCfg, access, chatState, chatAccess] = await Promise.all([
+    resolvePublicPaymentsConfig({
+      locale: market.locale,
+      currency: market.currency,
+      country: market.country,
+    }),
+    resolveAnalysisAccess({
+      analysisId: analysis.id,
+      userId: analysis.userId,
+      photoQuality: analysis.photoQuality,
+    }),
+    getClientChatState(analysis.id),
+    resolveChatAccess(analysis.userId, analysis.id),
+  ]);
 
   if (access.state !== "unlocked") {
     const quality = analysis.photoQuality as {
@@ -153,15 +154,9 @@ export default async function AnalysisPage({ params }: Params) {
     );
   }
 
-  const [chatState, chatAccess] = await Promise.all([
-    getClientChatState(analysis.id),
-    resolveChatAccess(analysis.userId, analysis.id),
-  ]);
-
   const viewProps = buildAnalysisResultViewProps({
     analysis,
     isOwner: true,
-    mode: "user",
     locale: market.locale,
     currency: market.currency,
     reviewPriceLabelOverride: paymentsCfg.chatExtensionPriceLabel,

@@ -148,6 +148,14 @@ const SEASON_POCKET_META: Record<string, SeasonPocketMeta> = {
   },
 };
 
+/** Blush e metais editoriais da estação (mesma fonte da Cartela de Bolso). */
+export function seasonAccentMeta(
+  seasonId: string | null | undefined,
+): Pick<SeasonPocketMeta, "blush" | "metals"> | null {
+  const meta = seasonId ? SEASON_POCKET_META[seasonId] : undefined;
+  return meta ? { blush: meta.blush, metals: meta.metals } : null;
+}
+
 export const DEFAULT_POCKET_TIPS: readonly [string, string] = [
   "Experimente uma cor da cartela perto do rosto.",
   "Escolha um neutro da sua cartela para combinar.",

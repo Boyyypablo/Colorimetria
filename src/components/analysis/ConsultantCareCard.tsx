@@ -14,6 +14,13 @@ import { useI18n } from "@/components/i18n/I18nProvider";
 import { PaymentCheckout } from "@/components/payments/PaymentCheckout";
 import type { ChatAccess } from "@/lib/desk/chat-access";
 import {
+  CHAT_WINDOW_DAYS,
+  CONSULTANT_RESPONSE_HOURS,
+  PREMIUM_CHAT_DAYS,
+  PREMIUM_VIDEO_CALL_MINUTES,
+} from "@/lib/desk/chat-plans";
+import { chatCursor, mergeChatMessages } from "@/lib/desk/chat-merge";
+import {
   deriveClientConversationState,
   formatChatWindow,
 } from "@/lib/desk/chat-window";
@@ -120,6 +127,8 @@ export function ConsultantCareCard({
   const markerCapturedRef = useRef(false);
   const historyRef = useRef<HTMLDivElement | null>(null);
   const prevMsgCountRef = useRef(0);
+  // Mensagens confirmadas pelo servidor: base do cursor `?after=` e da junção incremental.
+  const messagesRef = useRef<ClientChatMessage[]>([]);
 
   // Detecta o fuso horário local do navegador após hidratação
   useEffect(() => {
@@ -203,13 +212,16 @@ export function ConsultantCareCard({
   const fetchChat = useCallback(async () => {
     if (sendingRef.current) return;
     try {
-      const res = await fetch(`/api/analyses/${analysisId}/chat`, {
-        cache: "no-store",
-      });
+      const cursor = chatCursor(messagesRef.current);
+      const url = cursor
+        ? `/api/analyses/${analysisId}/chat?after=${encodeURIComponent(cursor)}`
+        : `/api/analyses/${analysisId}/chat`;
+      const res = await fetch(url, { cache: "no-store" });
       if (!res.ok) throw new Error("LOAD_FAILED");
       if (sendingRef.current) return;
       const data = (await res.json()) as {
         messages: ClientChatMessage[];
+        incremental?: boolean;
         access?: ChatAccess;
         assignedConsultantName?: string | null;
         clientLastSeenMessageId?: string | null;
@@ -219,12 +231,17 @@ export function ConsultantCareCard({
         serverNow?: string;
       };
 
+      // Incremental: junta só o que é novo (dedup + ordem); senão substitui o histórico.
+      const nextMessages = data.incremental
+        ? mergeChatMessages(messagesRef.current, data.messages)
+        : data.messages;
       const shouldStick =
         prevMsgCountRef.current === 0 || isHistoryNearBottom();
-      const grew = data.messages.length > prevMsgCountRef.current;
-      prevMsgCountRef.current = data.messages.length;
+      const grew = nextMessages.length > prevMsgCountRef.current;
+      prevMsgCountRef.current = nextMessages.length;
 
-      setMessages(data.messages);
+      messagesRef.current = nextMessages;
+      setMessages(nextMessages);
       setLoadError(false);
       if (data.access) setAccess(data.access);
       if (data.assignedConsultantName !== undefined) {
@@ -380,7 +397,7 @@ export function ConsultantCareCard({
     setSending(true);
     setSendError("");
 
-    // Limpa o campo imediatamente e exibe a mensagem na conversa + indicador "digitando..."
+    // Limpa o campo imediatamente e exibe a mensagem na conversa + indicador "enviando..."
     setBody("");
     setOptimisticText(text);
     try {
@@ -430,6 +447,7 @@ export function ConsultantCareCard({
 
       if (data.messages) {
         prevMsgCountRef.current = data.messages.length;
+        messagesRef.current = data.messages;
         setMessages(data.messages);
       }
       setOptimisticText(null);
@@ -477,6 +495,14 @@ export function ConsultantCareCard({
   );
   const canSend =
     !isExpired && !isChatUnpaid && !isUnpaid && (access ? access.canSend : true);
+  // Upgrade para o Premium: só para quem já liberou a cartela (com pagamentos ligados) e ainda não é Premium.
+  const showPremiumUpsell = Boolean(
+    access &&
+      !access.premium &&
+      access.reason !== "payments_off" &&
+      access.reason !== "analysis_unpaid" &&
+      access.reason !== "paid",
+  );
 
   return (
     <section
@@ -565,16 +591,16 @@ export function ConsultantCareCard({
             role="status"
           >
             {isEn
-              ? "3 days (72h) of specialist chat are now open. Your messages stay saved in this thread."
-              : "3 dias (72h) de chat com a consultora liberados. Suas mensagens ficam salvas neste fio."}
+              ? `Your chat is open (${access?.premium ? PREMIUM_CHAT_DAYS : CHAT_WINDOW_DAYS} more days). Your messages stay saved in this thread.`
+              : `Chat liberado (mais ${access?.premium ? PREMIUM_CHAT_DAYS : CHAT_WINDOW_DAYS} dias). Suas mensagens ficam salvas neste fio.`}
           </p>
         ) : null}
 
         {derived.awaitingReply && !sending ? (
           <p className="p2-care__state-note">
             {isEn
-              ? "Your message is with your specialist. We’ll reply shortly."
-              : "Sua mensagem foi enviada. Sua consultora responde em breve."}
+              ? `Your message is with your specialist. Replies come within ${CONSULTANT_RESPONSE_HOURS}h.`
+              : `Sua mensagem foi enviada. A consultora responde em até ${CONSULTANT_RESPONSE_HOURS}h.`}
           </p>
         ) : null}
 
@@ -703,9 +729,7 @@ export function ConsultantCareCard({
                       <i />
                     </span>
                     <span>
-                      {isEn
-                        ? `${displayConsultant} is typing…`
-                        : `${displayConsultant} está digitando…`}
+                      {isEn ? "Sending…" : "Enviando…"}
                     </span>
                   </div>
                 </div>
@@ -718,22 +742,17 @@ export function ConsultantCareCard({
           <div className="p2-care__expired-cta">
             <p className="font-display text-lg text-[#1a1208]">
               {isEn
-                ? "Add 3 days of 1-on-1 chat with your specialist"
-                : "Adicione 3 dias de chat com a sua consultora"}
+                ? `Add ${CHAT_WINDOW_DAYS} days of 1-on-1 chat with your specialist`
+                : `Adicione ${CHAT_WINDOW_DAYS} dias de chat com a sua consultora`}
             </p>
             <p className="p2-care__expired-text">
               {isEn
-                ? "Your palette is already unlocked. To ask a color specialist about clothes, makeup, hair, or pieces you own, unlock 3 days (72h) of private chat with a one-time payment."
-                : "Sua cartela já está liberada. Para tirar dúvidas com uma consultora sobre roupas, maquiagem, cabelo ou peças do seu armário, libere 3 dias (72h) de chat individual em pagamento único."}
+                ? `Your palette is already unlocked. To ask a color specialist about clothes, makeup, hair, or pieces you own, open ${CHAT_WINDOW_DAYS} days of private chat for ${reviewPriceLabel}, one-time payment.`
+                : `Sua cartela já está liberada. Para tirar dúvidas com uma consultora sobre roupas, maquiagem, cabelo ou peças do seu armário, abra ${CHAT_WINDOW_DAYS} dias de chat individual por ${reviewPriceLabel}, em pagamento único.`}
             </p>
             <PaymentCheckout
               sku="CHAT_EXTENSION"
               analysisId={analysisId}
-              title={
-                isEn
-                  ? `3 days of specialist chat — ${reviewPriceLabel}`
-                  : `3 dias de chat com consultora — ${reviewPriceLabel}`
-              }
               onPaid={() => {
                 setRenewedNotice(true);
                 void fetchChat();
@@ -743,14 +762,12 @@ export function ConsultantCareCard({
         ) : isExpired ? (
           <div className="p2-care__expired-cta">
             <p className="font-display text-lg text-[#1a1208]">
-              {isEn
-                ? "These 3 days have come to an end"
-                : "Estes 3 dias chegaram ao fim"}
+              {isEn ? "Your chat period has ended" : "Seu período de chat terminou"}
             </p>
             <p className="p2-care__expired-text">
               {isEn
-                ? "Your 3 days of chat have ended. You can still read your conversation."
-                : "Seus 3 dias de chat terminaram. Você ainda pode reler a conversa."}
+                ? `You can still read your conversation. Add ${CHAT_WINDOW_DAYS} more days for ${reviewPriceLabel} to keep talking.`
+                : `Você ainda pode reler a conversa. Some mais ${CHAT_WINDOW_DAYS} dias por ${reviewPriceLabel} para continuar.`}
             </p>
             {body.trim() ? (
               <p className="text-xs text-[#6a5a4a]">
@@ -762,11 +779,6 @@ export function ConsultantCareCard({
             <PaymentCheckout
               sku="CHAT_EXTENSION"
               analysisId={analysisId}
-              title={
-                isEn
-                  ? `3 more days of chat — ${reviewPriceLabel}`
-                  : `Mais 3 dias de chat — ${reviewPriceLabel}`
-              }
               onPaid={() => {
                 setRenewedNotice(true);
                 void fetchChat();
@@ -776,8 +788,8 @@ export function ConsultantCareCard({
         ) : isUnpaid ? (
           <p className="p2-care__empty">
             {isEn
-              ? "Unlock your reading first, then add 3 days of specialist chat whenever you wish."
-              : "Libere a avaliação primeiro e depois adicione 3 dias de chat com a sua consultora quando quiser."}
+              ? `Unlock your reading first: it comes with ${CHAT_WINDOW_DAYS} days of chat with your specialist.`
+              : `Libere a avaliação primeiro: ela já vem com ${CHAT_WINDOW_DAYS} dias de chat com a sua consultora.`}
           </p>
         ) : (
           <form className="p2-care__composer" onSubmit={onSubmit}>
@@ -842,6 +854,25 @@ export function ConsultantCareCard({
             </div>
           </form>
         )}
+
+        {showPremiumUpsell ? (
+          <details className="p2-care__upsell">
+            <summary>
+              {isEn
+                ? `Prefer to talk it through on video? Go Premium (${PREMIUM_VIDEO_CALL_MINUTES}-min call + ${PREMIUM_CHAT_DAYS} days of chat)`
+                : `Prefere conversar por vídeo? Conheça o Premium (videochamada de ${PREMIUM_VIDEO_CALL_MINUTES} min + ${PREMIUM_CHAT_DAYS} dias de chat)`}
+            </summary>
+            <PaymentCheckout
+              sku="PREMIUM"
+              analysisId={analysisId}
+              compact
+              onPaid={() => {
+                setRenewedNotice(true);
+                void fetchChat();
+              }}
+            />
+          </details>
+        ) : null}
       </div>
 
       {consultantNote ? (

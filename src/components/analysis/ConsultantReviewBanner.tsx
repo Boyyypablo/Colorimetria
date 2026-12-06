@@ -21,7 +21,7 @@ export function ConsultantReviewBanner({
   canRequestReview,
   alreadyInReview,
   hasConsultantNote,
-  reviewPriceLabel = "R$ 70",
+  reviewPriceLabel = "R$ 49",
   paymentsEnabled = true,
 }: Props) {
   const { isEn } = useI18n();
@@ -90,8 +90,8 @@ export function ConsultantReviewBanner({
         {!hasConsultantNote ? (
           <p className="ar-review-banner__price">
             {isEn
-              ? `3 days of specialist chat · ${reviewPriceLabel}${!paymentsEnabled ? " (free in beta)" : ""}`
-              : `3 dias de chat com consultora · ${reviewPriceLabel}${!paymentsEnabled ? " (gratuita no beta)" : ""}`}
+              ? `+7 days of specialist chat · ${reviewPriceLabel}${!paymentsEnabled ? " (free in beta)" : ""}`
+              : `+7 dias de chat com consultora · ${reviewPriceLabel}${!paymentsEnabled ? " (gratuita no beta)" : ""}`}
           </p>
         ) : null}
         {alreadyInReview ? (

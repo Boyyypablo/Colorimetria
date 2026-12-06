@@ -65,7 +65,7 @@ export default async function DashboardPage() {
     prisma.paymentOrder.findMany({
       where: {
         userId: session.user.id,
-        sku: "ANALYSIS",
+        sku: { in: ["ANALYSIS", "PREMIUM"] },
         status: "PAID",
         analysisId: null,
       },
@@ -175,7 +175,7 @@ export default async function DashboardPage() {
                 <li>
                   <span>03</span>
                   <div>
-                    <strong>{isEn ? "Shopping tools + 72h chat" : "Ferramentas + 72h de chat"}</strong>
+                    <strong>{isEn ? "Shopping tools + 7-day chat" : "Ferramentas + 7 dias de chat"}</strong>
                     <small>{isEn ? "Pocket card, color matcher & specialist" : "Cartela de bolso, verificador e consultora"}</small>
                   </div>
                 </li>
@@ -223,7 +223,7 @@ export default async function DashboardPage() {
                 </li>
                 <li>
                   <MessageCircleHeart size={14} aria-hidden />
-                  <span>{isEn ? "Optional 3-day (72h) specialist chat" : "Chat opcional de 3 dias (72h) com consultora"}</span>
+                  <span>{isEn ? "7 days of chat with a human consultant" : "7 dias de chat com consultora humana"}</span>
                 </li>
               </ul>
             </aside>

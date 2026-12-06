@@ -259,15 +259,12 @@ type RecJson = {
 export function buildAnalysisResultViewProps(input: {
   analysis: AnalysisRecord;
   isOwner: boolean;
-  mode: "user" | "staff";
   locale?: AppLocale;
   currency?: AppCurrency;
   reviewPriceLabelOverride?: string;
-  seasons?: Array<{ id: string; namePt: string }>;
   initialCare?: CareLiveSummary | null;
 }): AnalysisResultViewProps {
-  const { analysis, isOwner, mode } = input;
-  const isStaff = mode === "staff";
+  const { analysis, isOwner } = input;
   const season = analysis.overrideSeason || analysis.season;
   const rec = analysis.recommendations as RecJson | null;
 
@@ -385,9 +382,6 @@ export function buildAnalysisResultViewProps(input: {
       ["Estilo e roupas", coaching?.styleTips],
       ["Maquiagem", coaching?.makeupTips],
       ["Cabelo", coaching?.hairTips],
-      ...(isStaff
-        ? ([["Colorimetria do fio", coaching?.colorimetryHairNotes]] as const)
-        : []),
       [
         attentionTitle
           ? `Suavizar ${attentionTitle}`
@@ -468,9 +462,6 @@ export function buildAnalysisResultViewProps(input: {
           needsReview: evaluation.needsReview,
         }
       : null,
-    confidencePercent: confidenceUi?.percent ?? null,
-    confidenceBand: confidenceUi?.band ?? null,
-    confidenceNote: confidenceUi?.note ?? null,
     lowConfidenceWarning: confidenceUi?.band === "baixa",
     intention: analysis.intention || null,
     goalLabels,
@@ -508,9 +499,6 @@ export function buildAnalysisResultViewProps(input: {
         : null),
     navItems,
     isOwner,
-    isStaff,
-    /* Avisos internos de validação só no desk; cliente vê só dicas de foto. */
-    qualityWarnings: isStaff ? quality?.warnings || [] : [],
     qualityFailedTips: quality?.failedTips || [],
     canRequestReview: isOwner && analysis.status === "READY",
     paymentsEnabled: paymentsCfg.enabled,
@@ -540,21 +528,5 @@ export function buildAnalysisResultViewProps(input: {
           })),
         }
       : null,
-    staffTech: isStaff
-      ? {
-          context: analysis.context,
-          contrastScore: features?.contrastScore ?? null,
-          contrastSource: features?.contrastSource ?? null,
-          detectorProvider: quality?.detectorProvider ?? null,
-          qualityBand: quality?.qualityBand ?? null,
-        }
-      : null,
-    staffReview:
-      isStaff && analysis.status !== "APPROVED"
-        ? {
-            seasons: input.seasons || [],
-            currentSeasonId: analysis.overrideSeasonId || analysis.seasonId,
-          }
-        : null,
   };
 }

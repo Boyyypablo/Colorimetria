@@ -1,14 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { useI18n } from "@/components/i18n/I18nProvider";
+import { AxisGlossary } from "@/components/analysis/AxisGlossary";
 import { PaymentCheckout } from "@/components/payments/PaymentCheckout";
 import { ResilientPhoto } from "@/components/ui/ResilientPhoto";
 import type { PaywallTeaser } from "@/lib/analysis/result-view-data";
 import { resolveColorName } from "@/lib/color/color-names";
 import type { MarketPricingSummary } from "@/lib/payments/config";
+import {
+  CHAT_WINDOW_DAYS,
+  CONSULTANT_RESPONSE_HOURS,
+  PREMIUM_CHAT_DAYS,
+  PREMIUM_VIDEO_CALL_MINUTES,
+} from "@/lib/desk/chat-plans";
 
 const LOCKED_PLACEHOLDER_TONES = [
   "#c99b84",
@@ -56,6 +64,9 @@ export function AnalysisLockedGate({
     markets?.[currency]?.chatExtensionPriceLabel ??
     renewalPriceLabel ??
     "";
+  const activeListPriceLabel = markets?.[currency]?.analysisListPriceLabel ?? null;
+  const activePremiumPriceLabel = markets?.[currency]?.premiumPriceLabel ?? "";
+  const [plan, setPlan] = useState<"ANALYSIS" | "PREMIUM">("ANALYSIS");
 
   if (mode === "needs_retake") {
     return (
@@ -154,14 +165,16 @@ export function AnalysisLockedGate({
             {isEn ? (
               <>
                 Your photo passed our lighting check. Unlock your full reading,
-                12-season palette, and shopping tools for a one-time payment of{" "}
+                12-season palette, shopping tools and {CHAT_WINDOW_DAYS} days of
+                consultant chat for a one-time payment of{" "}
                 <strong>{activePriceLabel}</strong>.
               </>
             ) : (
               <>
                 Sua foto passou na conferência de luz. Libere a avaliação
-                completa, sua cartela nas 12 estações e as ferramentas de compra
-                por um pagamento único de <strong>{activePriceLabel}</strong>.
+                completa, sua cartela nas 12 estações, as ferramentas de compra e{" "}
+                {CHAT_WINDOW_DAYS} dias de chat com consultora por um pagamento
+                único de <strong>{activePriceLabel}</strong>.
               </>
             )}
           </p>
@@ -180,7 +193,7 @@ export function AnalysisLockedGate({
             </li>
             <li>
               <Check size={14} aria-hidden />
-              <span>{isEn ? "Optional specialist chat" : "Chat com consultora opcional"}</span>
+              <span>{isEn ? `${CHAT_WINDOW_DAYS} days of consultant chat` : `${CHAT_WINDOW_DAYS} dias de chat com consultora`}</span>
             </li>
           </ul>
 
@@ -281,16 +294,36 @@ export function AnalysisLockedGate({
             </p>
           </div>
 
-          <div className="pay-gate__tiers">
-            <div className="pay-gate__tier pay-gate__tier--now">
+          <div
+            className="pay-gate__tiers pay-gate__tiers--plans"
+            role="radiogroup"
+            aria-label={isEn ? "Choose your plan" : "Escolha seu plano"}
+          >
+            <button
+              type="button"
+              role="radio"
+              aria-checked={plan === "ANALYSIS"}
+              className={`pay-gate__tier pay-gate__tier--plan${plan === "ANALYSIS" ? " pay-gate__tier--now" : ""}`}
+              onClick={() => setPlan("ANALYSIS")}
+            >
               <div className="pay-gate__tier-head">
                 <span className="pay-gate__tier-tag">
-                  {isEn ? "Included now" : "Libera agora"}
+                  {isEn ? "Essential" : "Essencial"}
                 </span>
-                <strong className="pay-gate__tier-price">
-                  {activePriceLabel}
-                </strong>
+                <span className="pay-gate__tier-prices">
+                  {activeListPriceLabel ? (
+                    <s className="pay-gate__tier-list">{activeListPriceLabel}</s>
+                  ) : null}
+                  <strong className="pay-gate__tier-price">
+                    {activePriceLabel}
+                  </strong>
+                </span>
               </div>
+              {activeListPriceLabel ? (
+                <span className="pay-gate__tier-badge">
+                  {isEn ? "Launch price" : "Preço de lançamento"}
+                </span>
+              ) : null}
               <ul className="pay-gate__list">
                 <li>
                   {isEn
@@ -299,45 +332,63 @@ export function AnalysisLockedGate({
                 </li>
                 <li>
                   {isEn
-                    ? "Interactive Wear × Avoid mirror, 9:16 pocket palette, and “Does it match?” shopping checker"
-                    : "Espelho interativo Usar × Evitar, cartela de bolso 9:16 e verificador “Combina comigo?”"}
+                    ? "Interactive mirror, pocket palette, “Does it match?” checker and outfits"
+                    : "Espelho interativo, cartela de bolso, “Combina comigo?” e looks montados"}
                 </li>
                 <li>
                   {isEn
-                    ? "Tailored guidance for clothes, makeup, hair, and skin"
-                    : "Orientações personalizadas de roupa, maquiagem, cabelo e pele"}
+                    ? `${CHAT_WINDOW_DAYS} days of chat with a human consultant · replies within ${CONSULTANT_RESPONSE_HOURS}h`
+                    : `${CHAT_WINDOW_DAYS} dias de chat com consultora humana · resposta em até ${CONSULTANT_RESPONSE_HOURS}h`}
                 </li>
               </ul>
-            </div>
+            </button>
 
-            {activeRenewalPriceLabel ? (
-              <div className="pay-gate__tier pay-gate__tier--later">
+            {activePremiumPriceLabel ? (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={plan === "PREMIUM"}
+                className={`pay-gate__tier pay-gate__tier--plan${plan === "PREMIUM" ? " pay-gate__tier--now" : ""}`}
+                onClick={() => setPlan("PREMIUM")}
+              >
                 <div className="pay-gate__tier-head">
-                  <span className="pay-gate__tier-tag">
-                    {isEn ? "Optional add-on · 3 days (72h) of chat" : "Adicional opcional · 3 dias (72h) de chat"}
-                  </span>
+                  <span className="pay-gate__tier-tag">Premium</span>
                   <strong className="pay-gate__tier-price">
-                    {activeRenewalPriceLabel}
+                    {activePremiumPriceLabel}
                   </strong>
                 </div>
-                <p className="pay-gate__tier-desc">
-                  {isEn
-                    ? "Want 1-on-1 guidance from a color specialist? After unlocking your palette, you can add 3 days (72h) of private chat anytime with a one-time payment — no subscription."
-                    : "Quer conversar individualmente com uma consultora especialista? Depois de liberar sua cartela, você pode contratar 3 dias (72h) de chat privado quando quiser, em pagamento único e sem assinatura."}
-                </p>
-              </div>
+                <ul className="pay-gate__list">
+                  <li>{isEn ? "Everything in Essential" : "Tudo do Essencial"}</li>
+                  <li>
+                    {isEn
+                      ? `${PREMIUM_VIDEO_CALL_MINUTES}-minute video call with your consultant`
+                      : `Videochamada de ${PREMIUM_VIDEO_CALL_MINUTES} min com a consultora`}
+                  </li>
+                  <li>
+                    {isEn
+                      ? `${PREMIUM_CHAT_DAYS} days of chat + re-analysis guarantee`
+                      : `${PREMIUM_CHAT_DAYS} dias de chat + garantia de reanálise`}
+                  </li>
+                </ul>
+              </button>
             ) : null}
           </div>
 
+          {activeRenewalPriceLabel ? (
+            <p className="pay-gate__tier-desc pay-gate__tier-desc--note">
+              {isEn
+                ? `Need more time later? Add ${CHAT_WINDOW_DAYS} more days of chat for ${activeRenewalPriceLabel}, no subscription.`
+                : `Precisa de mais tempo depois? Some mais ${CHAT_WINDOW_DAYS} dias de chat por ${activeRenewalPriceLabel}, sem assinatura.`}
+            </p>
+          ) : null}
+
+          <AxisGlossary locale={isEn ? "en" : "pt"} variant="compact" />
+
           <PaymentCheckout
-            sku="ANALYSIS"
+            key={plan}
+            sku={plan}
             analysisId={analysisId}
             compact
-            title={
-              isEn
-                ? `Unlock full reading & palette — ${activePriceLabel}`
-                : `Liberar avaliação e cartela — ${activePriceLabel}`
-            }
             onPaid={() => {
               router.refresh();
             }}

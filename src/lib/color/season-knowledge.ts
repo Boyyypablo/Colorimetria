@@ -1,7 +1,9 @@
 import { SEASON_PACKS, type SeasonPack } from "./season-packs";
 import type { SeasonDefinition, Temperature } from "./types";
 
-export type ContrastBand = "low" | "medium" | "high";
+import type { ContrastBand } from "./season-contrast";
+
+export type { ContrastBand };
 
 /** Limiares alinhados ao preditor de regras (contraste pele×cabelo/olhos). */
 export function contrastBandFromScore(score: number): ContrastBand {

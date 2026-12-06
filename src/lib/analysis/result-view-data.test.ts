@@ -85,11 +85,10 @@ function makeAnalysis(overrides?: Record<string, unknown>) {
 }
 
 describe("buildAnalysisResultViewProps (P0-1)", () => {
-  it("reconecta consultantPlan, vitrine de looks com GarmentPreview e aiChanges no FeedbackPanel", () => {
+  it("reconecta consultantPlan, vitrine de looks e aiChanges no FeedbackPanel", () => {
     const props = buildAnalysisResultViewProps({
       analysis: makeAnalysis(),
       isOwner: true,
-      mode: "user",
     });
 
     expect(props.consultantPlan).toEqual(SAMPLE_PLAN);
@@ -131,7 +130,6 @@ describe("buildAnalysisResultViewProps (P0-1)", () => {
     const props = buildAnalysisResultViewProps({
       analysis: makeAnalysis({ consultantPlan: { invalido: true } }),
       isOwner: true,
-      mode: "user",
     });
 
     expect(props.consultantPlan).toBeNull();
@@ -181,7 +179,6 @@ describe("buildAnalysisResultViewProps (P0-1)", () => {
         },
       }),
       isOwner: true,
-      mode: "user",
     });
 
     expect(props.seasonName).toBe("Verão Suave");
@@ -238,7 +235,6 @@ describe("buildAnalysisResultViewProps (P0-1)", () => {
         },
       }),
       isOwner: true,
-      mode: "user",
     });
 
     expect(props.undertoneLabel).toBe("frio");
