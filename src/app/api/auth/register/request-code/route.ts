@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requestEmailVerificationCode } from "@/lib/auth/email-verification";
 import { normalizeLocale, resolveMarketFromRequest } from "@/lib/i18n/locale";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { redactSecrets } from "@/lib/security/redact";
 
 export const runtime = "nodejs";
 
@@ -81,7 +82,11 @@ export async function POST(request: Request) {
       cooldownSeconds: outcome.cooldownSeconds,
       ...(outcome.devPreview ? { devPreview: true } : {}),
     });
-  } catch {
+  } catch (err) {
+    console.error(
+      "[auth/request-code] falhou",
+      redactSecrets(err instanceof Error ? `${err.name}: ${err.message}` : String(err)).slice(0, 300),
+    );
     return NextResponse.json(
       {
         error:

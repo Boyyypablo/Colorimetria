@@ -197,6 +197,11 @@ export async function requestEmailVerificationCode(input: {
       .delete({ where: { id: created.id } })
       .catch(() => {});
 
+    console.error(
+      "[auth/verification-email] envio falhou",
+      err instanceof EmailProviderError ? `status=${err.status}` : "erro inesperado",
+    );
+
     if (err instanceof EmailProviderError) {
       return {
         ok: false,

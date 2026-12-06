@@ -10,6 +10,7 @@ import { normalizeLocale, resolveMarketFromRequest } from "@/lib/i18n/locale";
 import { BR_UFS, parseBirthDateInput } from "@/lib/user-profile";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { saveUserImage } from "@/lib/storage/local";
+import { redactSecrets } from "@/lib/security/redact";
 
 const schema = z.object({
   email: z.string().trim().email(),
@@ -195,7 +196,11 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json({ ok: true }, { status: 201 });
-  } catch {
+  } catch (err) {
+    console.error(
+      "[auth/register] falhou",
+      redactSecrets(err instanceof Error ? `${err.name}: ${err.message}` : String(err)).slice(0, 300),
+    );
     return NextResponse.json(
       {
         error:

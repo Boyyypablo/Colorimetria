@@ -7,6 +7,18 @@ import type { Role } from "@prisma/client";
 import { clientIp, rateLimit } from "@/lib/rate-limit";
 import { authConfig } from "@/lib/auth.config";
 
+type LoginRejectReason =
+  | "invalid_input"
+  | "rate_limited"
+  | "user_not_found"
+  | "bad_password";
+
+/** Log sem PII: só o motivo e o domínio do e-mail (nunca o endereço). */
+function logLoginRejected(reason: LoginRejectReason, email?: string) {
+  const domain = email?.split("@")[1] ?? "-";
+  console.warn(`[auth/login] recusado motivo=${reason} dominio=${domain}`);
+}
+
 declare module "next-auth" {
   interface User {
     role: Role;
@@ -30,7 +42,7 @@ declare module "@auth/core/jwt" {
 }
 
 const credentialsSchema = z.object({
-  email: z.string().email(),
+  email: z.string().trim().email(),
   password: z.string().min(6).max(128),
 });
 
@@ -45,21 +57,33 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(raw, request) {
         const parsed = credentialsSchema.safeParse(raw);
-        if (!parsed.success) return null;
+        if (!parsed.success) {
+          logLoginRejected("invalid_input");
+          return null;
+        }
 
         const ip = request ? clientIp(request) : "unknown";
         const email = parsed.data.email.toLowerCase();
         const rlIp = rateLimit(`login:ip:${ip}`, 30, 15 * 60 * 1000);
         const rlEmail = rateLimit(`login:email:${email}`, 10, 15 * 60 * 1000);
-        if (!rlIp.ok || !rlEmail.ok) return null;
+        if (!rlIp.ok || !rlEmail.ok) {
+          logLoginRejected("rate_limited", email);
+          return null;
+        }
 
         const user = await prisma.user.findUnique({
           where: { email },
         });
-        if (!user) return null;
+        if (!user) {
+          logLoginRejected("user_not_found", email);
+          return null;
+        }
 
         const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
-        if (!ok) return null;
+        if (!ok) {
+          logLoginRejected("bad_password", email);
+          return null;
+        }
 
         return {
           id: user.id,
