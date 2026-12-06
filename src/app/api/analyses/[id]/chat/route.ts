@@ -1,15 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { generateConsultantChatReply } from "@/lib/ai/consultant-chat";
-import { isConsultantChatAiConfigured } from "@/lib/ai/consultant-chat-provider";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/prisma";
 import { resolveChatAccess } from "@/lib/desk/chat-access";
+import { CHAT_WINDOW_DAYS } from "@/lib/desk/chat-plans";
 import {
   getClientChatState,
+  getClientChatUpdates,
   markClientChatRead,
   postClientChatWithMeta,
-  saveAiConsultantChatReply,
 } from "@/lib/desk/client-chat";
 import { checkPersonalContact } from "@/lib/desk/pii-filter";
 import { formatMoneyFromCents, resolveMarketFromRequest } from "@/lib/i18n/locale";
@@ -22,6 +21,14 @@ const postBody = z.object({
   body: z.string().trim().min(1).max(2000),
   idempotencyKey: z.string().trim().min(1).max(120).optional(),
 });
+
+/** Cursor do polling: id de mensagem (cuid). Inválido → ignorado (histórico completo). */
+const afterQuery = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[A-Za-z0-9_-]+$/);
 
 const patchBody = z.object({
   action: z.literal("mark_read"),
@@ -54,7 +61,19 @@ export async function GET(
   }
 
   const { id } = await ctx.params;
-  const access = await assertOwner(id, session.user.id);
+  // `?after=<id da última mensagem>`: polling incremental (só o que é novo + estado).
+  const afterParam = afterQuery.safeParse(
+    new URL(request.url).searchParams.get("after") ?? undefined,
+  );
+  const after = afterParam.success ? afterParam.data : undefined;
+  // Dona + dados em paralelo (1 etapa em vez de 3); nada sai antes de confirmar a dona.
+  const [access, chatState, chatAccess] = await Promise.all([
+    assertOwner(id, session.user.id),
+    after
+      ? getClientChatUpdates(id, after)
+      : getClientChatState(id).then((s) => ({ ...s, incremental: false })),
+    resolveChatAccess(session.user.id, id),
+  ]);
   if (!access.ok) {
     return NextResponse.json(
       {
@@ -71,12 +90,9 @@ export async function GET(
     );
   }
 
-  const [chatState, chatAccess] = await Promise.all([
-    getClientChatState(id),
-    resolveChatAccess(session.user.id, id),
-  ]);
   return NextResponse.json({
     messages: chatState.messages,
+    incremental: chatState.incremental,
     access: chatAccess,
     assignedConsultantName: chatState.assignedConsultantName,
     clientLastSeenMessageId: chatState.clientLastSeenMessageId,
@@ -161,18 +177,19 @@ export async function POST(
       priceCentsForSku("CHAT_EXTENSION", market.currency),
       market.currency,
     );
+    const days = CHAT_WINDOW_DAYS;
     const msg =
       chatAccess.reason === "analysis_unpaid"
         ? isEn
-          ? "Unlock your reading first, then add 3 days of chat with your specialist whenever you’d like."
-          : "Libere a avaliação primeiro e depois adicione 3 dias de chat com a sua consultora quando quiser."
+          ? `Unlock your reading first: it comes with ${days} days of chat with your specialist.`
+          : `Libere a avaliação primeiro: ela já vem com ${days} dias de chat com a sua consultora.`
         : chatAccess.reason === "chat_unpaid"
           ? isEn
-            ? `Unlock 3 days of 1-on-1 chat with your specialist for ${renewPrice} to start the conversation.`
-            : `Libere 3 dias de chat com a sua consultora por ${renewPrice} para iniciar a conversa.`
+            ? `Open ${days} days of 1-on-1 chat with your specialist for ${renewPrice} to start the conversation.`
+            : `Abra ${days} dias de chat com a sua consultora por ${renewPrice} para iniciar a conversa.`
           : isEn
-            ? `Your 3 days of chat have ended. Add 3 more days for ${renewPrice} to keep chatting.`
-            : `Estes 3 dias chegaram ao fim. Libere mais 3 dias de chat por ${renewPrice} para continuar a conversa.`;
+            ? `Your chat period has ended. Add ${days} more days for ${renewPrice} to keep chatting.`
+            : `Seu período de chat terminou. Some mais ${days} dias por ${renewPrice} para continuar a conversa.`;
     return NextResponse.json(
       {
         error: msg,
@@ -183,40 +200,14 @@ export async function POST(
     );
   }
 
-  const posted = await postClientChatWithMeta({
+  // Atendimento 100% humano: a mensagem vai para a fila do glowing-desk e só a consultora responde.
+  await postClientChatWithMeta({
     analysisId: id,
     userId: session.user.id,
     body: parsed.data.body,
     externalLinks: pii.externalLinks,
     idempotencyKey: parsed.data.idempotencyKey,
   });
-
-  if (posted.aiEligible && isConsultantChatAiConfigured()) {
-    try {
-      const aiResult = await generateConsultantChatReply({
-        analysisId: id,
-        threadId: posted.threadId,
-        latestClientMessage: parsed.data.body,
-        locale: market.locale,
-      });
-      if (aiResult.ok) {
-        await saveAiConsultantChatReply({
-          threadId: posted.threadId,
-          body: aiResult.reply,
-          provider: aiResult.provider,
-          model: aiResult.model,
-          cardIds: aiResult.cardIds,
-        });
-      } else if (aiResult.reason !== "disabled") {
-        console.warn("[chat-ai] fallback para atendimento humano:", aiResult.reason);
-      }
-    } catch (err) {
-      console.warn(
-        "[chat-ai] erro inesperado ao responder no chat:",
-        err instanceof Error ? err.message : "unknown",
-      );
-    }
-  }
 
   const nextState = await getClientChatState(id);
   const messages = nextState.messages;

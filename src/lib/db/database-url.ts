@@ -21,7 +21,23 @@ export function resolveRawDatabaseUrl(
   )?.trim() || undefined;
 }
 
-export function normalizeRuntimeDatabaseUrl(rawUrl: string): string {
+/**
+ * Conexões por processo no Transaction Pooler. Com 1, todo Promise.all vira fila
+ * (cada tela faz 4–8 consultas). O limite rígido de 15 é do Session
+ * Pooler (:5432); o Transaction Pooler (:6543) aceita centenas de clientes.
+ * Ajuste com DATABASE_POOL_SIZE (1–20).
+ */
+export const DEFAULT_POOL_SIZE = 5;
+
+export function resolvePoolSize(raw: string | undefined): number {
+  const n = Number.parseInt(raw ?? "", 10);
+  return Number.isInteger(n) && n >= 1 && n <= 20 ? n : DEFAULT_POOL_SIZE;
+}
+
+export function normalizeRuntimeDatabaseUrl(
+  rawUrl: string,
+  connectionLimit: number = 1,
+): string {
   const trimmed = rawUrl.trim();
   if (!trimmed) return trimmed;
 
@@ -48,7 +64,7 @@ export function normalizeRuntimeDatabaseUrl(rawUrl: string): string {
       parsed.searchParams.set("pgbouncer", "true");
     }
     if (!parsed.searchParams.has("connection_limit")) {
-      parsed.searchParams.set("connection_limit", "1");
+      parsed.searchParams.set("connection_limit", String(connectionLimit));
     }
     if (!parsed.searchParams.has("pool_timeout")) {
       parsed.searchParams.set("pool_timeout", "20");

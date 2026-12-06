@@ -21,8 +21,8 @@ describe("redactSecrets", () => {
     expect(redactSecrets("cnpj 12.345.678/0001-95")).toContain("[REDACTED_DOC]");
   });
 
-  it("mascara ASAAS_API_KEY em texto", () => {
-    expect(redactSecrets("ASAAS_API_KEY=abc123secret")).toContain(
+  it("mascara qualquer *_API_KEY em texto", () => {
+    expect(redactSecrets("RESEND_API_KEY=abc123secret")).toContain(
       "[REDACTED_SECRET]",
     );
   });

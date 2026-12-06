@@ -4,7 +4,7 @@ import type { ChatAccess } from "./chat-access";
 export const MINUTE_MS = 60 * 1000;
 export const HOUR_MS = 60 * MINUTE_MS;
 export const DAY_MS = 24 * HOUR_MS;
-/** Aviso final suave nas últimas 12 horas da janela de 72h. */
+/** Aviso final suave nas últimas 12 horas da janela de chat. */
 export const URGENT_WINDOW_MS = 12 * HOUR_MS;
 export const DEFAULT_TIMEZONE = "America/Sao_Paulo";
 
@@ -528,6 +528,8 @@ export type ConsultantQueueFilter =
 export type ConsultantQueueItem = {
   id: string;
   analysisId: string;
+  /** Id da cliente (User) dona da análise — notas/etiquetas por cliente. */
+  clientId?: string | null;
   clientName: string;
   seasonName: string | null;
   status: "OPEN" | "WAITING" | "CLOSED";
@@ -535,8 +537,12 @@ export type ConsultantQueueItem = {
   hasUnreadFromClient: boolean;
   unreadForConsultant: number;
   endingSoon: boolean;
+  /** A cliente ainda pode responder (janela de chat aberta ou pagamentos desligados). */
+  canClientSend?: boolean;
   trialEndsAt: string | null;
   accessReason: ChatAccess["reason"];
+  /** Cliente Premium: tem videochamada de 30 min a combinar e garantia de reanálise. */
+  premium?: boolean;
   waitingSince: string | null;
   lastMessageAt: string | null;
   lastClientMessageId: string | null;
@@ -544,6 +550,8 @@ export type ConsultantQueueItem = {
   assignedConsultantId: string | null;
   assignedConsultantName: string | null;
   archivedAt: string | null;
+  /** Etiquetas internas da cliente. */
+  tags?: string[];
 };
 
 /**

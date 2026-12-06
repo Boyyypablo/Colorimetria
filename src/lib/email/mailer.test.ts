@@ -15,6 +15,7 @@ vi.mock("nodemailer", () => ({
 }));
 
 import {
+  buildConsultantReplyEmailContent,
   buildVerificationEmailContent,
   EmailProviderError,
   sendVerificationCodeEmail,
@@ -198,5 +199,35 @@ describe("email mailer", () => {
     expect(content.text).toContain("The Glowing team");
     const combined = `${content.subject} ${content.html} ${content.text}`;
     expect(combined).not.toMatch(/\bai\b|algorithm|\brobot\b|human review|right color|wrong color/i);
+  });
+});
+
+describe("aviso de resposta da consultora", () => {
+  const url = "https://glowing.test/analyses/abc123#consultora";
+
+  it("leva o link da cartela no botão e no texto, sem o conteúdo da mensagem", () => {
+    const { subject, html, text } = buildConsultantReplyEmailContent({
+      recipientName: "Maria Clara Souza",
+      analysisUrl: url,
+    });
+    expect(subject).toBe("Sua consultora respondeu — Glowing");
+    expect(html).toContain(`href="${url}"`);
+    expect(html).toContain("Abrir minha cartela");
+    expect(html).toContain("Olá, Maria!");
+    expect(text).toContain(`Abrir minha cartela: ${url}`);
+    expect(html).toContain('lang="pt-BR"');
+  });
+
+  it("escapa nome e link e tem versão em inglês", () => {
+    const { subject, html } = buildConsultantReplyEmailContent({
+      recipientName: "<b>Ana</b>",
+      analysisUrl: "https://glowing.test/a?x=1&y=\"2\"",
+      locale: "en",
+    });
+    expect(subject).toBe("Your consultant replied — Glowing");
+    expect(html).not.toContain("<b>Ana</b>");
+    expect(html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
+    expect(html).toContain("x=1&amp;y=&quot;2&quot;");
+    expect(html).toContain('lang="en-US"');
   });
 });

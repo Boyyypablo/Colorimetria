@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import {
   normalizeRuntimeDatabaseUrl,
+  resolvePoolSize,
   resolveRawDatabaseUrl,
 } from "@/lib/db/database-url";
 
@@ -15,7 +16,7 @@ function ensureDatabaseUrl(): string | undefined {
   if (!process.env.DATABASE_URL) {
     process.env.DATABASE_URL = raw;
   }
-  return normalizeRuntimeDatabaseUrl(raw);
+  return normalizeRuntimeDatabaseUrl(raw, resolvePoolSize(process.env.DATABASE_POOL_SIZE));
 }
 
 const runtimeDatabaseUrl = ensureDatabaseUrl();

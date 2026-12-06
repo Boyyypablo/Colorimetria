@@ -3,6 +3,8 @@
  * Limite: até 3 imagens JPG, PNG ou WebP, máximo 2 MB cada.
  */
 
+import { DESK_ATTACHMENTS_API_BASE } from "./attachments-route";
+
 export const MAX_ATTACHMENTS_PER_MESSAGE = 3;
 export const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024;
 
@@ -188,6 +190,6 @@ export function toPublicAttachments(
     name: att.name,
     mime: att.mime,
     size: att.size,
-    url: `/api/desk/attachments/${encodeURIComponent(messageId)}/${encodeURIComponent(att.id)}`,
+    url: `${DESK_ATTACHMENTS_API_BASE}/${encodeURIComponent(messageId)}/${encodeURIComponent(att.id)}`,
   }));
 }

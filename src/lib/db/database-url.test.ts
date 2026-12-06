@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_POOL_SIZE,
   normalizeRuntimeDatabaseUrl,
+  resolvePoolSize,
   resolveRawDatabaseUrl,
 } from "@/lib/db/database-url";
 
@@ -57,5 +59,24 @@ describe("database-url normalization", () => {
         POSTGRES_PRISMA_URL: "postgresql://u:p@host:6543/db",
       }),
     ).toBe("postgresql://u:p@host:6543/db");
+  });
+});
+
+describe("pool de conexões (DATABASE_POOL_SIZE)", () => {
+  const pooler = "postgresql://user:pw@aws-0-sa-east-1.pooler.supabase.com:5432/postgres";
+
+  it("usa o tamanho pedido no Transaction Pooler", () => {
+    const parsed = new URL(normalizeRuntimeDatabaseUrl(pooler, 5));
+    expect(parsed.port).toBe("6543");
+    expect(parsed.searchParams.get("pgbouncer")).toBe("true");
+    expect(parsed.searchParams.get("connection_limit")).toBe("5");
+  });
+
+  it("valor inválido cai no padrão", () => {
+    expect(resolvePoolSize(undefined)).toBe(DEFAULT_POOL_SIZE);
+    expect(resolvePoolSize("0")).toBe(DEFAULT_POOL_SIZE);
+    expect(resolvePoolSize("x")).toBe(DEFAULT_POOL_SIZE);
+    expect(resolvePoolSize("21")).toBe(DEFAULT_POOL_SIZE);
+    expect(resolvePoolSize("3")).toBe(3);
   });
 });

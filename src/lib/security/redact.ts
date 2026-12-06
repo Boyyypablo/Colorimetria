@@ -7,7 +7,7 @@ const SECRETISH =
   /(?:postgresql|postgres|mysql|mongodb(?:\+srv)?|redis):\/\/[^\s"'`]+/gi;
 
 const KEY_VALUE_SECRET =
-  /(?:password|passwd|pwd|secret|token|api[_-]?key|authorization|bearer|database_url|direct_url|auth_secret|jwt_secret|asaas[_-]?api[_-]?key|asaas[_-]?webhook[_-]?token|stripe[_-]?secret[_-]?key|stripe[_-]?webhook[_-]?secret|resend[_-]?api[_-]?key|smtp[_-]?pass|access_token)\s*[:=]\s*["']?[^\s"'`,;]+/gi;
+  /(?:password|passwd|pwd|secret|token|api[_-]?key|authorization|bearer|database_url|direct_url|auth_secret|jwt_secret|stripe[_-]?secret[_-]?key|stripe[_-]?webhook[_-]?secret|resend[_-]?api[_-]?key|smtp[_-]?pass|access_token)\s*[:=]\s*["']?[^\s"'`,;]+/gi;
 
 const STRIPE_KEY_LIKE = /\b(?:sk|rk)_(?:test|live)_[A-Za-z0-9]{10,}\b|\bwhsec_[A-Za-z0-9]{10,}\b/g;
 
@@ -41,7 +41,7 @@ export function clientSafeErrorMessage(
     STRIPE_KEY_LIKE.test(msg) ||
     KEY_VALUE_SECRET.test(msg) ||
     CPF_CNPJ.test(msg) ||
-    /prisma|econnrefused|enotfound|ssl|authentication failed|p1001|p1017|asaas_api_key|stripe_secret_key|stripe_webhook_secret/i.test(
+    /prisma|econnrefused|enotfound|ssl|authentication failed|p1001|p1017|stripe_secret_key|stripe_webhook_secret/i.test(
       msg,
     )
   ) {

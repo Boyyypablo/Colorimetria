@@ -1,6 +1,5 @@
-import type { DeskMessageRole, Prisma } from "@prisma/client";
+import { Prisma, type DeskMessageRole } from "@prisma/client";
 import { getConsultantChatDisplayName } from "../../../data/knowledge/consultant-persona";
-import { shouldRespectAssignedConsultant } from "@/lib/ai/consultant-chat-provider";
 import { prisma } from "@/lib/db/prisma";
 import {
   toPublicAttachments,
@@ -35,17 +34,47 @@ type AutoReportRecord = Record<string, unknown> & {
     lastSeenAt?: string;
   };
   recentClientKeys?: Record<string, string>;
-  aiPaused?: boolean;
-  lastAiReply?: {
-    messageId: string;
-    provider: string;
-    model: string;
-    cardIds: string[];
-    repliedAt: string;
-  };
 };
 
 const SHARED_ROLES: DeskMessageRole[] = ["CLIENT", "CONSULTANT"];
+
+const SHARED_MESSAGE_SELECT = {
+  id: true,
+  role: true,
+  body: true,
+  attachments: true,
+  externalLinks: true,
+  createdAt: true,
+  author: { select: { name: true } },
+} satisfies Prisma.DeskMessageSelect;
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+  );
+}
+
+/**
+ * Última mensagem da consultora que a cliente já viu.
+ * Fonte: `DeskThread.clientLastReadAt` (coluna, sem corrida). Conversas antigas que
+ * só têm o marcador no JSON `autoReport.clientRead` continuam funcionando.
+ */
+function resolveLastSeenMessageId(
+  rows: Array<{ id: string; role: DeskMessageRole; createdAt: Date }>,
+  clientLastReadAt: Date | null,
+  legacyAutoReport: unknown,
+): string | null {
+  if (clientLastReadAt) {
+    let seen: string | null = null;
+    for (const r of rows) {
+      if (r.role !== "CONSULTANT") continue;
+      if (r.createdAt.getTime() <= clientLastReadAt.getTime()) seen = r.id;
+    }
+    if (seen) return seen;
+  }
+  const legacy = asAutoReport(legacyAutoReport).clientRead?.lastSeenMessageId;
+  return typeof legacy === "string" ? legacy : null;
+}
 
 function asAutoReport(raw: unknown): AutoReportRecord {
   if (raw && typeof raw === "object" && !Array.isArray(raw)) {
@@ -105,13 +134,20 @@ export async function listClientChat(
 export async function getClientChatState(
   analysisId: string,
 ): Promise<ClientChatState> {
+  // Conversa + mensagens num único SQL (relationJoins): o polling de 8s faz 1 consulta aqui.
   const thread = await prisma.deskThread.findFirst({
     where: { analysisId },
     orderBy: { createdAt: "asc" },
     select: {
       id: true,
       assignedConsultant: { select: { name: true } },
+      clientLastReadAt: true,
       review: { select: { autoReport: true } },
+      messages: {
+        where: { role: { in: SHARED_ROLES } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: SHARED_MESSAGE_SELECT,
+      },
     },
   });
 
@@ -128,26 +164,13 @@ export async function getClientChatState(
     };
   }
 
-  const rows = await prisma.deskMessage.findMany({
-    where: { threadId: thread.id, role: { in: SHARED_ROLES } },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: {
-      id: true,
-      role: true,
-      body: true,
-      attachments: true,
-      externalLinks: true,
-      createdAt: true,
-      author: { select: { name: true } },
-    },
-  });
-
+  const rows = thread.messages;
   const messages = projectSharedClientMessages(rows);
-  const autoReport = asAutoReport(thread.review?.autoReport);
-  const clientLastSeenMessageId =
-    typeof autoReport.clientRead?.lastSeenMessageId === "string"
-      ? autoReport.clientRead.lastSeenMessageId
-      : null;
+  const clientLastSeenMessageId = resolveLastSeenMessageId(
+    rows,
+    thread.clientLastReadAt,
+    thread.review?.autoReport,
+  );
 
   const derived = deriveClientConversationState(
     messages,
@@ -165,9 +188,87 @@ export async function getClientChatState(
   };
 }
 
+export type ClientChatUpdate = ClientChatState & {
+  /** true: `messages` traz só o que veio depois do cursor; false: histórico completo (substituir). */
+  incremental: boolean;
+};
+
 /**
- * Avança monotonicamente a posição da última mensagem da consultora vista pela cliente,
- * sem apagar sinalização de mensagens mais novas que tenham chegado em paralelo.
+ * Polling incremental do chat da cliente.
+ *
+ * 1 consulta leve (conversa + id/papel/data de cada mensagem, sem corpo nem anexos)
+ * basta para o estado (aguardando resposta, não lidas). O conteúdo só é buscado para
+ * as mensagens posteriores ao cursor — no caso comum (nada novo) não há 2ª consulta.
+ * Cursor desconhecido (ex.: mensagem removida) → devolve o histórico completo.
+ */
+export async function getClientChatUpdates(
+  analysisId: string,
+  afterMessageId: string,
+): Promise<ClientChatUpdate> {
+  const thread = await prisma.deskThread.findFirst({
+    where: { analysisId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      assignedConsultant: { select: { name: true } },
+      clientLastReadAt: true,
+      review: { select: { autoReport: true } },
+      messages: {
+        where: { role: { in: SHARED_ROLES } },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        select: { id: true, role: true, createdAt: true },
+      },
+    },
+  });
+
+  const cursorIdx = thread
+    ? thread.messages.findIndex((r) => r.id === afterMessageId)
+    : -1;
+  if (!thread || cursorIdx === -1) {
+    return { ...(await getClientChatState(analysisId)), incremental: false };
+  }
+
+  const rows = thread.messages;
+  const newIds = rows.slice(cursorIdx + 1).map((r) => r.id);
+  const newRows =
+    newIds.length > 0
+      ? await prisma.deskMessage.findMany({
+          where: { id: { in: newIds }, threadId: thread.id },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: SHARED_MESSAGE_SELECT,
+        })
+      : [];
+
+  const clientLastSeenMessageId = resolveLastSeenMessageId(
+    rows,
+    thread.clientLastReadAt,
+    thread.review?.autoReport,
+  );
+  const derived = deriveClientConversationState(
+    rows.map((r) => ({
+      id: r.id,
+      role: r.role === "CLIENT" ? ("user" as const) : ("consultant" as const),
+      createdAt: r.createdAt.toISOString(),
+    })),
+    clientLastSeenMessageId,
+  );
+
+  return {
+    messages: projectSharedClientMessages(newRows),
+    incremental: true,
+    assignedConsultantName: thread.assignedConsultant?.name?.trim() || null,
+    clientLastSeenMessageId,
+    awaitingReply: derived.awaitingReply,
+    hasUnreadFromConsultant: derived.hasUnreadFromConsultant,
+    firstUnreadMessageId: derived.firstUnreadMessageId,
+    serverNow: new Date().toISOString(),
+  };
+}
+
+/**
+ * Avança monotonicamente a posição da última mensagem da consultora vista pela cliente.
+ * O `updateMany` com condição na própria coluna garante que uma leitura atrasada
+ * nunca volte o marcador (e não reescreve JSON compartilhado com a equipe).
  */
 export async function markClientChatRead(
   analysisId: string,
@@ -176,63 +277,49 @@ export async function markClientChatRead(
   const thread = await prisma.deskThread.findFirst({
     where: { analysisId },
     orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      reviewId: true,
-      review: { select: { autoReport: true } },
-    },
+    select: { id: true },
   });
   if (!thread) return { clientLastSeenMessageId: null };
 
-  const consultantMsgs = await prisma.deskMessage.findMany({
+  const seen = await prisma.deskMessage.findFirst({
+    where: { id: lastSeenMessageId, threadId: thread.id, role: "CONSULTANT" },
+    select: { createdAt: true },
+  });
+  if (seen) {
+    await prisma.deskThread.updateMany({
+      where: {
+        id: thread.id,
+        OR: [
+          { clientLastReadAt: null },
+          { clientLastReadAt: { lt: seen.createdAt } },
+        ],
+      },
+      data: { clientLastReadAt: seen.createdAt },
+    });
+  }
+
+  const current = await prisma.deskThread.findUnique({
+    where: { id: thread.id },
+    select: { clientLastReadAt: true, review: { select: { autoReport: true } } },
+  });
+  const consultantRows = await prisma.deskMessage.findMany({
     where: { threadId: thread.id, role: "CONSULTANT" },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: { id: true },
+    select: { id: true, role: true, createdAt: true },
   });
-
-  const nextIdx = consultantMsgs.findIndex((m) => m.id === lastSeenMessageId);
-  if (nextIdx === -1) {
-    return {
-      clientLastSeenMessageId:
-        asAutoReport(thread.review?.autoReport).clientRead?.lastSeenMessageId ??
-        null,
-    };
-  }
-
-  const autoReport = asAutoReport(thread.review?.autoReport);
-  const prevId =
-    typeof autoReport.clientRead?.lastSeenMessageId === "string"
-      ? autoReport.clientRead.lastSeenMessageId
-      : null;
-  const prevIdx = prevId
-    ? consultantMsgs.findIndex((m) => m.id === prevId)
-    : -1;
-
-  if (prevIdx >= nextIdx) {
-    return { clientLastSeenMessageId: prevId };
-  }
-
-  const nextReport: AutoReportRecord = {
-    ...autoReport,
-    clientRead: {
-      lastSeenMessageId,
-      lastSeenAt: new Date().toISOString(),
-    },
+  return {
+    clientLastSeenMessageId: resolveLastSeenMessageId(
+      consultantRows,
+      current?.clientLastReadAt ?? null,
+      current?.review?.autoReport,
+    ),
   };
-
-  await prisma.deskReview.update({
-    where: { id: thread.reviewId },
-    data: { autoReport: nextReport as Prisma.InputJsonValue },
-  });
-
-  return { clientLastSeenMessageId: lastSeenMessageId };
 }
 
 export type PostClientChatResult = {
   messages: ClientChatMessage[];
   threadId: string;
   inserted: boolean;
-  aiEligible: boolean;
 };
 
 /**
@@ -295,33 +382,24 @@ export async function postClientChatWithMeta(input: {
       });
     }
 
-    const report = asAutoReport(thread.review?.autoReport);
-    const key = input.idempotencyKey?.trim();
-    const recentKeys =
-      report.recentClientKeys && typeof report.recentClientKeys === "object"
-        ? { ...report.recentClientKeys }
-        : {};
-
-    if (key && recentKeys[key]) {
-      const rows = await tx.deskMessage.findMany({
-        where: { threadId: thread.id, role: { in: SHARED_ROLES } },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-        select: {
-          id: true,
-          role: true,
-          body: true,
-          attachments: true,
-          externalLinks: true,
-          createdAt: true,
-          author: { select: { name: true } },
-        },
+    const key = input.idempotencyKey?.trim().slice(0, 120) || null;
+    if (key) {
+      const existing = await tx.deskMessage.findUnique({
+        where: { threadId_idempotencyKey: { threadId: thread.id, idempotencyKey: key } },
+        select: { id: true },
       });
-      return {
-        rows,
-        threadId: thread.id,
-        inserted: false,
-        aiEligible: false,
-      };
+      // Chaves antigas ficavam no JSON da revisão (antes da coluna).
+      const legacyKeys = asAutoReport(thread.review?.autoReport).recentClientKeys;
+      const legacyHit =
+        legacyKeys && typeof legacyKeys === "object" && Boolean(legacyKeys[key]);
+      if (existing || legacyHit) {
+        const rows = await tx.deskMessage.findMany({
+          where: { threadId: thread.id, role: { in: SHARED_ROLES } },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: SHARED_MESSAGE_SELECT,
+        });
+        return { rows, threadId: thread.id, inserted: false };
+      }
     }
 
     const links = input.externalLinks ?? extractPublicLinks(input.body);
@@ -332,22 +410,9 @@ export async function postClientChatWithMeta(input: {
         body: input.body,
         externalLinks: links.length > 0 ? links : undefined,
         authorId: input.userId,
+        idempotencyKey: key,
       },
     });
-
-    if (key) {
-      recentKeys[key] = msg.id;
-      const entries = Object.entries(recentKeys).slice(-20);
-      await tx.deskReview.update({
-        where: { id: thread.reviewId },
-        data: {
-          autoReport: {
-            ...report,
-            recentClientKeys: Object.fromEntries(entries),
-          } as Prisma.InputJsonValue,
-        },
-      });
-    }
 
     await tx.deskThread.update({
       where: { id: thread.id },
@@ -363,34 +428,36 @@ export async function postClientChatWithMeta(input: {
     const rows = await tx.deskMessage.findMany({
       where: { threadId: thread.id, role: { in: SHARED_ROLES } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        role: true,
-        body: true,
-        attachments: true,
-        externalLinks: true,
-        createdAt: true,
-        author: { select: { name: true } },
-      },
+      select: SHARED_MESSAGE_SELECT,
     });
-
-    const assignedBlocksAi =
-      shouldRespectAssignedConsultant() && Boolean(thread.assignedConsultantId);
-    const aiEligible = report.aiPaused !== true && !assignedBlocksAi;
 
     return {
       rows,
       threadId: thread.id,
       inserted: true,
-      aiEligible,
     };
+  }).catch(async (err: unknown) => {
+    // Duas abas mandando a mesma chave ao mesmo tempo: a segunda bate na
+    // constraint única e devolve o estado atual, sem duplicar a mensagem.
+    if (!isUniqueViolation(err) || !input.idempotencyKey?.trim()) throw err;
+    const thread = await prisma.deskThread.findFirst({
+      where: { analysisId: input.analysisId },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (!thread) throw err;
+    const rows = await prisma.deskMessage.findMany({
+      where: { threadId: thread.id, role: { in: SHARED_ROLES } },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: SHARED_MESSAGE_SELECT,
+    });
+    return { rows, threadId: thread.id, inserted: false };
   });
 
   return {
     messages: projectSharedClientMessages(result.rows),
     threadId: result.threadId,
     inserted: result.inserted,
-    aiEligible: result.aiEligible,
   };
 }
 
@@ -403,80 +470,4 @@ export async function postClientChat(input: {
 }): Promise<ClientChatMessage[]> {
   const result = await postClientChatWithMeta(input);
   return result.messages;
-}
-
-/**
- * Grava a resposta gerada pela consultora IA como mensagem CONSULTANT na thread,
- * mantendo o histórico unificado para a cliente e para o glowing-desk.
- */
-export async function saveAiConsultantChatReply(input: {
-  threadId: string;
-  body: string;
-  provider: string;
-  model: string;
-  cardIds: string[];
-}): Promise<ClientChatMessage[]> {
-  const rows = await prisma.$transaction(async (tx) => {
-    const thread = await tx.deskThread.findUnique({
-      where: { id: input.threadId },
-      select: {
-        id: true,
-        reviewId: true,
-        review: { select: { autoReport: true } },
-      },
-    });
-    if (!thread) throw new Error("THREAD_NOT_FOUND");
-
-    const msg = await tx.deskMessage.create({
-      data: {
-        threadId: thread.id,
-        role: "CONSULTANT",
-        body: input.body,
-        authorId: null,
-      },
-    });
-
-    await tx.deskThread.update({
-      where: { id: thread.id },
-      data: {
-        lastMessageAt: msg.createdAt,
-        unreadForConsultant: 0,
-        status: "OPEN",
-        archivedAt: null,
-      },
-    });
-
-    const report = asAutoReport(thread.review?.autoReport);
-    await tx.deskReview.update({
-      where: { id: thread.reviewId },
-      data: {
-        autoReport: {
-          ...report,
-          lastAiReply: {
-            messageId: msg.id,
-            provider: input.provider,
-            model: input.model,
-            cardIds: input.cardIds,
-            repliedAt: msg.createdAt.toISOString(),
-          },
-        } as Prisma.InputJsonValue,
-      },
-    });
-
-    return tx.deskMessage.findMany({
-      where: { threadId: thread.id, role: { in: SHARED_ROLES } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      select: {
-        id: true,
-        role: true,
-        body: true,
-        attachments: true,
-        externalLinks: true,
-        createdAt: true,
-        author: { select: { name: true } },
-      },
-    });
-  });
-
-  return projectSharedClientMessages(rows);
 }
